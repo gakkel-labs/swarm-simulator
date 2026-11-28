@@ -46,6 +46,7 @@ public final class JsonDroneCatalogRepository implements DroneCatalogRepository 
 
     private static final String DETECTION_DRONE_ROLE = "detection-drone";
     private static final String SIDE_SCAN_SONAR_TYPE = "side-scan-sonar";
+    private static final String FORWARD_IMAGING_SONAR_TYPE = "forward-imaging-sonar";
     private static final ObjectMapper MAPPER = JsonMapper.builder().build();
 
     /** Opens the JSON text; a new reader for each {@link #load()}. */
@@ -197,19 +198,29 @@ public final class JsonDroneCatalogRepository implements DroneCatalogRepository 
     private SearchSensor readSearchSensor(JsonNode drone, String context) {
         JsonNode sensor = requiredObject(drone, "searchSensor", context);
         String type = requiredText(sensor, "type", context + ", searchSensor");
-        if (!SIDE_SCAN_SONAR_TYPE.equals(type)) {
-            throw error(context + ": unknown searchSensor type '" + type + "', known types: "
-                    + SIDE_SCAN_SONAR_TYPE);
-        }
-        return new SearchSensor.SideScanSonar(
-                requiredNumber(sensor, "searchSensor", "rangePerSideMeters", context),
-                requiredNumber(sensor, "searchSensor", "nadirHalfWidthMeters", context),
-                new DetectionCurve(
-                        requiredNumber(sensor, "searchSensor", "detectionProbability", context),
-                        requiredNumber(sensor, "searchSensor", "fullProbabilityUntilMeters",
-                                context)),
-                requiredNumber(sensor, "searchSensor", "falseContactsPerSquareKilometer",
-                        context));
+        return switch (type) {
+            case SIDE_SCAN_SONAR_TYPE -> new SearchSensor.SideScanSonar(
+                    requiredNumber(sensor, "searchSensor", "rangePerSideMeters", context),
+                    requiredNumber(sensor, "searchSensor", "nadirHalfWidthMeters", context),
+                    readDetectionCurve(sensor, context),
+                    requiredNumber(sensor, "searchSensor", "falseContactsPerSquareKilometer",
+                            context));
+            case FORWARD_IMAGING_SONAR_TYPE -> new SearchSensor.ForwardImagingSonar(
+                    requiredNumber(sensor, "searchSensor", "rangeMeters", context),
+                    requiredNumber(sensor, "searchSensor", "fieldOfViewDegrees", context),
+                    readDetectionCurve(sensor, context),
+                    requiredNumber(sensor, "searchSensor", "falseContactsPerSquareKilometer",
+                            context));
+            default -> throw error(context + ": unknown searchSensor type '" + type
+                    + "', known types: " + SIDE_SCAN_SONAR_TYPE + ", "
+                    + FORWARD_IMAGING_SONAR_TYPE);
+        };
+    }
+
+    private DetectionCurve readDetectionCurve(JsonNode sensor, String context) {
+        return new DetectionCurve(
+                requiredNumber(sensor, "searchSensor", "detectionProbability", context),
+                requiredNumber(sensor, "searchSensor", "fullProbabilityUntilMeters", context));
     }
 
     private NavigationSensors readNavigationSensors(JsonNode drone, String context) {

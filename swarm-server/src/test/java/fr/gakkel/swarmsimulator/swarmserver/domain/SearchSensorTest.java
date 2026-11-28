@@ -1,5 +1,6 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -90,5 +91,67 @@ class SearchSensorTest {
         assertThatThrownBy(() -> new DetectionCurve(0.0, 35.0))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("detectionProbability");
+    }
+
+    @Nested
+    class ForwardImagingSonar {
+
+        // Oculus M750d: 130 degrees wide, up to 120 m (#196).
+        private static final DetectionCurve CURVE = new DetectionCurve(0.9, 60.0);
+
+        @Test
+        void maxRangeMeters_forwardImagingSonar_returnsItsRange() {
+            SearchSensor sonar = new SearchSensor.ForwardImagingSonar(120.0, 130.0, CURVE, 0.5);
+
+            double range = sonar.maxRangeMeters();
+
+            assertThat(range).isEqualTo(120.0);
+        }
+
+        @Test
+        void forwardImagingSonar_zeroRange_throwsIllegalArgumentException() {
+            assertThatThrownBy(() -> new SearchSensor.ForwardImagingSonar(0.0, 130.0, CURVE, 0.5))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("rangeMeters");
+        }
+
+        @Test
+        void forwardImagingSonar_zeroFieldOfView_throwsIllegalArgumentException() {
+            assertThatThrownBy(() -> new SearchSensor.ForwardImagingSonar(120.0, 0.0, CURVE, 0.5))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("fieldOfViewDegrees");
+        }
+
+        @Test
+        void forwardImagingSonar_fieldOfViewAboveAFullTurn_throwsIllegalArgumentException() {
+            assertThatThrownBy(
+                    () -> new SearchSensor.ForwardImagingSonar(120.0, 400.0, CURVE, 0.5))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("fieldOfViewDegrees");
+        }
+
+        @Test
+        void forwardImagingSonar_fullProbabilityBeyondRange_throwsIllegalArgumentException() {
+            DetectionCurve tooFar = new DetectionCurve(0.9, 150.0);
+
+            assertThatThrownBy(
+                    () -> new SearchSensor.ForwardImagingSonar(120.0, 130.0, tooFar, 0.5))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("fullProbabilityUntilMeters");
+        }
+
+        @Test
+        void forwardImagingSonar_negativeFalseContacts_throwsIllegalArgumentException() {
+            assertThatThrownBy(
+                    () -> new SearchSensor.ForwardImagingSonar(120.0, 130.0, CURVE, -0.5))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("falseContactsPerSquareKilometer");
+        }
+
+        @Test
+        void forwardImagingSonar_noCurve_throwsNullPointerException() {
+            assertThatThrownBy(() -> new SearchSensor.ForwardImagingSonar(120.0, 130.0, null, 0.5))
+                    .isInstanceOf(NullPointerException.class);
+        }
     }
 }

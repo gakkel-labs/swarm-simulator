@@ -38,8 +38,8 @@ un adaptateur base de données pourra prendre sa place sans changer le domaine n
 
 | Fichier | Valeurs | Utilisé par |
 |---|---|---|
-| `swarm-server/src/main/resources/drone-catalog-demo.json` | la démo en direct : 5 m/s, rayon de détection 10 m (sans nadir) | le serveur par défaut : la démo Unity reste la même qu'avant |
-| `swarm-server/src/main/resources/drone-catalog-scoring.json` | ADR-0011 et ADR-0014 : 1,5 m/s, sonar latéral 50 m de chaque côté, 16 h, plongée 1,0 m/s, remontée 1,5 m/s, et le porte-drones `swarm-carrier` | les simulations d'un scoring (profil `scoring`, #177), puis l'optimiseur |
+| `swarm-server/src/main/resources/drone-catalog-demo.json` | la démo en direct : 5 m/s, rayon de détection 10 m (sans nadir), pour `side-scan-drone` comme pour `hovering-drone` | le serveur par défaut : la démo Unity reste la même qu'avant |
+| `swarm-server/src/main/resources/drone-catalog-scoring.json` | `side-scan-drone` (ADR-0011 et ADR-0014) : une torpille, 1,5 m/s, sonar latéral 50 m de chaque côté, 16 h, plongée 1,0 m/s, remontée 1,5 m/s. `hovering-drone` (#196) : un petit drone à 4 propulseurs qui tourne sur place, 1,0 m/s, sonar frontal imageur 120 m, 6 h, 1 000 m. Et le porte-drones `swarm-carrier` | les simulations d'un scoring (profil `scoring`, #177), puis l'optimiseur |
 
 Les deux fichiers utilisent **les mêmes noms de modèles** : une configuration de flotte s'écrit de
 la même façon dans les deux profils.
@@ -134,7 +134,7 @@ du sonar...
 | `energyReservePercent` | Part de l'autonomie gardée pour la sécurité : le drone doit arriver en surface avec elle (de 0 à moins de 100) |
 | `launchTimeSeconds` | Le temps que met le porte-drones pour mettre ce drone à l'eau |
 | `recoveryTimeSeconds` | Le temps que met le porte-drones pour reprendre ce drone à bord, une fois en surface |
-| `searchSensor.type` | Seulement `side-scan-sonar` pour l'instant |
+| `searchSensor.type` | `side-scan-sonar` (les champs ci-dessous) ou `forward-imaging-sonar` (voir [Sonar frontal imageur](#sonar-frontal-imageur)) |
 | `searchSensor.rangePerSideMeters` | Portée d'un côté du sonar |
 | `searchSensor.nadirHalfWidthMeters` | La moitié de la largeur du trou sous le drone (0 : pas de trou) |
 | `searchSensor.detectionProbability` | Chance de détection du bord du nadir jusqu'à `fullProbabilityUntilMeters` |
@@ -143,6 +143,35 @@ du sonar...
 | `navigationSensors.altimeterMaxRangeMeters` | Plus grande distance au fond que l'altimètre mesure |
 | `navigationSensors.forwardSonar` | Cône d'évitement des obstacles : portée et largeur |
 | `acousticModem` | Portée, temps entre deux messages de position, part des messages perdus |
+
+### Sonar frontal imageur
+
+Un sonar frontal imageur donne une image acoustique d'un éventail de fond devant le drone, sans
+trou sous le drone. Il convient à un petit drone qui tourne sur place : le drone peut le faire
+balayer tout autour de lui. Son `searchSensor` a ces champs :
+
+```json
+"searchSensor": {
+  "type": "forward-imaging-sonar",
+  "rangeMeters": 120,
+  "fieldOfViewDegrees": 130,
+  "detectionProbability": 0.9,
+  "fullProbabilityUntilMeters": 60,
+  "falseContactsPerSquareKilometer": 0.5
+}
+```
+
+| Champ | Sens |
+|---|---|
+| `searchSensor.rangeMeters` | Jusqu'où le sonar voit devant le drone |
+| `searchSensor.fieldOfViewDegrees` | La largeur de l'éventail (360 au plus) |
+| `searchSensor.detectionProbability` | Chance de détection du drone jusqu'à `fullProbabilityUntilMeters` |
+| `searchSensor.fullProbabilityUntilMeters` | Au-delà, la chance baisse en ligne droite jusqu'à 0 à la portée |
+| `searchSensor.falseContactsPerSquareKilometer` | Faux contacts par km² de fond balayé |
+
+Il n'y a pas de champ « peut se déplacer de côté » : le moteur ne fait avancer un drone que dans
+l'axe de son cap, donc une vitesse de virage élevée suffit pour tourner sur place. L'idée est
+gardée pour plus tard (#120).
 
 ### Porte-drones
 
@@ -170,6 +199,46 @@ petit drone se manipule plus vite qu'une torpille de deux tonnes soulevée par u
 | Réserve d'énergie 15 % | **Hypothèse** de l'issue #178 |
 | Porte-drones : 20 drones, 1 poste de lancement, 1 poste de récupération | **Hypothèse** pour l'étape 2 |
 
+Les valeurs ci-dessus sont celles de la torpille `side-scan-drone`. Le petit drone à 4
+propulseurs `hovering-drone` (#196) s'inspire du **Girona 1000** (CIRS, Université de Gérone),
+un drone qui fait du vol stationnaire, avec 4 propulseurs dans sa version de base (2 verticaux,
+2 horizontaux). Les valeurs absentes de sa fiche viennent du **Girona 500**, le même drone prévu
+pour 500 m, et sont marquées comme hypothèses.
+
+| Valeur | Source |
+|---|---|
+| 4 propulseurs, profondeur max 1 000 m, autonomie 6 h (fiche : « plus de 6 h ») | Girona 1000, [fiche CIRS](https://cirs.udg.edu/infrastructure/robots/girona-1000-auv/) |
+| Vitesse de croisière 1,0 m/s | **Hypothèse** reprise du Girona 500 : 0 à 2 nœuds ([Ocean Science Technology](https://www.oceansciencetechnology.com/company/iqua-robotics/girona-500/) ; Ribas et al., IEEE/ASME Transactions on Mechatronics, 2012) |
+| Virage 30 °/s | **Hypothèse** : non publié ; un drone en vol stationnaire tourne sur place avec ses deux propulseurs horizontaux |
+| Plongée et remontée 0,5 m/s | **Hypothèse** : non publiées pour le Girona 500 ni pour le 1000 |
+| Altitude de travail 10 m | **Hypothèse** : assez près du fond pour un sonar imageur qui regarde devant et vers le bas |
+| Mise à l'eau 60 s, récupération 5 min | **Hypothèse** : environ 140 kg, levé par une petite grue, bien plus vite qu'une torpille de deux tonnes |
+| Sonar frontal imageur : 130°, jusqu'à 120 m | Oculus M750d (Blueprint Subsea), [fiche Blueye](https://www.blueyerobotics.com/specsheet/BPS-OCU-M750D/pdf) |
+| Détection 0,9 jusqu'à 60 m, 0,5 faux contact par km² | **Hypothèse**, comme pour le sonar latéral |
+| Capteurs de navigation, modem acoustique, réserve d'énergie 15 % | **Hypothèse** : les mêmes que `side-scan-drone` |
+
+### Torpille ou petit drone à 4 propulseurs : une première comparaison
+
+Même graine (42), 10 drones lancés par `swarm-carrier`, 300 simulations chacun, temps limite 12 h.
+
+| Mission | Flotte | Épave détectée | Temps moyen de détection | Durée moyenne de la mission |
+|---|---|---|---|---|
+| 2 × 2 km, fond à 500 m, point de dépôt (1000, 1000), épave (1500, 1500) | `side-scan-drone:10` | 100 % | 1,2 h | 4,6 h |
+| | `hovering-drone:10` | 100 % | 0,8 h | 1,9 h |
+| 7 × 7 km, fond à 900 m, point de dépôt (3500, 3500), épave (6000, 6000) | `side-scan-drone:10` | 70,0 % | 4,1 h | 8,9 h |
+| | `hovering-drone:10` | 44,7 % | 2,3 h | 4,9 h |
+
+Sur une petite zone de recherche, les petits drones trouvent l'épave plus vite et la mission est
+plus courte (récupération plus rapide). Sur une grande, les torpilles couvrent plus de fond :
+elles vont plus vite et tiennent 16 h au lieu de 6 h.
+
+**Attention** : le moteur détecte encore dans une sphère de la portée du capteur. Pour un drone
+qui avance, une sphère de 120 m balaie une bande de 240 m de large, contre environ 217 m pour le
+vrai éventail de 130° (environ 10 % de plus), et elle voit aussi derrière le drone. La sphère de
+50 m du sonar latéral balaie 100 m mais oublie le trou du nadir : la vraie fauchée voit 70 m. La
+vraie forme de chaque capteur viendra avec sa propre issue, et rendra cette comparaison plus
+juste.
+
 Voir l'[ADR-0014](adr/0014-drop-dive-ascent-and-recovery.fr.md).
 
 ## Ce que le moteur lit aujourd'hui
@@ -179,5 +248,5 @@ du capteur de recherche (le rayon de détection, encore une sphère). Un scoring
 vitesses de plongée et de remontée, la vitesse de virage max, l'altitude de travail, la
 profondeur max, l'autonomie et sa réserve d'énergie, les temps de mise à l'eau et de
 récupération, et la capacité et les postes du porte-drones (ADR-0014). Les autres valeurs sont
-prêtes pour les issues suivantes : suivi du fond, fauchée du sonar latéral, voisins par le modem
-acoustique, sonar frontal (ADR-0011).
+prêtes pour les issues suivantes : suivi du fond, fauchée du sonar latéral, ouverture du sonar
+frontal imageur, voisins par le modem acoustique, sonar frontal (ADR-0011).

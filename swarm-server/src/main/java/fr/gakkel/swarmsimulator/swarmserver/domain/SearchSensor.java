@@ -8,13 +8,18 @@ import static fr.gakkel.swarmsimulator.swarmserver.domain.SpecificationChecks.re
 /**
  * A sensor that sees a strip of the seabed and creates contacts (ADR-0011, section 4).
  *
- * <p>The list is sealed: Step 2 only has the side-scan sonar. When a new search sensor comes
- * (synthetic aperture sonar, magnetometer, camera...), the compiler shows every {@code switch}
- * that must handle it.
+ * <p>The list is sealed: Step 2 has the side-scan sonar of the torpedo drones and the forward
+ * imaging sonar of the small 4-thruster drones (#196). When a new search sensor comes (synthetic
+ * aperture sonar, magnetometer, camera...), the compiler shows every {@code switch} that must
+ * handle it.
  */
 public sealed interface SearchSensor {
 
-    /** How far from its track the sensor can detect something, in meters. */
+    /**
+     * How far from the drone the sensor can detect something, in meters: one side of a side-scan
+     * sonar, the range of a forward imaging sonar. The engine still detects in a sphere of this
+     * radius; the real shape of each sensor comes with its own issue.
+     */
     double maxRangeMeters();
 
     /**
@@ -52,6 +57,48 @@ public sealed interface SearchSensor {
         @Override
         public double maxRangeMeters() {
             return rangePerSideMeters;
+        }
+    }
+
+    /**
+     * A forward imaging sonar: an acoustic image of a fan of seabed in front of the drone, wide
+     * but with no gap under it (Oculus M750d: 130 degrees, up to 120 m, #196). A drone that
+     * turns on the spot can sweep it all around itself.
+     *
+     * @param rangeMeters                     how far in front of the drone it sees
+     * @param fieldOfViewDegrees              how wide the fan is, at most a full turn
+     * @param detectionCurve                  the chance of detection with the distance: full
+     *                                        from the drone to {@code fullProbabilityUntilMeters},
+     *                                        then a straight drop to 0 at the range
+     * @param falseContactsPerSquareKilometer false contacts per km² of seabed swept
+     */
+    record ForwardImagingSonar(
+            double rangeMeters,
+            double fieldOfViewDegrees,
+            DetectionCurve detectionCurve,
+            double falseContactsPerSquareKilometer) implements SearchSensor {
+
+        private static final double FULL_TURN_DEGREES = 360.0;
+
+        public ForwardImagingSonar {
+            requirePositive("rangeMeters", rangeMeters);
+            requirePositive("fieldOfViewDegrees", fieldOfViewDegrees);
+            if (fieldOfViewDegrees > FULL_TURN_DEGREES) {
+                throw new IllegalArgumentException("fieldOfViewDegrees must be <= "
+                        + FULL_TURN_DEGREES + ", got " + fieldOfViewDegrees);
+            }
+            Objects.requireNonNull(detectionCurve, "detectionCurve");
+            double fullUntil = detectionCurve.fullProbabilityUntilMeters();
+            if (fullUntil > rangeMeters) {
+                throw new IllegalArgumentException("fullProbabilityUntilMeters (" + fullUntil
+                        + ") must not be beyond rangeMeters (" + rangeMeters + ")");
+            }
+            requireNotNegative("falseContactsPerSquareKilometer", falseContactsPerSquareKilometer);
+        }
+
+        @Override
+        public double maxRangeMeters() {
+            return rangeMeters;
         }
     }
 }

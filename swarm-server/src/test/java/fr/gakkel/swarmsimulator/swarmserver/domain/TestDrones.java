@@ -7,17 +7,23 @@ import java.util.Locale;
 /** Drone specifications shared by the tests, so each test does not repeat every value. */
 public final class TestDrones {
 
+    /** The launch and recovery times of ADR-0014: 120 s to launch, 20 min to recover. */
+    public static final LaunchAndRecovery ADR_14_LAUNCH_AND_RECOVERY =
+            new LaunchAndRecovery(Duration.ofSeconds(120), Duration.ofMinutes(20));
+
     /** The values of the live demo: 5 m/s and a 10 m detection reach, like before #176. */
     public static final DroneSpecification DEMO_DETECTION_DRONE =
             detectionDrone("demo-detection-drone", 5.0, 10.0);
 
     private TestDrones() {}
 
-    /** The scoring values of ADR-0011. */
+    /** The scoring values of ADR-0011, with the dive, ascent and handling of ADR-0014. */
     public static DroneSpecification scoringDetectionDrone() {
         return new DroneSpecification("side-scan-drone", AgentType.EXPLORER,
-                new MovementLimits(1.5, 10.0, 0.5, 15.0, 6000.0),
+                new MovementLimits(1.5, 10.0, 1.0, 1.5, 15.0, 6000.0),
                 Duration.ofHours(16),
+                15.0,
+                ADR_14_LAUNCH_AND_RECOVERY,
                 new SearchSensor.SideScanSonar(50.0, 15.0, new DetectionCurve(0.9, 35.0), 0.5),
                 new NavigationSensors(200.0, new ForwardSonar(100.0, 120.0)),
                 new AcousticModem(1000.0, 10.0, 0.15));
@@ -30,21 +36,94 @@ public final class TestDrones {
 
     /** The demo drone with another role, for the drone carrier and specialised drones (#35). */
     public static DroneSpecification demoDroneWithRole(AgentType role) {
-        DroneSpecification demo = DEMO_DETECTION_DRONE;
-        return new DroneSpecification("demo-" + role.name().toLowerCase(Locale.ROOT), role,
-                demo.movement(), demo.endurance(), demo.searchSensor(), demo.navigationSensors(),
-                demo.acousticModem());
+        return builder(DEMO_DETECTION_DRONE)
+                .model("demo-" + role.name().toLowerCase(Locale.ROOT))
+                .role(role)
+                .build();
     }
 
     /** A detection drone with its own model name, cruise speed and sonar range. */
     public static DroneSpecification detectionDrone(String model, double cruiseSpeed,
                                                     double sonarRange) {
         return new DroneSpecification(model, AgentType.EXPLORER,
-                new MovementLimits(cruiseSpeed, 10.0, 0.5, 15.0, 6000.0),
+                new MovementLimits(cruiseSpeed, 10.0, 0.5, 0.5, 15.0, 6000.0),
                 Duration.ofHours(16),
+                15.0,
+                ADR_14_LAUNCH_AND_RECOVERY,
                 new SearchSensor.SideScanSonar(sonarRange, 0.0,
                         new DetectionCurve(1.0, sonarRange), 0.0),
                 new NavigationSensors(200.0, new ForwardSonar(100.0, 120.0)),
                 new AcousticModem(1000.0, 10.0, 0.15));
+    }
+
+    /** A builder starting from the values of {@code start}: a test changes only what it checks. */
+    public static Builder builder(DroneSpecification start) {
+        return new Builder(start);
+    }
+
+    /** Changes one value of a specification at a time, then builds it (checks included). */
+    public static final class Builder {
+
+        private String model;
+        private AgentType role;
+        private MovementLimits movement;
+        private Duration endurance;
+        private double energyReservePercent;
+        private LaunchAndRecovery launchAndRecovery;
+        private SearchSensor searchSensor;
+        private NavigationSensors navigationSensors;
+        private AcousticModem acousticModem;
+
+        private Builder(DroneSpecification start) {
+            model = start.model();
+            role = start.role();
+            movement = start.movement();
+            endurance = start.endurance();
+            energyReservePercent = start.energyReservePercent();
+            launchAndRecovery = start.launchAndRecovery();
+            searchSensor = start.searchSensor();
+            navigationSensors = start.navigationSensors();
+            acousticModem = start.acousticModem();
+        }
+
+        public Builder model(String value) {
+            model = value;
+            return this;
+        }
+
+        public Builder role(AgentType value) {
+            role = value;
+            return this;
+        }
+
+        public Builder movement(MovementLimits value) {
+            movement = value;
+            return this;
+        }
+
+        public Builder endurance(Duration value) {
+            endurance = value;
+            return this;
+        }
+
+        public Builder energyReservePercent(double value) {
+            energyReservePercent = value;
+            return this;
+        }
+
+        public Builder launchAndRecovery(LaunchAndRecovery value) {
+            launchAndRecovery = value;
+            return this;
+        }
+
+        public Builder searchSensor(SearchSensor value) {
+            searchSensor = value;
+            return this;
+        }
+
+        public DroneSpecification build() {
+            return new DroneSpecification(model, role, movement, endurance, energyReservePercent,
+                    launchAndRecovery, searchSensor, navigationSensors, acousticModem);
+        }
     }
 }

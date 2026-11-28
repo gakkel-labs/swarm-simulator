@@ -3,10 +3,12 @@ package fr.gakkel.swarmsimulator.swarmserver.config;
 import fr.gakkel.swarmsimulator.swarmserver.domain.AcousticModem;
 import fr.gakkel.swarmsimulator.swarmserver.domain.AgentType;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DetectionCurve;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalogRepository;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.ForwardSonar;
+import fr.gakkel.swarmsimulator.swarmserver.domain.LaunchAndRecovery;
 import fr.gakkel.swarmsimulator.swarmserver.domain.MovementLimits;
 import fr.gakkel.swarmsimulator.swarmserver.domain.NavigationSensors;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchSensor;
@@ -86,10 +88,41 @@ public final class JsonDroneCatalogRepository implements DroneCatalogRepository 
         for (JsonNode drone : drones) {
             specifications.add(readDrone(drone));
         }
+        List<DroneCarrierSpecification> droneCarriers = readDroneCarriers(root);
         try {
-            return new DroneCatalog(specifications);
+            return new DroneCatalog(specifications, droneCarriers);
         } catch (IllegalArgumentException exception) {
             throw error(exception.getMessage(), exception);
+        }
+    }
+
+    // The list is optional: the catalog of the live demo has no drone carrier.
+    private List<DroneCarrierSpecification> readDroneCarriers(JsonNode root) {
+        JsonNode carriers = root.get("droneCarriers");
+        if (carriers == null) {
+            return List.of();
+        }
+        if (!carriers.isArray()) {
+            throw error("'droneCarriers' must be a list");
+        }
+        List<DroneCarrierSpecification> droneCarriers = new ArrayList<>();
+        for (JsonNode carrier : carriers) {
+            droneCarriers.add(readDroneCarrier(carrier));
+        }
+        return droneCarriers;
+    }
+
+    private DroneCarrierSpecification readDroneCarrier(JsonNode carrier) {
+        String model = requiredText(carrier, "model", "a drone carrier");
+        String context = "drone carrier '" + model + "'";
+        try {
+            return new DroneCarrierSpecification(
+                    model,
+                    requiredWholeNumber(carrier, "capacity", context),
+                    requiredWholeNumber(carrier, "launchStations", context),
+                    requiredWholeNumber(carrier, "recoveryStations", context));
+        } catch (IllegalArgumentException exception) {
+            throw error(context + ": " + exception.getMessage(), exception);
         }
     }
 
@@ -112,6 +145,8 @@ public final class JsonDroneCatalogRepository implements DroneCatalogRepository 
                     readRole(drone, context),
                     readMovement(drone, context),
                     readEndurance(drone, context),
+                    requiredNumber(drone, null, "energyReservePercent", context),
+                    readLaunchAndRecovery(drone, context),
                     readSearchSensor(drone, context),
                     readNavigationSensors(drone, context),
                     readAcousticModem(drone, context));
@@ -124,7 +159,8 @@ public final class JsonDroneCatalogRepository implements DroneCatalogRepository 
     private AgentType readRole(JsonNode drone, String context) {
         String role = requiredText(drone, "role", context);
         if (!DETECTION_DRONE_ROLE.equals(role)) {
-            // Drone carrier and specialised drones come with #35.
+            // Drone carriers have their own list ('droneCarriers', ADR-0014); specialised drones
+            // come with #35.
             throw error(context + ": role '" + role + "' is not supported yet, use '"
                     + DETECTION_DRONE_ROLE + "'");
         }
@@ -136,7 +172,8 @@ public final class JsonDroneCatalogRepository implements DroneCatalogRepository 
         return new MovementLimits(
                 requiredNumber(movement, "movement", "cruiseSpeedMetersPerSecond", context),
                 requiredNumber(movement, "movement", "maxTurnRateDegreesPerSecond", context),
-                requiredNumber(movement, "movement", "verticalSpeedMetersPerSecond", context),
+                requiredNumber(movement, "movement", "diveSpeedMetersPerSecond", context),
+                requiredNumber(movement, "movement", "ascentSpeedMetersPerSecond", context),
                 requiredNumber(movement, "movement", "workingAltitudeMeters", context),
                 requiredNumber(movement, "movement", "maxDepthMeters", context));
     }
@@ -144,6 +181,17 @@ public final class JsonDroneCatalogRepository implements DroneCatalogRepository 
     private Duration readEndurance(JsonNode drone, String context) {
         double hours = requiredNumber(drone, null, "enduranceHours", context);
         return Duration.ofSeconds(Math.round(hours * 3600));
+    }
+
+    private LaunchAndRecovery readLaunchAndRecovery(JsonNode drone, String context) {
+        return new LaunchAndRecovery(
+                secondsToDuration(requiredNumber(drone, null, "launchTimeSeconds", context)),
+                secondsToDuration(requiredNumber(drone, null, "recoveryTimeSeconds", context)));
+    }
+
+    // Milliseconds keep a fraction of a second (7.5 s); the domain checks the sign.
+    private static Duration secondsToDuration(double seconds) {
+        return Duration.ofMillis(Math.round(seconds * 1000));
     }
 
     private SearchSensor readSearchSensor(JsonNode drone, String context) {
@@ -210,6 +258,19 @@ public final class JsonDroneCatalogRepository implements DroneCatalogRepository 
             throw error(context + ": missing number '" + path + "'");
         }
         return value.doubleValue();
+    }
+
+    // 20.0 is accepted: JSON reads it as a decimal number, but it is still a whole number.
+    private int requiredWholeNumber(JsonNode parent, String field, String context) {
+        JsonNode value = parent.get(field);
+        if (value == null) {
+            throw error(context + ": missing whole number '" + field + "'");
+        }
+        if (!value.isNumber() || !value.canConvertToInt()
+                || value.doubleValue() != value.intValue()) {
+            throw error(context + ": '" + field + "' must be a whole number, got " + value);
+        }
+        return value.intValue();
     }
 
     private IllegalStateException error(String message) {

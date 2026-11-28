@@ -6,11 +6,15 @@
       "movement": {
         "cruiseSpeedMetersPerSecond": 1.5,
         "maxTurnRateDegreesPerSecond": 10,
-        "verticalSpeedMetersPerSecond": 0.5,
+        "diveSpeedMetersPerSecond": 1.0,
+        "ascentSpeedMetersPerSecond": 1.5,
         "workingAltitudeMeters": 15,
         "maxDepthMeters": 6000
       },
       "enduranceHours": 16,
+      "energyReservePercent": 15,
+      "launchTimeSeconds": 120,
+      "recoveryTimeSeconds": 1200,
       "searchSensor": {
         "type": "side-scan-sonar",
         "rangePerSideMeters": 50,
@@ -28,6 +32,14 @@
         "messagePeriodSeconds": 10,
         "messageLossRate": 0.15
       }
+    }
+  ],
+  "droneCarriers": [
+    {
+      "model": "swarm-carrier",
+      "capacity": 20,
+      "launchStations": 1,
+      "recoveryStations": 1
     }
   ]
 }

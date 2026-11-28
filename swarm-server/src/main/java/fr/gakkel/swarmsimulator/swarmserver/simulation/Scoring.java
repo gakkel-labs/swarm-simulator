@@ -7,6 +7,8 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.Scenario;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
 
+import java.time.Duration;
+import java.util.Comparator;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -36,9 +38,13 @@ public final class Scoring {
     private final long masterSeed;
 
     /**
+     * @param fleet         the fleet scored, with its drone carrier
+     * @param mission       the mission, with its drop point and its limit time
      * @param wreckPosition where the wreck lies in every simulation, or empty for none. Where
      *                      the wreck lies in each scenario comes with the score (#82)
-     * @throws IllegalArgumentException if the wreck is outside the search area of the mission
+     * @throws IllegalArgumentException if the wreck is outside the search area of the mission,
+     *                                  or if the mission or the fleet lacks what a scoring needs
+     *                                  (ADR-0014): a drop point, a limit time, a drone carrier
      */
     public Scoring(FleetConfiguration fleet, Mission mission, Optional<Vector3D> wreckPosition,
                    long masterSeed) {
@@ -46,6 +52,16 @@ public final class Scoring {
         this.mission = Objects.requireNonNull(mission, "mission");
         this.wreckPosition = Objects.requireNonNull(wreckPosition, "wreckPosition");
         this.masterSeed = masterSeed;
+        // Only the live demo goes without them; a score computed without them would mislead.
+        if (mission.limitTime().isEmpty()) {
+            throw new IllegalArgumentException("a scoring needs a mission with a limit time");
+        }
+        if (mission.dropPoint().isEmpty()) {
+            throw new IllegalArgumentException("a scoring needs a mission with a drop point");
+        }
+        if (fleet.droneCarrier().isEmpty()) {
+            throw new IllegalArgumentException("a scoring needs a fleet with a drone carrier");
+        }
         World searchVolume = new World(mission.searchArea(), mission.seabedDepthMeters());
         wreckPosition.ifPresent(position -> {
             if (!searchVolume.isInBounds(position)) {
@@ -55,9 +71,20 @@ public final class Scoring {
         });
     }
 
-    /** The limit time of each simulation: the endurance of the drones that come back first. */
+    /**
+     * The limit time of each simulation: the limit time of the mission (ADR-0014), cut to the
+     * usable endurance of the drone model that must come back first. The cut stays until the
+     * drones come back up on their own, with the second part of #178.
+     */
     public double limitTimeSeconds() {
-        return fleet.shortestEndurance().toMillis() / 1000.0;
+        Duration missionLimitTime = mission.limitTime().orElseThrow();
+        Duration shortestUsableEndurance = fleet.droneGroups().stream()
+                .map(group -> group.specification().usableEndurance())
+                .min(Comparator.naturalOrder())
+                .orElseThrow();
+        Duration limitTime = missionLimitTime.compareTo(shortestUsableEndurance) <= 0
+                ? missionLimitTime : shortestUsableEndurance;
+        return limitTime.toMillis() / 1000.0;
     }
 
     /** The seed of simulation number {@code simulationIndex}, drawn from the master seed. */

@@ -1,14 +1,20 @@
 package fr.gakkel.swarmsimulator.swarmserver.config;
 
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
+import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LossRiskLevel;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
+import fr.gakkel.swarmsimulator.swarmserver.domain.UnknownDroneCarrierModelException;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,13 +26,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ScoringSettingsTest {
 
-    /** The keys a scoring cannot do without, with the values of ADR-0011. */
+    /** The keys a scoring cannot do without, with the values of ADR-0011 and ADR-0014. */
     private static Map<String, String> requiredKeys() {
         Map<String, String> keys = new HashMap<>();
         keys.put("SWARM_SCORING_SEARCH_AREA_WIDTH", "7000");
         keys.put("SWARM_SCORING_SEARCH_AREA_LENGTH", "7000");
         keys.put("SWARM_SCORING_SEABED_DEPTH", "1000");
         keys.put("SWARM_SCORING_FLEET", "side-scan-drone:10");
+        keys.put("SWARM_SCORING_DRONE_CARRIER", "swarm-carrier");
+        keys.put("SWARM_SCORING_DROP_POINT", "3500,3500");
+        keys.put("SWARM_SCORING_LIMIT_TIME_HOURS", "12");
         return keys;
     }
 
@@ -38,10 +47,104 @@ class ScoringSettingsTest {
     void requiredKeys_giveTheMissionAndTheFleet() {
         ScoringSettings settings = load(requiredKeys());
 
-        assertThat(settings.mission())
-                .isEqualTo(new Mission(new SearchArea(7000, 7000), 1000, LossRiskLevel.NONE));
+        assertThat(settings.mission()).isEqualTo(new Mission(new SearchArea(7000, 7000), 1000,
+                LossRiskLevel.NONE, Optional.of(new DropPoint(3500, 3500)),
+                Optional.of(Duration.ofHours(12))));
         assertThat(settings.requestedFleet())
                 .containsExactly(new Settings.RequestedDrones("side-scan-drone", 10));
+        assertThat(settings.droneCarrierModel()).isEqualTo("swarm-carrier");
+    }
+
+    @Nested
+    class DropPointLimitTimeAndDroneCarrier {
+
+        @Test
+        void fractionalLimitTime_keepsTheMinutes() {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_LIMIT_TIME_HOURS", "1.5");
+
+            ScoringSettings settings = load(env);
+
+            assertThat(settings.mission().limitTime()).contains(Duration.ofMinutes(90));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"0", "-2", "0.0001", "8761", "1e16", "NaN"})
+        void limitTimeOutOfRange_throwsNamingTheKeyAndTheValue(String hours) {
+            // Under one second it would round to 0; over a year it is surely a typing mistake,
+            // and a huge value would overflow the durations.
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_LIMIT_TIME_HOURS", hours);
+
+            assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("SWARM_SCORING_LIMIT_TIME_HOURS")
+                    .hasMessageContaining(hours);
+        }
+
+        @Test
+        void limitTimeOfOneYear_isAccepted() {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_LIMIT_TIME_HOURS", "8760");
+
+            assertThat(load(env).mission().limitTime()).contains(Duration.ofHours(8760));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"3500", "a,b", "1,2,3"})
+        void badDropPoint_throwsIllegalArgumentExceptionNamingTheKey(String dropPoint) {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_DROP_POINT", dropPoint);
+
+            assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("SWARM_SCORING_DROP_POINT");
+        }
+
+        @Test
+        void dropPointOutsideTheSearchArea_throwsIllegalArgumentException() {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_DROP_POINT", "8000,3500");
+
+            assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("SWARM_SCORING_DROP_POINT")
+                    .hasMessageContaining("outside the search area 7000 x 7000 m");
+        }
+
+        @Test
+        void fleetConfiguration_takesTheDroneCarrierFromTheCatalog() {
+            DroneCatalog catalog = JsonDroneCatalogRepository
+                    .fromLocation(ScoringSettings.DEFAULT_DRONE_CATALOG).load();
+
+            FleetConfiguration fleet = load(requiredKeys()).fleetConfiguration(catalog);
+
+            assertThat(fleet.droneCarrier())
+                    .contains(new DroneCarrierSpecification("swarm-carrier", 20, 1, 1));
+            assertThat(fleet.droneCount()).isEqualTo(10);
+        }
+
+        @Test
+        void fleetConfiguration_unknownDroneCarrier_throwsListingTheKnownOnes() {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_DRONE_CARRIER", "mystery-ship");
+            DroneCatalog catalog = JsonDroneCatalogRepository
+                    .fromLocation(ScoringSettings.DEFAULT_DRONE_CATALOG).load();
+
+            assertThatThrownBy(() -> load(env).fleetConfiguration(catalog))
+                    .isInstanceOf(UnknownDroneCarrierModelException.class)
+                    .hasMessageContaining("'mystery-ship'")
+                    .hasMessageContaining("swarm-carrier");
+        }
+
+        @Test
+        void fleetConfiguration_moreDronesThanTheCarrierHolds_throwsNamingTheCapacity() {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_FLEET", "side-scan-drone:21");
+            DroneCatalog catalog = JsonDroneCatalogRepository
+                    .fromLocation(ScoringSettings.DEFAULT_DRONE_CATALOG).load();
+
+            assertThatThrownBy(() -> load(env).fleetConfiguration(catalog))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("'swarm-carrier' carries 20 drones");
+        }
     }
 
     @Test
@@ -70,12 +173,13 @@ class ScoringSettingsTest {
     @Nested
     class NoHiddenDefault {
 
-        // A score computed on a search area or a seabed nobody chose would mislead the
-        // operator: the scoring stops and names the missing key.
+        // A score computed on a search area, a seabed or a limit time nobody chose would
+        // mislead the operator: the scoring stops and names the missing key.
         @ParameterizedTest
         @ValueSource(strings = {"SWARM_SCORING_SEARCH_AREA_WIDTH",
             "SWARM_SCORING_SEARCH_AREA_LENGTH", "SWARM_SCORING_SEABED_DEPTH",
-            "SWARM_SCORING_FLEET"})
+            "SWARM_SCORING_FLEET", "SWARM_SCORING_DRONE_CARRIER", "SWARM_SCORING_DROP_POINT",
+            "SWARM_SCORING_LIMIT_TIME_HOURS"})
         void missingKey_throwsIllegalArgumentExceptionNamingIt(String missingKey) {
             Map<String, String> env = requiredKeys();
             env.remove(missingKey);
@@ -92,6 +196,9 @@ class ScoringSettingsTest {
             props.setProperty("swarm.scoring.search-area.length", "5000");
             props.setProperty("swarm.scoring.seabed.depth", "800");
             props.setProperty("swarm.scoring.fleet", "side-scan-drone:4");
+            props.setProperty("swarm.scoring.drone-carrier", "swarm-carrier");
+            props.setProperty("swarm.scoring.drop-point", "1500,2500");
+            props.setProperty("swarm.scoring.limit-time-hours", "8");
 
             ScoringSettings settings = ScoringSettings.load(Map.of(), props);
 

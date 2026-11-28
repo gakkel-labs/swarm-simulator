@@ -1,7 +1,8 @@
 package fr.gakkel.swarmsimulator.swarmserver.simulation;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
-import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LossRiskLevel;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
@@ -22,26 +23,67 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ScoringTest {
 
-    /** A scoring drone with a 10-minute endurance, so a simulation takes 600 steps. */
-    private static final DroneSpecification SHORT_ENDURANCE_DRONE = withEndurance(
-            TestDrones.scoringDetectionDrone(), Duration.ofMinutes(10));
-    private static final FleetConfiguration FLEET = FleetConfiguration.ofOneModel(
-            SHORT_ENDURANCE_DRONE, 10, new SearchPatternSettings.Boids(BoidsConfig.builder().build()));
-    private static final Mission MISSION =
-            new Mission(new SearchArea(3000, 5000), 1000, LossRiskLevel.NONE);
-
-    private static DroneSpecification withEndurance(DroneSpecification drone, Duration endurance) {
-        return new DroneSpecification(drone.model(), drone.role(), drone.movement(), endurance,
-                drone.searchSensor(), drone.navigationSensors(), drone.acousticModem());
-    }
+    private static final SearchArea SEARCH_AREA = new SearchArea(3000, 5000);
+    private static final FleetConfiguration FLEET_WITHOUT_CARRIER = FleetConfiguration.ofOneModel(
+            TestDrones.scoringDetectionDrone(), 10,
+            new SearchPatternSettings.Boids(BoidsConfig.builder().build()));
+    private static final FleetConfiguration FLEET = FLEET_WITHOUT_CARRIER.withDroneCarrier(
+            new DroneCarrierSpecification("swarm-carrier", 20, 1, 1));
+    /** A 10-minute limit time, so a simulation takes 600 steps. */
+    private static final Mission MISSION = new Mission(SEARCH_AREA, 1000, LossRiskLevel.NONE,
+            Optional.of(new DropPoint(1500, 2500)), Optional.of(Duration.ofMinutes(10)));
 
     private static Scoring scoring(long masterSeed) {
         return new Scoring(FLEET, MISSION, Optional.empty(), masterSeed);
     }
 
     @Test
-    void limitTime_isTheShortestEnduranceOfTheFleet() {
+    void limitTime_shorterThanTheEnergyOfTheDrones_isTheLimitTimeOfTheMission() {
         assertThat(scoring(42L).limitTimeSeconds()).isEqualTo(600.0);
+    }
+
+    @Test
+    void limitTime_longerThanTheEnergyOfTheDrones_stopsWhenTheReserveIsReached() {
+        // Until the drones come back up on their own (second part of #178), a simulation must
+        // not search longer than the energy allows: 16 h less the 15 % reserve = 13.6 h.
+        Mission oneDay = new Mission(SEARCH_AREA, 1000, LossRiskLevel.NONE, MISSION.dropPoint(),
+                Optional.of(Duration.ofHours(24)));
+
+        Scoring scoring = new Scoring(FLEET, oneDay, Optional.empty(), 42L);
+
+        assertThat(scoring.limitTimeSeconds()).isEqualTo(13.6 * 3600);
+    }
+
+    @Nested
+    class WhatAScoringNeeds {
+
+        @Test
+        void constructor_missionWithoutLimitTime_throwsIllegalArgumentException() {
+            Mission noLimitTime = new Mission(SEARCH_AREA, 1000, LossRiskLevel.NONE,
+                    MISSION.dropPoint(), Optional.empty());
+
+            assertThatThrownBy(() -> new Scoring(FLEET, noLimitTime, Optional.empty(), 42L))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("limit time");
+        }
+
+        @Test
+        void constructor_missionWithoutDropPoint_throwsIllegalArgumentException() {
+            Mission noDropPoint = new Mission(SEARCH_AREA, 1000, LossRiskLevel.NONE,
+                    Optional.empty(), MISSION.limitTime());
+
+            assertThatThrownBy(() -> new Scoring(FLEET, noDropPoint, Optional.empty(), 42L))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("drop point");
+        }
+
+        @Test
+        void constructor_fleetWithoutDroneCarrier_throwsIllegalArgumentException() {
+            assertThatThrownBy(() -> new Scoring(FLEET_WITHOUT_CARRIER, MISSION, Optional.empty(),
+                    42L))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("drone carrier");
+        }
     }
 
     @Test

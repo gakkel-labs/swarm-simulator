@@ -4,12 +4,14 @@ import fr.gakkel.swarmsimulator.swarmserver.config.Settings.RequestedDrones;
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneGroup;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -21,13 +23,16 @@ import java.util.Properties;
  * The settings of a scoring: the mission, the fleet configuration scored and how many
  * simulations to run. Read only when a scoring is launched, never at the start of the server.
  *
- * <p>The search area, the seabed depth and the fleet have <strong>no default</strong>: a score
- * computed on values nobody chose would mislead the operator (#177). A missing key stops the
- * scoring with a message that names it. The seed, the loss risk and the Boids weights use the
- * same keys as the server.
+ * <p>The search area, the seabed depth, the drop point, the limit time, the drone carrier and
+ * the fleet have <strong>no default</strong>: a score computed on values nobody chose would
+ * mislead the operator (#177, ADR-0014). A missing key stops the scoring with a message that
+ * names it. The seed, the loss risk and the Boids weights use the same keys as the server.
+ *
+ * @param droneCarrierModel the drone carrier of the fleet, by its name in the drone catalog
  */
 public record ScoringSettings(
         Mission mission,
+        String droneCarrierModel,
         List<RequestedDrones> requestedFleet,
         BoidsConfig boids,
         int simulationCount,
@@ -38,11 +43,15 @@ public record ScoringSettings(
     /** How many simulations a scoring runs when none is set (the milestone of Step 2). */
     public static final int DEFAULT_SIMULATION_COUNT = 300;
 
-    /** The drone catalog of a scoring when none is set: the values of ADR-0011. */
+    /** The drone catalog of a scoring when none is set: the values of ADR-0011 and ADR-0014. */
     public static final String DEFAULT_DRONE_CATALOG = "classpath:drone-catalog-scoring.json";
+
+    private static final double SECONDS_PER_HOUR = 3600.0;
+    private static final double MAX_LIMIT_TIME_HOURS = 365 * 24.0;
 
     public ScoringSettings {
         Objects.requireNonNull(mission, "mission");
+        Objects.requireNonNull(droneCarrierModel, "droneCarrierModel");
         Objects.requireNonNull(boids, "boids");
         Objects.requireNonNull(droneCatalogLocation, "droneCatalogLocation");
         Objects.requireNonNull(wreckPosition, "wreckPosition");
@@ -70,7 +79,11 @@ public record ScoringSettings(
         double seabedDepth = requiredDouble(env, props, "SWARM_SCORING_SEABED_DEPTH",
                 "swarm.scoring.seabed.depth");
         Mission mission = new Mission(searchArea, seabedDepth,
-                Settings.resolveLossRisk(env, props));
+                Settings.resolveLossRisk(env, props),
+                Optional.of(readDropPoint(env, props, searchArea)),
+                Optional.of(readLimitTime(env, props)));
+        String droneCarrier = required(env, props, "SWARM_SCORING_DRONE_CARRIER",
+                "swarm.scoring.drone-carrier");
         List<RequestedDrones> fleet = Settings.parseFleet(
                 required(env, props, "SWARM_SCORING_FLEET", "swarm.scoring.fleet"),
                 "SWARM_SCORING_FLEET / swarm.scoring.fleet");
@@ -80,22 +93,28 @@ public record ScoringSettings(
                 "swarm.scoring.drone-catalog").orElse(DEFAULT_DRONE_CATALOG);
         Optional<Vector3D> wreckPosition = Settings.raw(env, props, "SWARM_SCORING_WRECK",
                 "swarm.scoring.wreck").map(value -> parseWreck(value, seabedDepth));
-        return new ScoringSettings(mission, fleet, Settings.resolveBoids(env, props),
-                simulationCount, droneCatalog, wreckPosition, Settings.resolveSeed(env, props));
+        return new ScoringSettings(mission, droneCarrier, fleet,
+                Settings.resolveBoids(env, props), simulationCount, droneCatalog, wreckPosition,
+                Settings.resolveSeed(env, props));
     }
 
     /**
-     * The fleet configuration scored, flocking with Boids (the only search pattern for now).
+     * The fleet configuration scored: the drone carrier and the drones of the settings, taken
+     * from {@code catalog}, flocking with Boids (the only search pattern for now).
      *
      * @throws fr.gakkel.swarmsimulator.swarmserver.domain.UnknownDroneModelException when the
-     *         fleet names a model missing from {@code catalog}
+     *         fleet names a drone model missing from {@code catalog}
+     * @throws fr.gakkel.swarmsimulator.swarmserver.domain.UnknownDroneCarrierModelException when
+     *         the drone carrier is missing from {@code catalog}
+     * @throws IllegalArgumentException when the drone carrier cannot carry the whole fleet
      */
     public FleetConfiguration fleetConfiguration(DroneCatalog catalog) {
         List<DroneGroup> groups = new ArrayList<>();
         for (RequestedDrones requested : requestedFleet) {
             groups.add(new DroneGroup(catalog.specification(requested.model()), requested.count()));
         }
-        return new FleetConfiguration(groups, new SearchPatternSettings.Boids(boids));
+        return new FleetConfiguration(groups, new SearchPatternSettings.Boids(boids))
+                .withDroneCarrier(catalog.droneCarrier(droneCarrierModel));
     }
 
     private static String required(Map<String, String> env, Properties props, String envKey,
@@ -111,21 +130,57 @@ public record ScoringSettings(
         return Settings.doubleValue(env, props, envKey, propKey, Double.NaN);
     }
 
+    // Checked here, not only in the mission, so the message names the key to fix.
+    private static DropPoint readDropPoint(Map<String, String> env, Properties props,
+                                           SearchArea searchArea) {
+        String key = "SWARM_SCORING_DROP_POINT / swarm.scoring.drop-point";
+        String value = required(env, props, "SWARM_SCORING_DROP_POINT",
+                "swarm.scoring.drop-point");
+        double[] eastNorth = parseEastNorth(value, key);
+        DropPoint dropPoint = new DropPoint(eastNorth[0], eastNorth[1]);
+        if (!dropPoint.isIn(searchArea)) {
+            throw new IllegalArgumentException(key + "='" + value + "': drop point " + dropPoint
+                    + " is outside the search area " + searchArea);
+        }
+        return dropPoint;
+    }
+
+    // From 1 s to one year: under 1 s it would round to 0, a larger value is surely a typing
+    // mistake and could overflow the durations. Whole seconds are enough for a limit of hours.
+    private static Duration readLimitTime(Map<String, String> env, Properties props) {
+        String envKey = "SWARM_SCORING_LIMIT_TIME_HOURS";
+        String propKey = "swarm.scoring.limit-time-hours";
+        String value = required(env, props, envKey, propKey);
+        double hours = Settings.doubleValue(env, props, envKey, propKey, Double.NaN);
+        // "!(x >= 1)" also refuses NaN, which fails every comparison.
+        if (!(hours * SECONDS_PER_HOUR >= 1) || hours > MAX_LIMIT_TIME_HOURS) {
+            throw new IllegalArgumentException(envKey + " / " + propKey + "='" + value.trim()
+                    + "' must be from 1 s to " + (int) MAX_LIMIT_TIME_HOURS + " h (one year)");
+        }
+        return Duration.ofSeconds(Math.round(hours * SECONDS_PER_HOUR));
+    }
+
     /**
      * Reads {@code east,north} in metres from the south-west corner. The wreck lies on the flat
      * seabed. Backend frame (ADR-0007): X = East, Y = Up (underwater Y < 0), Z = North.
      */
     private static Vector3D parseWreck(String value, double seabedDepth) {
+        double[] eastNorth = parseEastNorth(value, "SWARM_SCORING_WRECK / swarm.scoring.wreck");
+        return new Vector3D(eastNorth[0], -seabedDepth, eastNorth[1]);
+    }
+
+    /** Reads {@code east,north} in metres; {@code key} names the setting in the error. */
+    private static double[] parseEastNorth(String value, String key) {
         String[] eastAndNorth = value.split(",");
-        String format = "SWARM_SCORING_WRECK / swarm.scoring.wreck='" + value
-                + "' must be east,north in metres";
+        String format = key + "='" + value + "' must be east,north in metres";
         if (eastAndNorth.length != 2) {
             throw new IllegalArgumentException(format);
         }
         try {
-            double east = Double.parseDouble(eastAndNorth[0].trim());
-            double north = Double.parseDouble(eastAndNorth[1].trim());
-            return new Vector3D(east, -seabedDepth, north);
+            return new double[] {
+                Double.parseDouble(eastAndNorth[0].trim()),
+                Double.parseDouble(eastAndNorth[1].trim())
+            };
         } catch (NumberFormatException exception) {
             throw new IllegalArgumentException(format, exception);
         }

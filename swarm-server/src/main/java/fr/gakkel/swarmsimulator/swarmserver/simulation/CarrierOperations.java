@@ -48,6 +48,7 @@ final class CarrierOperations implements DroneOperations {
     // steps that never add up to a round number of seconds as doubles.
     private static final double TIME_TOLERANCE_SECONDS = 1e-6;
     private static final double MIN_WISH_SPEED = 1e-9;
+    private static final double DEPTH_TOLERANCE_METERS = 1e-9;
     private static final double FULL_TURN_RADIANS = 2 * Math.PI;
 
     /** A drone of the fleet and where it is in its dive. Only the simulation thread uses it. */
@@ -80,6 +81,8 @@ final class CarrierOperations implements DroneOperations {
     private final int recoveryStations;
     private final AscentDecision ascentDecision;
     private final List<Surfacing> surfacings = new ArrayList<>();
+    // The searching drones only: what the search pattern sees.
+    private final World searchingWorld;
     private int nextToLaunch;
 
     /**
@@ -87,10 +90,13 @@ final class CarrierOperations implements DroneOperations {
      * @param onBoard          the drones on board, in the same launch order, each with the
      *                         heading it takes when it starts to search
      * @param recoveryStations how many drones the drone carrier recovers at the same time
+     * @param world            the world of the run, for its size
      */
     CarrierOperations(DropAndRecoveryPlan plan, List<WorldFactory.OnBoardDrone> onBoard,
-                      DropPoint dropPoint, int recoveryStations, AscentDecision ascentDecision) {
+                      DropPoint dropPoint, int recoveryStations, AscentDecision ascentDecision,
+                      World world) {
         Objects.requireNonNull(plan, "plan");
+        this.searchingWorld = new World(world.searchArea(), world.height());
         Objects.requireNonNull(onBoard, "onBoard");
         if (plan.drones().size() != onBoard.size()) {
             throw new IllegalArgumentException("the plan has " + plan.drones().size()
@@ -109,7 +115,9 @@ final class CarrierOperations implements DroneOperations {
         this.inLaunchOrder = List.copyOf(states);
     }
 
-    // A drone that must come back up stops where it is, diving or searching, and goes up.
+    // A drone that must come back up stops where it is, diving or searching, and goes up. The
+    // decision looks at the depth the drone would have if it waited one more step: a diving drone
+    // goes on down meanwhile, and would then need longer to come back.
     @Override
     public void beforeMove(World world, double nowSeconds, double stepSeconds,
                            List<SimulationEvent> events) {
@@ -119,7 +127,15 @@ final class CarrierOperations implements DroneOperations {
                 continue;
             }
             double depthMeters = -state.agent.position().y();
+            if (state.phase == DronePhase.DIVING) {
+                depthMeters = Math.min(depthMeters
+                                + state.movement().diveSpeedMetersPerSecond() * stepSeconds,
+                        state.plan.workingDepthMeters());
+            }
             if (ascentDecision.mustAscendNow(state.plan, depthMeters, nowSeconds, stepSeconds)) {
+                if (state.phase == DronePhase.SEARCHING) {
+                    searchingWorld.removeAgent(state.agent);
+                }
                 state.phase = DronePhase.ASCENDING;
                 events.add(new AscentStarted(state.agent.id(), nowSeconds));
             }
@@ -127,20 +143,24 @@ final class CarrierOperations implements DroneOperations {
     }
 
     // The wishes of the searching drones are computed first, from the positions at time t, like
-    // in free flight. The drones move in the sorted order of the world (ADR-0010).
+    // in free flight. The search pattern only sees the searching drones: a drone that dives or
+    // comes up has its sonar off and no horizontal speed, so the swarm must not flock with it.
+    // The drones move in the sorted order of the world (ADR-0010).
     @Override
     public void move(World world, SearchPattern searchPattern, double stepSeconds) {
-        List<Agent> agents = List.copyOf(world.agents());
         Map<UUID, Vector3D> steers = new HashMap<>();
-        for (Agent agent : agents) {
-            if (byId.get(agent.id()).phase == DronePhase.SEARCHING) {
-                steers.put(agent.id(), Simulation.checkedSteer(searchPattern, agent, world));
-            }
+        for (Agent agent : List.copyOf(searchingWorld.agents())) {
+            steers.put(agent.id(), Simulation.checkedSteer(searchPattern, agent, searchingWorld));
         }
-        for (Agent agent : agents) {
+        for (Agent agent : List.copyOf(world.agents())) {
             DroneState state = byId.get(agent.id());
             switch (state.phase) {
-                case DIVING -> dive(state, stepSeconds);
+                case DIVING -> {
+                    dive(state, stepSeconds);
+                    if (state.phase == DronePhase.SEARCHING) {
+                        searchingWorld.addAgent(agent);
+                    }
+                }
                 case SEARCHING -> search(state, steers.get(agent.id()), stepSeconds, world);
                 case ASCENDING -> ascend(state, stepSeconds);
                 case ON_BOARD, AT_SURFACE -> throw new IllegalStateException(
@@ -183,6 +203,7 @@ final class CarrierOperations implements DroneOperations {
         DroneState state = byId.get(agent.id());
         if (state != null) {
             state.lost = true;
+            searchingWorld.removeAgent(agent);
         }
     }
 
@@ -208,8 +229,8 @@ final class CarrierOperations implements DroneOperations {
                         state.plan.specification().launchAndRecovery().recoveryTime()));
             }
         }
-        OptionalDouble lastRecovery = RecoveryQueue.endOfLastRecovery(all, recoveryStations);
-        return lastRecovery.isPresent() ? lastRecovery : OptionalDouble.of(nowSeconds);
+        // No drone to recover (every drone lost): no mission end to average with the others.
+        return RecoveryQueue.endOfLastRecovery(all, recoveryStations);
     }
 
     private static void dive(DroneState state, double stepSeconds) {
@@ -218,7 +239,9 @@ final class CarrierOperations implements DroneOperations {
         double workingY = -state.plan.workingDepthMeters();
         double newY = Math.max(position.y() - movement.diveSpeedMetersPerSecond() * stepSeconds,
                 workingY);
-        if (newY <= workingY) {
+        // Speeds that are not exact in binary (0.3 m/s) could stop a hair above the depth and
+        // cost one more step than the plan counted.
+        if (newY <= workingY + DEPTH_TOLERANCE_METERS) {
             // At its working depth: it starts to search, heading the way drawn from the seed.
             state.phase = DronePhase.SEARCHING;
             state.agent.update(new Vector3D(position.x(), workingY, position.z()),
@@ -257,6 +280,9 @@ final class CarrierOperations implements DroneOperations {
         double ascentSpeed = state.movement().ascentSpeedMetersPerSecond();
         Vector3D position = state.agent.position();
         double newY = Math.min(position.y() + ascentSpeed * stepSeconds, 0);
+        if (newY >= -DEPTH_TOLERANCE_METERS) {
+            newY = 0;
+        }
         state.agent.update(new Vector3D(position.x(), newY, position.z()),
                 new Vector3D(0, ascentSpeed, 0));
     }
@@ -271,8 +297,12 @@ final class CarrierOperations implements DroneOperations {
     // The same angle, between -pi and pi: the shortest way to turn.
     private static double signedAngle(double radians) {
         double angle = radians % FULL_TURN_RADIANS;
-        if (angle > Math.PI) angle -= FULL_TURN_RADIANS;
-        if (angle < -Math.PI) angle += FULL_TURN_RADIANS;
+        if (angle > Math.PI) {
+            angle -= FULL_TURN_RADIANS;
+        }
+        if (angle < -Math.PI) {
+            angle += FULL_TURN_RADIANS;
+        }
         return angle;
     }
 }

@@ -92,7 +92,8 @@ default value** (#177): `SWARM_SCORING_DRONE_CARRIER`, `SWARM_SCORING_DROP_POINT
 - While it searches, a drone keeps its cruise speed (a torpedo needs speed to steer) and turns
   towards the wish of the search pattern, never faster than its max turn rate. Only the
   horizontal part of the wish counts. At the edge of the search area it stays on the edge until
-  the search pattern turns it back. Its sonar only works in this phase.
+  the search pattern turns it back. Its sonar only works in this phase, and the search pattern
+  only sees the drones that search: the swarm does not flock with a drone that dives or comes up.
 - A run ends when the wreck is detected, when every drone launched is back at the surface or
   lost (`ALL_DRONES_BACK`), or at the limit time; a fleet that does not fit ends at once
   (`CONFIGURATION_NOT_POSSIBLE`). New events: `DroneLaunched`, `AscentStarted`, `DroneSurfaced`.

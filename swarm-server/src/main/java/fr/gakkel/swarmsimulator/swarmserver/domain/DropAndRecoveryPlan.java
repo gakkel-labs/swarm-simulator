@@ -154,7 +154,9 @@ public final class DropAndRecoveryPlan {
     private static int earliest(double[] times) {
         int best = 0;
         for (int index = 1; index < times.length; index++) {
-            if (times[index] < times[best]) best = index;
+            if (times[index] < times[best]) {
+                best = index;
+            }
         }
         return best;
     }
@@ -162,7 +164,9 @@ public final class DropAndRecoveryPlan {
     private static int latest(double[] times) {
         int best = 0;
         for (int index = 1; index < times.length; index++) {
-            if (times[index] > times[best]) best = index;
+            if (times[index] > times[best]) {
+                best = index;
+            }
         }
         return best;
     }
@@ -171,10 +175,12 @@ public final class DropAndRecoveryPlan {
         return duration.toMillis() / 1000.0;
     }
 
-    // "2 h 05 min", or "-1 h 40 min" for a time before the start of the mission.
+    // "2 h 05 min", or "-1 h 40 min" for a time before the start of the mission. The sign comes
+    // from the rounded minutes, so -20 s is written "0 h 00 min", not "-0 h 00 min".
     private static String clock(double seconds) {
-        long minutes = Math.round(Math.abs(seconds) / 60);
-        return String.format(Locale.ROOT, "%s%d h %02d min", seconds < 0 ? "-" : "",
+        long signedMinutes = Math.round(seconds / 60);
+        long minutes = Math.abs(signedMinutes);
+        return String.format(Locale.ROOT, "%s%d h %02d min", signedMinutes < 0 ? "-" : "",
                 minutes / 60, minutes % 60);
     }
 

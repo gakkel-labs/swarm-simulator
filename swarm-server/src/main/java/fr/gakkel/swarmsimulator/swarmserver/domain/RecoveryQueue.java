@@ -56,7 +56,9 @@ public final class RecoveryQueue {
         for (Surfacing surfacing : inRecoveryOrder) {
             int station = 0;
             for (int index = 1; index < recoveryStations; index++) {
-                if (stationFreeAt[index] < stationFreeAt[station]) station = index;
+                if (stationFreeAt[index] < stationFreeAt[station]) {
+                    station = index;
+                }
             }
             double start = Math.max(surfacing.atSeconds(), stationFreeAt[station]);
             double end = start + surfacing.recoveryTime().toMillis() / 1000.0;

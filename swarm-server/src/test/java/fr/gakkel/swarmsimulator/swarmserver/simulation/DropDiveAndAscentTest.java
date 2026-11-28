@@ -216,6 +216,27 @@ class DropDiveAndAscentTest {
         }
 
         @Test
+        void tinySearchWindow_theDroneComesUpDuringItsDiveAndIsNotLate() {
+            // Drone 1 must be at the surface 0.1 s after the latest ascent from its working
+            // depth: waiting until it reaches that depth would make it late by most of a step,
+            // so it comes back up one step before, while it still dives.
+            double latestAtSurface = LAUNCH_SECONDS + DIVE_SECONDS + ASCENT_SECONDS + 0.1;
+            Duration limitTime = Duration.ofMillis(
+                    Math.round((latestAtSurface + 3 * RECOVERY_SECONDS) * 1000));
+            Mission tight = new Mission(MISSION.searchArea(), 115, LossRiskLevel.NONE,
+                    MISSION.dropPoint(), Optional.of(limitTime));
+            Simulation simulation = Simulation.create(FLEET, tight, Scenario.withoutWreck(42L),
+                    EndConditions.missionEnd(limitTime.toMillis() / 1000.0), DemoOptions.none());
+
+            SimulationResult result = simulation.runToEnd(STEP);
+
+            DroneSurfaced first = eventsOf(result.events(), DroneSurfaced.class).getFirst();
+            assertThat(first.atSeconds()).isLessThanOrEqualTo(latestAtSurface);
+            assertThat(result.estimatedMissionEndSeconds().getAsDouble())
+                    .isLessThanOrEqualTo(limitTime.toMillis() / 1000.0);
+        }
+
+        @Test
         void eachAscent_startsAboutTheAscentTimeBeforeTheDroneIsAtTheSurface() {
             SimulationResult result = create(Scenario.withoutWreck(42L)).runToEnd(STEP);
 
@@ -294,6 +315,17 @@ class DropDiveAndAscentTest {
                     Scenario.withoutWreck(42L), EndConditions.never(), DemoOptions.none()))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("drone carrier");
+        }
+
+        @Test
+        void create_endOfRunOtherThanTheLimitTimeOfTheMission_throwsIllegalArgumentException() {
+            // The plan keeps the drones searching until the limit time of the mission: a run
+            // that stops at another time would cut the mission or never use its end.
+            assertThatThrownBy(() -> Simulation.create(FLEET, MISSION,
+                    Scenario.withoutWreck(42L), EndConditions.missionEnd(3600),
+                    DemoOptions.none()))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("limit time");
         }
 
         @Test

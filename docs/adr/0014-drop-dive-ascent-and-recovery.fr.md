@@ -98,7 +98,8 @@ récupération. Un scoring a besoin des trois, **sans valeur par défaut** (#177
   pour se diriger) et tourne vers le souhait du schéma de recherche, jamais plus vite que sa
   vitesse de virage max. Seule la partie horizontale du souhait compte. Au bord de la zone de
   recherche, il reste sur le bord jusqu'à ce que le schéma de recherche le fasse repartir. Son
-  sonar ne marche que dans cette phase.
+  sonar ne marche que dans cette phase, et le schéma de recherche ne voit que les drones qui
+  cherchent : l'essaim ne se regroupe pas avec un drone qui plonge ou qui remonte.
 - Un run s'arrête quand l'épave est détectée, quand tous les drones lancés sont revenus en
   surface ou perdus (`ALL_DRONES_BACK`), ou au temps limite ; une flotte qui ne tient pas s'arrête
   tout de suite (`CONFIGURATION_NOT_POSSIBLE`). Nouveaux événements : `DroneLaunched`,

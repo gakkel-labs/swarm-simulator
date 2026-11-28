@@ -155,7 +155,7 @@ public final class Simulation {
         DroneOperations operations;
         if (fleet.droneCarrier().isPresent()) {
             world = new World(mission.searchArea(), mission.seabedDepthMeters());
-            operations = carrierOperations(fleet, mission, endConditions,
+            operations = carrierOperations(fleet, mission, endConditions, world,
                     new Random(masterSeed));
         } else {
             world = WorldFactory.createWorld(fleet.droneGroups(), mission.searchArea(),
@@ -187,14 +187,24 @@ public final class Simulation {
     // The drones wait on board, in the order of the fleet; the plan says when each one is
     // launched and when it must be back at the surface.
     private static CarrierOperations carrierOperations(FleetConfiguration fleet, Mission mission,
-                                                       EndConditions endConditions,
+                                                       EndConditions endConditions, World world,
                                                        Random droneRandom) {
-        if (!(endConditions instanceof EndConditions.MissionEnd)) {
+        if (!(endConditions instanceof EndConditions.MissionEnd missionEnd)) {
             throw new IllegalArgumentException(
                     "a fleet with a drone carrier needs a mission run that ends");
         }
         DropPoint dropPoint = mission.dropPoint().orElseThrow(() -> new IllegalArgumentException(
                 "a fleet with a drone carrier needs a mission with a drop point"));
+        // The plan fits every recovery in the limit time of the mission: the run must stop then.
+        double missionLimitTimeSeconds = mission.limitTime().orElseThrow(() ->
+                new IllegalArgumentException(
+                        "a fleet with a drone carrier needs a mission with a limit time"))
+                .toMillis() / 1000.0;
+        if (Math.abs(missionEnd.limitTimeSeconds() - missionLimitTimeSeconds)
+                > missionLimitTimeSeconds * LIMIT_TIME_RELATIVE_TOLERANCE) {
+            throw new IllegalArgumentException("the run ends at " + missionEnd.limitTimeSeconds()
+                    + " s, but the limit time of the mission is " + missionLimitTimeSeconds + " s");
+        }
         DroneCarrierSpecification carrier = fleet.droneCarrier().orElseThrow();
         List<WorldFactory.OnBoardDrone> onBoard =
                 WorldFactory.createDronesOnBoard(fleet.droneGroups(), dropPoint, droneRandom);
@@ -205,7 +215,7 @@ public final class Simulation {
                     "the drone carrier cannot run this fleet: " + reason);
         });
         return new CarrierOperations(plan, onBoard, dropPoint, carrier.recoveryStations(),
-                new PlannedAscent());
+                new PlannedAscent(), world);
     }
 
     public World world() {

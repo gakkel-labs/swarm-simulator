@@ -55,7 +55,7 @@ More about the user: [`persona-operateur.md`](persona-operateur.md).
 | Word | Definition | In the code |
 |------|------------|:-----------:|
 | **Drop** | Step 1. The drone carrier drops the swarm in the search area. | 🔜 |
-| **Drop point** | Where the drone carrier drops the swarm, at the surface, inside the search area. Set in the mission. In Step 2 there is one drop point and the drones dive straight down from it; several drop points come with #198. | ✅ (`DropPoint`; the drones start from it with the second part of #178) |
+| **Drop point** | Where the drone carrier drops the swarm, at the surface, inside the search area. Set in the mission. In Step 2 there is one drop point and the drones dive straight down from it; several drop points come with #198. | ✅ (`DropPoint`) |
 | **Launch time / recovery time** | How long the drone carrier takes to put one drone in the water, and to take it back on board once it is at the surface. They depend on the drone model (a small drone is quicker to handle than a heavy torpedo), so they are part of the drone specification. | ✅ (`LaunchAndRecovery`) |
 | **Detect** | Step 2. The swarm, now in the water, explores the search area with its sensors. When a detection drone sees a suspect object, it reports a **contact** to the drone carrier, which relays it to the operator. At this stage a contact is only a *possible* target: nobody knows yet if it is the wreck or a rock. | ✅ (simple version) |
 | **Confirm** | Step 3. The drone carrier deploys a specialised drone to go and look at one contact up close. Detect says "there is something here"; Confirm says "yes, it is the wreck" or "no, it is not". The operator gives the order, or lets Gakkel do it automatically. | 🔜 |

@@ -284,11 +284,14 @@ n'a choisies serait trompeur. S'il en manque une, le scoring s'arrête et donne 
 | `SWARM_SCORING_WRECK` | `swarm.scoring.wreck` | (pas d'épave) | Où l'épave repose sur le fond : `est,nord` en mètres depuis le coin sud-ouest |
 
 La graine, le risque de perte et les poids Boids utilisent les mêmes clés que la démo en direct.
-Chaque simulation s'arrête au temps limite de la mission, ou plus tôt si l'épave est détectée ou
-s'il ne reste plus de drone. Le dépôt, la plongée, la remontée et la récupération arrivent avec
-#178 ([ADR-0014](docs/adr/0014-drop-dive-ascent-and-recovery.fr.md)). Pour l'instant, la commande affiche dans les
-logs comment les simulations se sont terminées ; le score lui-même (probabilité de succès de la
-mission) arrive avec #82.
+Dans chaque simulation, le porte-drones met les drones à l'eau un par un au point de dépôt ; ils
+plongent, cherchent, puis remontent à temps pour garder leur réserve d'énergie et être récupérés
+avant le temps limite ([ADR-0014](docs/adr/0014-drop-dive-ascent-and-recovery.fr.md)). Une
+simulation s'arrête quand l'épave est détectée ou quand tous les drones sont revenus ; elle donne
+l'heure de détection et la fin de mission estimée, après la dernière récupération. Une flotte qui
+ne tient pas dans le temps limite est signalée « impossible ». Pour l'instant, la commande affiche
+dans les logs comment les simulations se sont terminées et un résumé ; le score lui-même
+(probabilité de succès de la mission) arrive avec #82.
 
 À propos de la graine : la même graine donne les mêmes positions de départ et les mêmes
 tirages aléatoires. Mais la simulation tourne encore sur l'horloge réelle (par exemple

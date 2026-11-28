@@ -85,9 +85,17 @@ default value** (#177): `SWARM_SCORING_DRONE_CARRIER`, `SWARM_SCORING_DROP_POINT
 - A **fleet that cannot fit** in the limit time (launches, dive, ascent and recoveries take more
   than the limit time) gives a result "configuration not possible", with the reason, instead of
   a crash: the optimizer (#83) will try such fleets.
-- The movement rules are chosen by an object at creation (`DroneKinematics`), like the demo
-  options of ADR-0013: free 3D flight for the live demo, which does not change, and the
-  movement of an underwater drone for a scoring.
+- How the drones enter, move in and leave the water is chosen by an object at creation
+  (`DroneOperations`), like the demo options of ADR-0013, instead of testing "is it the demo?"
+  at every step: `FreeFlightOperations` (free 3D flight, for the live demo, which does not
+  change) and `CarrierOperations` (launch, dive, search, ascent, surface, for a scoring).
+- While it searches, a drone keeps its cruise speed (a torpedo needs speed to steer) and turns
+  towards the wish of the search pattern, never faster than its max turn rate. Only the
+  horizontal part of the wish counts. At the edge of the search area it stays on the edge until
+  the search pattern turns it back. Its sonar only works in this phase.
+- A run ends when the wreck is detected, when every drone launched is back at the surface or
+  lost (`ALL_DRONES_BACK`), or at the limit time; a fleet that does not fit ends at once
+  (`CONFIGURATION_NOT_POSSIBLE`). New events: `DroneLaunched`, `AscentStarted`, `DroneSurfaced`.
 
 ### 4. Two times for a run
 A run keeps the time the wreck is detected (step Detect) **and** the estimated end of the mission

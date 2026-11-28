@@ -89,9 +89,20 @@ récupération. Un scoring a besoin des trois, **sans valeur par défaut** (#177
 - Une **flotte qui ne peut pas tenir** dans le temps limite (lancements, plongée, remontée et
   récupérations plus longs que le temps limite) donne un résultat « configuration impossible »,
   avec la raison, au lieu d'un plantage : l'optimiseur (#83) essaiera ce genre de flotte.
-- Les règles de mouvement sont choisies par un objet à la création (`DroneKinematics`), comme les
-  options de démo de l'ADR-0013 : vol libre en 3D pour la démo en direct, qui ne change pas, et
-  mouvement d'un drone sous-marin pour un scoring.
+- La façon dont les drones entrent dans l'eau, s'y déplacent et en sortent est choisie par un
+  objet à la création (`DroneOperations`), comme les options de démo de l'ADR-0013, au lieu de
+  tester « est-ce la démo ? » à chaque pas : `FreeFlightOperations` (vol libre en 3D, pour la démo
+  en direct, qui ne change pas) et `CarrierOperations` (lancement, plongée, recherche, remontée,
+  surface, pour un scoring).
+- Pendant la recherche, un drone garde sa vitesse de croisière (une torpille a besoin de vitesse
+  pour se diriger) et tourne vers le souhait du schéma de recherche, jamais plus vite que sa
+  vitesse de virage max. Seule la partie horizontale du souhait compte. Au bord de la zone de
+  recherche, il reste sur le bord jusqu'à ce que le schéma de recherche le fasse repartir. Son
+  sonar ne marche que dans cette phase.
+- Un run s'arrête quand l'épave est détectée, quand tous les drones lancés sont revenus en
+  surface ou perdus (`ALL_DRONES_BACK`), ou au temps limite ; une flotte qui ne tient pas s'arrête
+  tout de suite (`CONFIGURATION_NOT_POSSIBLE`). Nouveaux événements : `DroneLaunched`,
+  `AscentStarted`, `DroneSurfaced`.
 
 ### 4. Deux temps pour un run
 Un run garde l'heure de détection de l'épave (étape Détecter) **et** la fin de mission estimée

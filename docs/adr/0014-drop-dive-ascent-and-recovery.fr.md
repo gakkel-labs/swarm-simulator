@@ -89,9 +89,21 @@ récupération. Un scoring a besoin des trois, **sans valeur par défaut** (#177
 - Une **flotte qui ne peut pas tenir** dans le temps limite (lancements, plongée, remontée et
   récupérations plus longs que le temps limite) donne un résultat « configuration impossible »,
   avec la raison, au lieu d'un plantage : l'optimiseur (#83) essaiera ce genre de flotte.
-- Les règles de mouvement sont choisies par un objet à la création (`DroneKinematics`), comme les
-  options de démo de l'ADR-0013 : vol libre en 3D pour la démo en direct, qui ne change pas, et
-  mouvement d'un drone sous-marin pour un scoring.
+- La façon dont les drones entrent dans l'eau, s'y déplacent et en sortent est choisie par un
+  objet à la création (`DroneOperations`), comme les options de démo de l'ADR-0013, au lieu de
+  tester « est-ce la démo ? » à chaque pas : `FreeFlightOperations` (vol libre en 3D, pour la démo
+  en direct, qui ne change pas) et `CarrierOperations` (lancement, plongée, recherche, remontée,
+  surface, pour un scoring).
+- Pendant la recherche, un drone garde sa vitesse de croisière (une torpille a besoin de vitesse
+  pour se diriger) et tourne vers le souhait du schéma de recherche, jamais plus vite que sa
+  vitesse de virage max. Seule la partie horizontale du souhait compte. Au bord de la zone de
+  recherche, il reste sur le bord jusqu'à ce que le schéma de recherche le fasse repartir. Son
+  sonar ne marche que dans cette phase, et le schéma de recherche ne voit que les drones qui
+  cherchent : l'essaim ne se regroupe pas avec un drone qui plonge ou qui remonte.
+- Un run s'arrête quand l'épave est détectée, quand tous les drones lancés sont revenus en
+  surface ou perdus (`ALL_DRONES_BACK`), ou au temps limite ; une flotte qui ne tient pas s'arrête
+  tout de suite (`CONFIGURATION_NOT_POSSIBLE`). Nouveaux événements : `DroneLaunched`,
+  `AscentStarted`, `DroneSurfaced`.
 
 ### 4. Deux temps pour un run
 Un run garde l'heure de détection de l'épave (étape Détecter) **et** la fin de mission estimée
@@ -129,7 +141,11 @@ remonter et être récupérés.
 
 Hypothèses de l'étape 2 : un seul point de dépôt immobile, des drones qui plongent tout droit (pas
 de courant), une seule plongée par drone (pas de relance après recharge, 6 à 8 h), mise à l'eau et
-récupération toujours possibles (pas de limite d'état de mer), vidange régulière de la batterie.
+récupération toujours possibles (pas de limite d'état de mer), vidange régulière de la batterie,
+et aucun risque de perte pendant la mise à l'eau et la récupération : le risque de perte ne
+s'applique qu'à un drone dans l'eau, alors que ce sont les phases les plus risquées
+([recherche sur le risque de perte](../loss-risk-research.fr.md)) ; une probabilité de perte par
+opération arrive avec #199.
 
 ## Alternatives envisagées
 - **Calculer d'avance les quatre instants de chaque drone (lancement, début de recherche, début

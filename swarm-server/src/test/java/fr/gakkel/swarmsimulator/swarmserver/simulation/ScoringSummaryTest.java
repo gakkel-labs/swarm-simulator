@@ -64,7 +64,33 @@ class ScoringSummaryTest {
                 result(EndReason.LIMIT_TIME_REACHED, 57600, 0)));
 
         assertThat(summary.describe()).isEqualTo("wreck detected 1/4 (25.0 %) | not detected 3 "
-                + "(75.0 %) | mean detection time 1.0 h | drones lost 0.25 per simulation");
+                + "(75.0 %) | mean detection time 1.0 h | drones lost 0.25 per simulation"
+                + " | mean mission time -");
+    }
+
+    @Test
+    void of_runsWithADroneCarrier_averageTheEstimatedEndOfTheMission() {
+        // The mission ends with the last recovery, after the detection (ADR-0014).
+        RunEnded detected = new RunEnded(EndReason.TARGET_DETECTED, 3600);
+        RunEnded allBack = new RunEnded(EndReason.ALL_DRONES_BACK, 30000);
+        List<SimulationResult> results = List.of(
+                new SimulationResult(detected, List.of(detected), OptionalDouble.of(7200)),
+                new SimulationResult(allBack, List.of(allBack), OptionalDouble.of(36000)));
+
+        ScoringSummary summary = ScoringSummary.of(results);
+
+        assertThat(summary.meanMissionTimeSeconds()).hasValue(21600.0);
+        assertThat(summary.describe()).endsWith("| mean mission time 6.0 h");
+    }
+
+    @Test
+    void of_configurationNotPossible_isNeverDetectedAndHasNoMissionTime() {
+        ScoringSummary summary = ScoringSummary.of(List.of(
+                SimulationResult.configurationNotPossible(),
+                SimulationResult.configurationNotPossible()));
+
+        assertThat(summary.detectedCount()).isZero();
+        assertThat(summary.meanMissionTimeSeconds()).isEmpty();
     }
 
     @Test
@@ -77,25 +103,34 @@ class ScoringSummaryTest {
 
     @Test
     void constructor_moreDetectionsThanSimulations_throwsIllegalArgumentException() {
-        assertThatThrownBy(() -> new ScoringSummary(4, 6, OptionalDouble.of(10), 0))
+        assertThatThrownBy(() -> new ScoringSummary(4, 6, OptionalDouble.of(10), 0,
+                OptionalDouble.empty()))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void constructor_noSimulation_throwsIllegalArgumentException() {
-        assertThatThrownBy(() -> new ScoringSummary(0, 0, OptionalDouble.empty(), 0))
+        assertThatThrownBy(() -> new ScoringSummary(0, 0, OptionalDouble.empty(), 0,
+                OptionalDouble.empty()))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void constructor_negativeLostDrones_throwsIllegalArgumentException() {
-        assertThatThrownBy(() -> new ScoringSummary(1, 0, OptionalDouble.empty(), -1))
+        assertThatThrownBy(() -> new ScoringSummary(1, 0, OptionalDouble.empty(), -1,
+                OptionalDouble.empty()))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void constructor_noDetectionTimeObject_throwsNullPointerException() {
-        assertThatThrownBy(() -> new ScoringSummary(1, 0, null, 0))
+        assertThatThrownBy(() -> new ScoringSummary(1, 0, null, 0, OptionalDouble.empty()))
+                .isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    void constructor_noMissionTimeObject_throwsNullPointerException() {
+        assertThatThrownBy(() -> new ScoringSummary(1, 0, OptionalDouble.empty(), 0, null))
                 .isInstanceOf(NullPointerException.class);
     }
 

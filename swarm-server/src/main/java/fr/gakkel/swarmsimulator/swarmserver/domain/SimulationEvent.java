@@ -27,7 +27,41 @@ public sealed interface SimulationEvent {
     enum EndReason {
         TARGET_DETECTED,
         LIMIT_TIME_REACHED,
-        NO_DRONE_LEFT
+        NO_DRONE_LEFT,
+        /** Every drone launched is back at the surface, or lost (ADR-0014). */
+        ALL_DRONES_BACK,
+        /**
+         * The run did not start: the drone carrier cannot launch, let search and recover this
+         * fleet within the limit time (ADR-0014).
+         */
+        CONFIGURATION_NOT_POSSIBLE
+    }
+
+    /** The drone carrier put a drone in the water, at the drop point (ADR-0014). */
+    record DroneLaunched(UUID droneId, double atSeconds) implements SimulationEvent {
+
+        public DroneLaunched {
+            Objects.requireNonNull(droneId, "droneId");
+        }
+    }
+
+    /** A drone left its working depth, or stopped its dive, to come back up (ADR-0014). */
+    record AscentStarted(UUID droneId, double atSeconds) implements SimulationEvent {
+
+        public AscentStarted {
+            Objects.requireNonNull(droneId, "droneId");
+        }
+    }
+
+    /**
+     * A drone reached the surface and waits for the drone carrier (ADR-0014). Its recovery is
+     * not simulated step by step: it only counts in the estimated end of the mission.
+     */
+    record DroneSurfaced(UUID droneId, double atSeconds) implements SimulationEvent {
+
+        public DroneSurfaced {
+            Objects.requireNonNull(droneId, "droneId");
+        }
     }
 
     /** A drone passed close enough to the target to see it. */

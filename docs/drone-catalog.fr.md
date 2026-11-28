@@ -174,10 +174,10 @@ Voir l'[ADR-0014](adr/0014-drop-dive-ascent-and-recovery.fr.md).
 
 ## Ce que le moteur lit aujourd'hui
 
-Seules la vitesse de croisière (la vitesse max de chaque drone) et la portée du capteur de
-recherche (le rayon de détection, encore une sphère) servent. Un scoring vérifie aussi que le
-porte-drones contient toute la flotte. Les vitesses de plongée et de remontée, la réserve
-d'énergie, les temps de mise à l'eau et de récupération et les postes du porte-drones sont lus par
-la deuxième partie de #178 (ADR-0014). Les autres valeurs sont prêtes pour les issues suivantes :
-suivi du fond, fauchée du sonar latéral, voisins par le modem acoustique, sonar frontal
-(ADR-0011).
+La démo en direct utilise la vitesse de croisière (la vitesse max de chaque drone) et la portée
+du capteur de recherche (le rayon de détection, encore une sphère). Un scoring utilise aussi les
+vitesses de plongée et de remontée, la vitesse de virage max, l'altitude de travail, la
+profondeur max, l'autonomie et sa réserve d'énergie, les temps de mise à l'eau et de
+récupération, et la capacité et les postes du porte-drones (ADR-0014). Les autres valeurs sont
+prêtes pour les issues suivantes : suivi du fond, fauchée du sonar latéral, voisins par le modem
+acoustique, sonar frontal (ADR-0011).

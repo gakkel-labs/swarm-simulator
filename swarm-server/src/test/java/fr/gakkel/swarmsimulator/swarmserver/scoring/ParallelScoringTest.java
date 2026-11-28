@@ -25,13 +25,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ParallelScoringTest {
 
-    /** A 5-minute limit time with a high loss risk: short runs whose results differ by seed. */
+    /**
+     * A shallow seabed, 3 drones and 1.5 hours with a high loss risk: short runs (the first drone
+     * searches until about 30 min) whose results differ by seed.
+     */
     private static final Scoring SCORING = new Scoring(
-            FleetConfiguration.ofOneModel(TestDrones.scoringDetectionDrone(), 5,
+            FleetConfiguration.ofOneModel(TestDrones.scoringDetectionDrone(), 3,
                             new SearchPatternSettings.Boids(BoidsConfig.builder().build()))
                     .withDroneCarrier(new DroneCarrierSpecification("swarm-carrier", 20, 1, 1)),
-            new Mission(new SearchArea(2000, 2000), 500, LossRiskLevel.EXTREME,
-                    Optional.of(new DropPoint(1000, 1000)), Optional.of(Duration.ofMinutes(5))),
+            new Mission(new SearchArea(2000, 2000), 115, LossRiskLevel.EXTREME,
+                    Optional.of(new DropPoint(1000, 1000)),
+                    Optional.of(Duration.ofMinutes(90))),
             Optional.empty(), 42L);
 
     @Test

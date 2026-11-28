@@ -132,7 +132,10 @@ back up and be recovered.
 
 Hypotheses of Step 2: one drop point that does not move, drones dive straight down (no current),
 each drone dives only once (no relaunch after recharging, 6 to 8 h), launch and recovery always
-possible (no sea state limit), constant energy drain.
+possible (no sea state limit), constant energy drain, and no loss risk during the launch and the
+recovery: the loss risk only applies to a drone in the water, although launch and recovery are
+the riskiest phases ([loss risk research](../loss-risk-research.md)); a loss probability per
+operation comes with #199.
 
 ## Alternatives considered
 - **Compute the four times of each drone in advance (launch, start of search, start of ascent,

@@ -141,7 +141,11 @@ remonter et être récupérés.
 
 Hypothèses de l'étape 2 : un seul point de dépôt immobile, des drones qui plongent tout droit (pas
 de courant), une seule plongée par drone (pas de relance après recharge, 6 à 8 h), mise à l'eau et
-récupération toujours possibles (pas de limite d'état de mer), vidange régulière de la batterie.
+récupération toujours possibles (pas de limite d'état de mer), vidange régulière de la batterie,
+et aucun risque de perte pendant la mise à l'eau et la récupération : le risque de perte ne
+s'applique qu'à un drone dans l'eau, alors que ce sont les phases les plus risquées
+([recherche sur le risque de perte](../loss-risk-research.fr.md)) ; une probabilité de perte par
+opération arrive avec #199.
 
 ## Alternatives envisagées
 - **Calculer d'avance les quatre instants de chaque drone (lancement, début de recherche, début

@@ -1,5 +1,7 @@
 package fr.gakkel.swarmsimulator.swarmserver.simulation;
 
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DropAndRecoveryPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EndConditions;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
@@ -7,8 +9,8 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.Scenario;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
 
-import java.time.Duration;
-import java.util.Comparator;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -36,6 +38,7 @@ public final class Scoring {
     private final Mission mission;
     private final Optional<Vector3D> wreckPosition;
     private final long masterSeed;
+    private final DropAndRecoveryPlan plan;
 
     /**
      * @param fleet         the fleet scored, with its drone carrier
@@ -69,22 +72,27 @@ public final class Scoring {
                         + " is outside the search area " + mission.searchArea());
             }
         });
+        // The plan only depends on the fleet and the mission: the same for every simulation.
+        List<DroneSpecification> launchOrder = fleet.droneGroups().stream()
+                .flatMap(group -> Collections.nCopies(group.count(), group.specification())
+                        .stream())
+                .toList();
+        this.plan = DropAndRecoveryPlan.of(launchOrder, fleet.droneCarrier().orElseThrow(),
+                mission);
+    }
+
+    /** The limit time of each simulation: the limit time of the mission (ADR-0014). */
+    public double limitTimeSeconds() {
+        return mission.limitTime().orElseThrow().toMillis() / 1000.0;
     }
 
     /**
-     * The limit time of each simulation: the limit time of the mission (ADR-0014), cut to the
-     * usable endurance of the drone model that must come back first. The cut stays until the
-     * drones come back up on their own, with the second part of #178.
+     * Why the drone carrier cannot launch, let search and recover this fleet within the limit
+     * time of the mission, or empty when it can (ADR-0014). Every simulation of a fleet that
+     * does not fit ends at once, with {@code CONFIGURATION_NOT_POSSIBLE}.
      */
-    public double limitTimeSeconds() {
-        Duration missionLimitTime = mission.limitTime().orElseThrow();
-        Duration shortestUsableEndurance = fleet.droneGroups().stream()
-                .map(group -> group.specification().usableEndurance())
-                .min(Comparator.naturalOrder())
-                .orElseThrow();
-        Duration limitTime = missionLimitTime.compareTo(shortestUsableEndurance) <= 0
-                ? missionLimitTime : shortestUsableEndurance;
-        return limitTime.toMillis() / 1000.0;
+    public Optional<String> whyNotPossible() {
+        return plan.whyNotPossible();
     }
 
     /** The seed of simulation number {@code simulationIndex}, drawn from the master seed. */
@@ -101,10 +109,14 @@ public final class Scoring {
 
     /**
      * Runs simulation number {@code simulationIndex} to its end and returns its result. Each call
-     * builds its own simulation: calls can run on several threads at the same time.
+     * builds its own simulation: calls can run on several threads at the same time. A fleet that
+     * does not fit in the limit time gives a result that ends at once, with no simulation.
      */
     public SimulationResult simulate(int simulationIndex) {
         long seed = seedOf(simulationIndex);
+        if (!plan.isPossible()) {
+            return SimulationResult.configurationNotPossible();
+        }
         Scenario scenario = wreckPosition
                 .map(position -> Scenario.withWreckAt(position, seed))
                 .orElseGet(() -> Scenario.withoutWreck(seed));

@@ -11,17 +11,40 @@ import java.util.Objects;
 import java.util.OptionalDouble;
 
 /**
- * What one simulation of a mission gives once it has ended: how and when it ended, and every
- * event of the run, in order. The score (#82) is computed from many of them.
+ * What one simulation of a mission gives once it has ended: how and when it ended, every event
+ * of the run, in order, and when the mission ends. The score (#82) is computed from many of them.
  *
- * @param end    how and when the run ended
- * @param events every event of the run, in the order they happened (the last one is {@code end})
+ * <p>A run keeps two times (ADR-0014): when the wreck is detected (the step Detect), and when the
+ * mission ends, once the drones are back up and the drone carrier recovered them.
+ *
+ * @param end                        how and when the run ended
+ * @param events                     every event of the run, in the order they happened (the last
+ *                                   one is {@code end})
+ * @param estimatedMissionEndSeconds when the drone carrier has recovered the last drone, in
+ *                                   seconds of simulation time, or empty for a run without drone
+ *                                   carrier
  */
-public record SimulationResult(RunEnded end, List<SimulationEvent> events) {
+public record SimulationResult(RunEnded end, List<SimulationEvent> events,
+                               OptionalDouble estimatedMissionEndSeconds) {
 
     public SimulationResult {
         Objects.requireNonNull(end, "end");
         events = List.copyOf(Objects.requireNonNull(events, "events"));
+        Objects.requireNonNull(estimatedMissionEndSeconds, "estimatedMissionEndSeconds");
+    }
+
+    /** The result of a run without drone carrier: no estimated end of the mission. */
+    public SimulationResult(RunEnded end, List<SimulationEvent> events) {
+        this(end, events, OptionalDouble.empty());
+    }
+
+    /**
+     * The result of a fleet the drone carrier cannot run within the limit time: no simulation,
+     * a run that ends at once (ADR-0014).
+     */
+    public static SimulationResult configurationNotPossible() {
+        RunEnded end = new RunEnded(EndReason.CONFIGURATION_NOT_POSSIBLE, 0);
+        return new SimulationResult(end, List.of(end));
     }
 
     /**

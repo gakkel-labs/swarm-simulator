@@ -2,11 +2,15 @@ package fr.gakkel.swarmsimulator.swarmserver.simulation;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.Agent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsSearchPattern;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DropAndRecoveryPlan;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EndConditions;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LossRiskLevel;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Obstacle;
+import fr.gakkel.swarmsimulator.swarmserver.domain.PlannedAscent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Predator;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Scenario;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPattern;
@@ -28,6 +32,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Random;
 import java.util.UUID;
 
@@ -69,10 +74,12 @@ public final class Simulation {
     private final Random lossRandom;
     private final boolean respawnEatenDrones;
     private final EndConditions endConditions;
+    private final DroneOperations operations;
     private final SimulationClock clock = new SimulationClock();
     private final List<PendingRespawn> pendingRespawns = new ArrayList<>();
     private final List<UUID> lostDroneIds = new ArrayList<>();
     private RunEnded runEnd;
+    private OptionalDouble estimatedMissionEnd = OptionalDouble.empty();
 
     /**
      * A live demo simulation without loss risk: it never ends, and the drones eaten by a predator
@@ -95,6 +102,15 @@ public final class Simulation {
     public Simulation(World world, SearchPattern searchPattern, Random respawnRandom,
                       LossRiskLevel lossRisk, Random lossRandom, boolean respawnEatenDrones,
                       EndConditions endConditions) {
+        this(world, searchPattern, respawnRandom, lossRisk, lossRandom, respawnEatenDrones,
+                endConditions, new FreeFlightOperations());
+    }
+
+    /** The same, with {@code operations} saying how the drones enter, move and leave the water. */
+    Simulation(World world, SearchPattern searchPattern, Random respawnRandom,
+               LossRiskLevel lossRisk, Random lossRandom, boolean respawnEatenDrones,
+               EndConditions endConditions, DroneOperations operations) {
+        this.operations = Objects.requireNonNull(operations, "operations");
         this.world = Objects.requireNonNull(world, "world");
         this.searchPattern = Objects.requireNonNull(searchPattern, "searchPattern");
         this.respawnRandom = Objects.requireNonNull(respawnRandom, "respawnRandom");
@@ -114,10 +130,19 @@ public final class Simulation {
      * {@link EndConditions#missionEnd}; the
      * live demo passes its demo options and {@link EndConditions#never()}.
      *
-     * @param mission  the search area, the flat seabed and the loss risk
+     * <p>With a drone carrier in the fleet (a scoring, ADR-0014), every drone starts on board:
+     * the drone carrier launches them at the drop point of the mission, they dive, search, come
+     * back up and are recovered ({@link CarrierOperations}). Without one, every drone starts in
+     * the water at a random place and flies freely ({@link FreeFlightOperations}), as in the live
+     * demo.
+     *
+     * @param mission  the search area, the flat seabed and the loss risk; with a drone carrier,
+     *                 also the drop point and the limit time
      * @param scenario the wreck, placed at time 0 (or no wreck), and the master seed
-     * @throws IllegalArgumentException if the wreck is outside the search area, or if a mission
-     *                                  run (end conditions {@code missionEnd}) has demo options
+     * @throws IllegalArgumentException if the wreck is outside the search area, if a mission
+     *                                  run (end conditions {@code missionEnd}) has demo options,
+     *                                  or if a fleet with a drone carrier lacks a mission run,
+     *                                  a drop point or a limit time, or does not fit in it
      */
     public static Simulation create(FleetConfiguration fleet, Mission mission, Scenario scenario,
                                     EndConditions endConditions, DemoOptions demo) {
@@ -126,8 +151,17 @@ public final class Simulation {
                     "a mission run has no demo option (predator, respawn), got " + demo);
         }
         long masterSeed = scenario.seed();
-        World world = WorldFactory.createWorld(fleet.droneGroups(), mission.searchArea(),
-                mission.seabedDepthMeters(), demo, new Random(masterSeed));
+        World world;
+        DroneOperations operations;
+        if (fleet.droneCarrier().isPresent()) {
+            world = new World(mission.searchArea(), mission.seabedDepthMeters());
+            operations = carrierOperations(fleet, mission, endConditions,
+                    new Random(masterSeed));
+        } else {
+            world = WorldFactory.createWorld(fleet.droneGroups(), mission.searchArea(),
+                    mission.seabedDepthMeters(), demo, new Random(masterSeed));
+            operations = new FreeFlightOperations();
+        }
         LossRiskLevel lossRisk = mission.lossRisk();
         Random searchPatternRandom = new Random(masterSeed ^ SEARCH_PATTERN_SEED_SALT);
         // A factory: the configuration only names the pattern and its settings, and each run
@@ -137,7 +171,7 @@ public final class Simulation {
                     new BoidsSearchPattern(boids.config(), searchPatternRandom),
                     new Random(masterSeed ^ RESPAWN_SEED_SALT), lossRisk,
                     new Random(masterSeed ^ LOSS_RISK_SEED_SALT), demo.respawnEatenDrones(),
-                    endConditions);
+                    endConditions, operations);
         };
         // No random draw here: the same seed gives the same swarm with or without a wreck.
         scenario.wreckPosition().ifPresent(wreckPosition -> {
@@ -148,6 +182,30 @@ public final class Simulation {
             world.setTarget(new Target(wreckPosition, simulation.clock()));
         });
         return simulation;
+    }
+
+    // The drones wait on board, in the order of the fleet; the plan says when each one is
+    // launched and when it must be back at the surface.
+    private static CarrierOperations carrierOperations(FleetConfiguration fleet, Mission mission,
+                                                       EndConditions endConditions,
+                                                       Random droneRandom) {
+        if (!(endConditions instanceof EndConditions.MissionEnd)) {
+            throw new IllegalArgumentException(
+                    "a fleet with a drone carrier needs a mission run that ends");
+        }
+        DropPoint dropPoint = mission.dropPoint().orElseThrow(() -> new IllegalArgumentException(
+                "a fleet with a drone carrier needs a mission with a drop point"));
+        DroneCarrierSpecification carrier = fleet.droneCarrier().orElseThrow();
+        List<WorldFactory.OnBoardDrone> onBoard =
+                WorldFactory.createDronesOnBoard(fleet.droneGroups(), dropPoint, droneRandom);
+        DropAndRecoveryPlan plan = DropAndRecoveryPlan.of(onBoard.stream()
+                .map(drone -> drone.agent().specification()).toList(), carrier, mission);
+        plan.whyNotPossible().ifPresent(reason -> {
+            throw new IllegalArgumentException(
+                    "the drone carrier cannot run this fleet: " + reason);
+        });
+        return new CarrierOperations(plan, onBoard, dropPoint, carrier.recoveryStations(),
+                new PlannedAscent());
     }
 
     public World world() {
@@ -183,7 +241,7 @@ public final class Simulation {
         while (!isOver()) {
             events.addAll(step(stepSeconds));
         }
-        return new SimulationResult(runEnd, events);
+        return new SimulationResult(runEnd, events, estimatedMissionEnd);
     }
 
     /** True once the run has ended: no more step is allowed. */
@@ -197,10 +255,20 @@ public final class Simulation {
     }
 
     /**
+     * When the mission ends, once the run is over: the drones in the water come back up and the
+     * drone carrier recovers every drone at the surface (ADR-0014). Empty while the run goes on,
+     * and for a run without drone carrier.
+     */
+    public OptionalDouble estimatedMissionEndSeconds() {
+        return estimatedMissionEnd;
+    }
+
+    /**
      * Moves the world forward by {@code stepSeconds} of simulation time and returns what happened,
-     * in order. The order inside a step: drones move, the clock advances, some drones may be lost
-     * (loss risk), the demo predator hunts, the target is checked, the drones whose respawn delay
-     * is over come back, then the end conditions are checked.
+     * in order. The order inside a step: the drones that must come back up start their ascent,
+     * drones move, the clock advances, drones reach the surface or are launched, some drones may
+     * be lost (loss risk), the demo predator hunts, the target is checked, the drones whose
+     * respawn delay is over come back, then the end conditions are checked.
      *
      * @throws IllegalStateException if the run is already over
      */
@@ -213,46 +281,32 @@ public final class Simulation {
             throw new IllegalStateException("the run ended at " + runEnd.atSeconds() + " s");
         }
         List<SimulationEvent> events = new ArrayList<>();
-        List<Agent> agents = List.copyOf(world.agents());
-        moveDrones(agents, stepSeconds);
+        operations.beforeMove(world, clock.elapsedSeconds(), stepSeconds, events);
+        operations.move(world, searchPattern, stepSeconds);
         clock.advance(stepSeconds);
+        operations.afterMove(world, clock.elapsedSeconds(), events);
         loseDronesAtRisk(stepSeconds, events);
         huntWithPredator(stepSeconds, events);
-        // Only the drones still in the world: a drone lost in this step cannot report the target.
-        checkTargetDetection(world.agents(), events);
+        // Only the drones still in the world, and whose sensor works: a drone lost in this step,
+        // or still diving, cannot report the target.
+        checkTargetDetection(world.agents().stream().filter(operations::canDetect).toList(),
+                events);
         respawnDronesWhoseDelayIsOver(events);
         checkEndConditions(events);
         return List.copyOf(events);
     }
 
-    // Steer forces are all computed from the positions at time t before any drone moves,
-    // so the order of the drones does not change the forces. A bad force is refused before
-    // any drone moves: NaN would pass the speed limit and reach the display.
-    private void moveDrones(List<Agent> agents, double stepSeconds) {
-        List<Vector3D> steers = new ArrayList<>(agents.size());
-        for (Agent agent : agents) {
-            Vector3D steer = searchPattern.steer(agent, world);
-            if (!isFinite(steer)) {
-                throw new IllegalStateException("search pattern gave the force " + steer
-                        + " to drone " + agent.id());
-            }
-            steers.add(steer);
+    /**
+     * The wish of {@code searchPattern} for {@code agent}, refused when it is not a finite
+     * vector: NaN would pass the speed limit and reach the display.
+     */
+    static Vector3D checkedSteer(SearchPattern searchPattern, Agent agent, World world) {
+        Vector3D steer = searchPattern.steer(agent, world);
+        if (!isFinite(steer)) {
+            throw new IllegalStateException("search pattern gave the force " + steer
+                    + " to drone " + agent.id());
         }
-        for (int index = 0; index < agents.size(); index++) {
-            Agent agent = agents.get(index);
-            Vector3D newVelocity = clampSpeed(
-                    agent.velocity().add(steers.get(index).scale(stepSeconds)),
-                    agent.specification().cruiseSpeedMetersPerSecond());
-            Vector3D newPosition = agent.position().add(newVelocity.scale(stepSeconds));
-            for (Obstacle obstacle : world.obstacles()) {
-                ObstacleCollision collision = resolveObstacleCollision(newPosition, newVelocity, obstacle);
-                newPosition = collision.position();
-                newVelocity = collision.velocity();
-            }
-            newVelocity = constrainVelocityToWalls(newPosition, newVelocity, world);
-            newPosition = world.clamp(newPosition);
-            agent.update(newPosition, newVelocity);
-        }
+        return steer;
     }
 
     // One draw per drone, in the sorted order of the world, so the same seed loses the same
@@ -265,6 +319,7 @@ public final class Simulation {
         for (Agent agent : List.copyOf(world.agents())) {
             if (lossRandom.nextDouble() < lossProbability) {
                 world.removeAgent(agent);
+                operations.droneLost(agent);
                 lostDroneIds.add(agent.id());
                 events.add(new DroneLost(agent.id(), LossCause.LOSS_RISK, clock.elapsedSeconds()));
             }
@@ -319,6 +374,7 @@ public final class Simulation {
         };
         reason.ifPresent(endReason -> {
             runEnd = new RunEnded(endReason, clock.elapsedSeconds());
+            estimatedMissionEnd = operations.estimatedMissionEnd(world, clock.elapsedSeconds());
             events.add(runEnd);
         });
     }
@@ -339,8 +395,8 @@ public final class Simulation {
         if (elapsedSeconds >= limitTimeSeconds - toleranceSeconds) {
             return Optional.of(EndReason.LIMIT_TIME_REACHED);
         }
-        if (world.agents().isEmpty() && pendingRespawns.isEmpty()) {
-            return Optional.of(EndReason.NO_DRONE_LEFT);
+        if (pendingRespawns.isEmpty()) {
+            return operations.endWhenNoDroneSearches(world);
         }
         return Optional.empty();
     }

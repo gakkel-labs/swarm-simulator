@@ -24,34 +24,28 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ScoringTest {
 
     private static final SearchArea SEARCH_AREA = new SearchArea(3000, 5000);
-    private static final FleetConfiguration FLEET_WITHOUT_CARRIER = FleetConfiguration.ofOneModel(
-            TestDrones.scoringDetectionDrone(), 10,
-            new SearchPatternSettings.Boids(BoidsConfig.builder().build()));
-    private static final FleetConfiguration FLEET = FLEET_WITHOUT_CARRIER.withDroneCarrier(
-            new DroneCarrierSpecification("swarm-carrier", 20, 1, 1));
-    /** A 10-minute limit time, so a simulation takes 600 steps. */
-    private static final Mission MISSION = new Mission(SEARCH_AREA, 1000, LossRiskLevel.NONE,
-            Optional.of(new DropPoint(1500, 2500)), Optional.of(Duration.ofMinutes(10)));
+    private static final DroneCarrierSpecification CARRIER =
+            new DroneCarrierSpecification("swarm-carrier", 20, 1, 1);
+    private static final SearchPatternSettings BOIDS =
+            new SearchPatternSettings.Boids(BoidsConfig.builder().build());
+    private static final FleetConfiguration FLEET_WITHOUT_CARRIER =
+            FleetConfiguration.ofOneModel(TestDrones.scoringDetectionDrone(), 3, BOIDS);
+    private static final FleetConfiguration FLEET =
+            FLEET_WITHOUT_CARRIER.withDroneCarrier(CARRIER);
+    /**
+     * A shallow seabed (100 m of working depth) and 2 hours: short runs. 3 drones need 1 hour of
+     * recovery, so the first one searches until about 1 hour.
+     */
+    private static final Mission MISSION = new Mission(SEARCH_AREA, 115, LossRiskLevel.NONE,
+            Optional.of(new DropPoint(1500, 2500)), Optional.of(Duration.ofHours(2)));
 
     private static Scoring scoring(long masterSeed) {
         return new Scoring(FLEET, MISSION, Optional.empty(), masterSeed);
     }
 
     @Test
-    void limitTime_shorterThanTheEnergyOfTheDrones_isTheLimitTimeOfTheMission() {
-        assertThat(scoring(42L).limitTimeSeconds()).isEqualTo(600.0);
-    }
-
-    @Test
-    void limitTime_longerThanTheEnergyOfTheDrones_stopsWhenTheReserveIsReached() {
-        // Until the drones come back up on their own (second part of #178), a simulation must
-        // not search longer than the energy allows: 16 h less the 15 % reserve = 13.6 h.
-        Mission oneDay = new Mission(SEARCH_AREA, 1000, LossRiskLevel.NONE, MISSION.dropPoint(),
-                Optional.of(Duration.ofHours(24)));
-
-        Scoring scoring = new Scoring(FLEET, oneDay, Optional.empty(), 42L);
-
-        assertThat(scoring.limitTimeSeconds()).isEqualTo(13.6 * 3600);
+    void limitTime_isTheLimitTimeOfTheMission() {
+        assertThat(scoring(42L).limitTimeSeconds()).isEqualTo(7200.0);
     }
 
     @Nested
@@ -59,7 +53,7 @@ class ScoringTest {
 
         @Test
         void constructor_missionWithoutLimitTime_throwsIllegalArgumentException() {
-            Mission noLimitTime = new Mission(SEARCH_AREA, 1000, LossRiskLevel.NONE,
+            Mission noLimitTime = new Mission(SEARCH_AREA, 115, LossRiskLevel.NONE,
                     MISSION.dropPoint(), Optional.empty());
 
             assertThatThrownBy(() -> new Scoring(FLEET, noLimitTime, Optional.empty(), 42L))
@@ -69,7 +63,7 @@ class ScoringTest {
 
         @Test
         void constructor_missionWithoutDropPoint_throwsIllegalArgumentException() {
-            Mission noDropPoint = new Mission(SEARCH_AREA, 1000, LossRiskLevel.NONE,
+            Mission noDropPoint = new Mission(SEARCH_AREA, 115, LossRiskLevel.NONE,
                     Optional.empty(), MISSION.limitTime());
 
             assertThatThrownBy(() -> new Scoring(FLEET, noDropPoint, Optional.empty(), 42L))
@@ -87,11 +81,42 @@ class ScoringTest {
     }
 
     @Test
-    void simulate_noWreck_endsAtTheLimitTimeWithScoringSteps() {
+    void simulate_noWreck_endsWhenEveryDroneIsBackWithTheEstimatedEndOfTheMission() {
         SimulationResult result = scoring(42L).simulate(0);
 
-        assertThat(result.end().reason()).isEqualTo(EndReason.LIMIT_TIME_REACHED);
-        assertThat(result.end().atSeconds()).isEqualTo(600.0);
+        assertThat(result.end().reason()).isEqualTo(EndReason.ALL_DRONES_BACK);
+        assertThat(result.estimatedMissionEndSeconds()).isPresent();
+        assertThat(result.estimatedMissionEndSeconds().getAsDouble())
+                .isLessThanOrEqualTo(7200.0);
+    }
+
+    @Nested
+    class ConfigurationNotPossible {
+
+        // 10 drones need 10 x 20 min of recovery: more than the 2 hours of the mission.
+        private final Scoring tooManyDrones = new Scoring(FleetConfiguration.ofOneModel(
+                TestDrones.scoringDetectionDrone(), 10, BOIDS).withDroneCarrier(CARRIER),
+                MISSION, Optional.empty(), 42L);
+
+        @Test
+        void whyNotPossible_saysWhichDroneHasNoTimeToSearch() {
+            assertThat(tooManyDrones.whyNotPossible()).hasValueSatisfying(reason ->
+                    assertThat(reason).contains("has no time to search"));
+        }
+
+        @Test
+        void simulate_endsAtOnceWithoutSimulating() {
+            SimulationResult result = tooManyDrones.simulate(0);
+
+            assertThat(result.end().reason()).isEqualTo(EndReason.CONFIGURATION_NOT_POSSIBLE);
+            assertThat(result.end().atSeconds()).isZero();
+            assertThat(result.wreckDetectedAtSeconds()).isEmpty();
+        }
+
+        @Test
+        void whyNotPossible_fleetThatFits_isEmpty() {
+            assertThat(scoring(42L).whyNotPossible()).isEmpty();
+        }
     }
 
     @Nested

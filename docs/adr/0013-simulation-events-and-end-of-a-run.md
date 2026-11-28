@@ -5,6 +5,7 @@
 ## Status
 Proposed
 Date: 2026-11-25
+Partly superseded by [ADR-0014](0014-drop-dive-ascent-and-recovery.md): the limit time covers the whole mission, and a run keeps the detection time and the estimated end of the mission.
 
 ## Context
 The engine (`Simulation`) was built for the live demo. It wrote info logs when a drone was lost

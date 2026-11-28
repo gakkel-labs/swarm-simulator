@@ -40,12 +40,16 @@ public final class ScoringCommand {
         Scoring scoring = new Scoring(fleet, settings.mission(), settings.wreckPosition(),
                 settings.seed());
         int threadCount = ParallelScoring.defaultThreadCount();
-        LOG.info("Scoring - {} simulations | {} drones | search area {} ({} km2) | seabed {} m "
-                        + "| step {} s | limit time {} h | {} threads | seed {}",
-                settings.simulationCount(), fleet.droneCount(), settings.mission().searchArea(),
+        LOG.info("Scoring - {} simulations | {} drones | drone carrier {} | search area {} ({} km2)"
+                        + " | seabed {} m | drop point {} | step {} s | limit time {} h"
+                        + " | {} threads | seed {}",
+                settings.simulationCount(), fleet.droneCount(), settings.droneCarrierModel(),
+                settings.mission().searchArea(),
                 format(settings.mission().searchArea().areaSquareKilometers()),
-                settings.mission().seabedDepthMeters(), Scoring.PROFILE.stepSeconds(),
-                format(scoring.limitTimeSeconds() / 3600), threadCount, settings.seed());
+                settings.mission().seabedDepthMeters(),
+                settings.mission().dropPoint().map(Object::toString).orElse("-"),
+                Scoring.PROFILE.stepSeconds(), format(scoring.limitTimeSeconds() / 3600),
+                threadCount, settings.seed());
 
         long startNanos = System.nanoTime();
         ProgressDisplay progress = new ProgressDisplay(settings.simulationCount(), System.out);

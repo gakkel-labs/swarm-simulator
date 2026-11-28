@@ -5,6 +5,7 @@
 ## Status
 Proposed
 Date : 2026-11-25
+Remplacée en partie par l'[ADR-0014](0014-drop-dive-ascent-and-recovery.fr.md) : le temps limite couvre toute la mission, et un run garde l'heure de détection et la fin de mission estimée.
 
 ## Contexte
 Le moteur (`Simulation`) a été écrit pour la démo en direct. Il écrivait des logs quand un drone

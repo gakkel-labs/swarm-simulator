@@ -1,8 +1,12 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+
+import java.time.Duration;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -35,5 +39,64 @@ class MissionTest {
     void constructor_noLossRisk_throwsNullPointerException() {
         assertThatThrownBy(() -> new Mission(SEARCH_AREA, 1000, null))
                 .isInstanceOf(NullPointerException.class);
+    }
+
+    @Nested
+    class DropPointAndLimitTime {
+
+        private static final DropPoint CENTER = new DropPoint(3500, 3500);
+        private static final Duration TWELVE_HOURS = Duration.ofHours(12);
+
+        @Test
+        void liveDemoMission_hasNoDropPointAndNoLimitTime() {
+            // The live demo has no drone carrier and never ends.
+            Mission demo = new Mission(SEARCH_AREA, 1000, LossRiskLevel.NONE);
+
+            assertThat(demo.dropPoint()).isEmpty();
+            assertThat(demo.limitTime()).isEmpty();
+        }
+
+        @Test
+        void constructor_dropPointInTheSearchArea_keepsItWithTheLimitTime() {
+            Mission mission = new Mission(SEARCH_AREA, 1000, LossRiskLevel.NONE,
+                    Optional.of(CENTER), Optional.of(TWELVE_HOURS));
+
+            assertThat(mission.dropPoint()).contains(CENTER);
+            assertThat(mission.limitTime()).contains(TWELVE_HOURS);
+        }
+
+        @Test
+        void constructor_dropPointOutsideTheSearchArea_throwsNamingBoth() {
+            Optional<DropPoint> outside = Optional.of(new DropPoint(8000, 3500));
+
+            assertThatThrownBy(() -> new Mission(SEARCH_AREA, 1000, LossRiskLevel.NONE,
+                    outside, Optional.of(TWELVE_HOURS)))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("drop point east 8000 m, north 3500 m")
+                    .hasMessageContaining("7000 x 7000 m");
+        }
+
+        @Test
+        void constructor_zeroLimitTime_throwsIllegalArgumentException() {
+            assertThatThrownBy(() -> new Mission(SEARCH_AREA, 1000, LossRiskLevel.NONE,
+                    Optional.of(CENTER), Optional.of(Duration.ZERO)))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("limit time");
+        }
+
+        @Test
+        void constructor_negativeLimitTime_throwsIllegalArgumentException() {
+            assertThatThrownBy(() -> new Mission(SEARCH_AREA, 1000, LossRiskLevel.NONE,
+                    Optional.of(CENTER), Optional.of(Duration.ofHours(-1))))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("limit time");
+        }
+
+        @Test
+        void constructor_noOptional_throwsNullPointerException() {
+            assertThatThrownBy(() -> new Mission(SEARCH_AREA, 1000, LossRiskLevel.NONE,
+                    null, Optional.of(TWELVE_HOURS)))
+                    .isInstanceOf(NullPointerException.class);
+        }
     }
 }

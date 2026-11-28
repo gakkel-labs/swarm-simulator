@@ -1,5 +1,6 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -56,17 +57,62 @@ class FleetConfigurationTest {
         assertThat(longest).isEqualTo(50.0);
     }
 
-    @Test
-    void shortestEndurance_twoModels_returnsTheModelThatMustComeBackFirst() {
-        DroneSpecification shortLived = new DroneSpecification("short-lived-c",
-                FAST.role(), FAST.movement(), java.time.Duration.ofHours(8), FAST.searchSensor(),
-                FAST.navigationSensors(), FAST.acousticModem());
-        FleetConfiguration fleet = new FleetConfiguration(
-                List.of(new DroneGroup(SIDE_SCAN, 6), new DroneGroup(shortLived, 4)), BOIDS);
+    @Nested
+    class DroneCarrier {
 
-        java.time.Duration shortest = fleet.shortestEndurance();
+        private static final DroneCarrierSpecification CARRIER_OF_10 =
+                new DroneCarrierSpecification("small-carrier", 10, 1, 1);
 
-        assertThat(shortest).isEqualTo(java.time.Duration.ofHours(8));
+        @Test
+        void droneCarrier_liveDemoFleet_isEmpty() {
+            // The live demo has no drone carrier: the drones start in the water.
+            FleetConfiguration fleet = FleetConfiguration.ofOneModel(SIDE_SCAN, 20, BOIDS);
+
+            assertThat(fleet.droneCarrier()).isEmpty();
+        }
+
+        @Test
+        void withDroneCarrier_fleetThatFits_keepsTheCarrierAndTheDrones() {
+            FleetConfiguration fleet = new FleetConfiguration(
+                    List.of(new DroneGroup(SIDE_SCAN, 6), new DroneGroup(FAST, 4)), BOIDS);
+
+            FleetConfiguration withCarrier = fleet.withDroneCarrier(CARRIER_OF_10);
+
+            assertThat(withCarrier.droneCarrier()).contains(CARRIER_OF_10);
+            assertThat(withCarrier.droneGroups()).isEqualTo(fleet.droneGroups());
+            assertThat(withCarrier.searchPattern()).isEqualTo(BOIDS);
+        }
+
+        @Test
+        void withDroneCarrier_moreDronesThanItCarries_throwsNamingTheCapacity() {
+            FleetConfiguration elevenDrones = new FleetConfiguration(
+                    List.of(new DroneGroup(SIDE_SCAN, 6), new DroneGroup(FAST, 5)), BOIDS);
+
+            assertThatThrownBy(() -> elevenDrones.withDroneCarrier(CARRIER_OF_10))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("'small-carrier'")
+                    .hasMessageContaining("10")
+                    .hasMessageContaining("11");
+        }
+
+        @Test
+        void withDroneCarrier_countsThatOverflowAnInt_throwsNamingTheCapacity() {
+            // Added as ints, these counts would wrap around to a negative number and pass.
+            FleetConfiguration huge = new FleetConfiguration(List.of(
+                    new DroneGroup(SIDE_SCAN, Integer.MAX_VALUE), new DroneGroup(FAST, 2)), BOIDS);
+
+            assertThatThrownBy(() -> huge.withDroneCarrier(CARRIER_OF_10))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("'small-carrier' carries 10 drones");
+        }
+
+        @Test
+        void withDroneCarrier_noCarrier_throwsNullPointerException() {
+            FleetConfiguration fleet = FleetConfiguration.ofOneModel(SIDE_SCAN, 6, BOIDS);
+
+            assertThatThrownBy(() -> fleet.withDroneCarrier(null))
+                    .isInstanceOf(NullPointerException.class);
+        }
     }
 
     @Test

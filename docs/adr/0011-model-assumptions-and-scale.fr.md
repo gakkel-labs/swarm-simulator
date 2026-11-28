@@ -5,6 +5,7 @@
 ## Status
 Proposed
 Date : 2026-11-24
+Remplacée en partie par l'[ADR-0014](0014-drop-dive-ascent-and-recovery.fr.md) : vitesses de plongée et de remontée, énergie, porte-drones, point de dépôt, état de la mer, courant, nom du profil.
 
 ## Contexte
 À l'étape 2, les configurations de flotte sont notées par leur probabilité de réussite de la

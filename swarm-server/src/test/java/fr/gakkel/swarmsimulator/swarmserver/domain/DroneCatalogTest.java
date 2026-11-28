@@ -1,5 +1,6 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -64,5 +65,66 @@ class DroneCatalogTest {
     void constructor_noModel_throwsIllegalArgumentException() {
         assertThatThrownBy(() -> new DroneCatalog(List.of()))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Nested
+    class DroneCarriers {
+
+        private static final DroneCarrierSpecification SWARM_CARRIER =
+                new DroneCarrierSpecification("swarm-carrier", 20, 1, 1);
+        private static final DroneCarrierSpecification TUBE_CARRIER =
+                new DroneCarrierSpecification("tube-carrier", 30, 4, 1);
+
+        @Test
+        void droneCarrier_knownModel_returnsItsSpecification() {
+            DroneCatalog catalog =
+                    new DroneCatalog(List.of(SIDE_SCAN), List.of(SWARM_CARRIER, TUBE_CARRIER));
+
+            DroneCarrierSpecification found = catalog.droneCarrier("tube-carrier");
+
+            assertThat(found).isEqualTo(TUBE_CARRIER);
+        }
+
+        @Test
+        void droneCarrierModels_twoCarriers_keepsTheCatalogOrder() {
+            DroneCatalog catalog =
+                    new DroneCatalog(List.of(SIDE_SCAN), List.of(SWARM_CARRIER, TUBE_CARRIER));
+
+            assertThat(catalog.droneCarrierModels())
+                    .containsExactly("swarm-carrier", "tube-carrier");
+        }
+
+        @Test
+        void droneCarrier_unknownModel_throwsWithTheNameAndTheKnownModels() {
+            DroneCatalog catalog =
+                    new DroneCatalog(List.of(SIDE_SCAN), List.of(SWARM_CARRIER, TUBE_CARRIER));
+
+            assertThatThrownBy(() -> catalog.droneCarrier("mystery-ship"))
+                    .isInstanceOf(UnknownDroneCarrierModelException.class)
+                    .hasMessageContaining("'mystery-ship'")
+                    .hasMessageContaining("swarm-carrier, tube-carrier");
+        }
+
+        @Test
+        void droneCarrier_catalogWithDronesOnly_throwsSayingThereIsNone() {
+            // The catalog of the live demo has no drone carrier.
+            DroneCatalog catalog = new DroneCatalog(List.of(SIDE_SCAN));
+
+            assertThatThrownBy(() -> catalog.droneCarrier("swarm-carrier"))
+                    .isInstanceOf(UnknownDroneCarrierModelException.class)
+                    .hasMessageContaining("'swarm-carrier'")
+                    .hasMessageContaining("no drone carrier");
+        }
+
+        @Test
+        void constructor_sameCarrierModelTwice_throwsIllegalArgumentException() {
+            DroneCarrierSpecification sameNameOtherValues =
+                    new DroneCarrierSpecification("swarm-carrier", 5, 1, 1);
+
+            assertThatThrownBy(() -> new DroneCatalog(List.of(SIDE_SCAN),
+                    List.of(SWARM_CARRIER, sameNameOtherValues)))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("'swarm-carrier'");
+        }
     }
 }

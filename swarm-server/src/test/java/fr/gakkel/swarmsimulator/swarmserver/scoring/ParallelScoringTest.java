@@ -1,7 +1,8 @@
 package fr.gakkel.swarmsimulator.swarmserver.scoring;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
-import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LossRiskLevel;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
@@ -24,16 +25,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ParallelScoringTest {
 
-    private static final DroneSpecification SCORING_DRONE = TestDrones.scoringDetectionDrone();
-    /** 5 minutes of endurance with a high loss risk: short runs whose results differ by seed. */
-    private static final DroneSpecification SHORT_ENDURANCE_DRONE = new DroneSpecification(
-            SCORING_DRONE.model(), SCORING_DRONE.role(), SCORING_DRONE.movement(),
-            Duration.ofMinutes(5), SCORING_DRONE.searchSensor(), SCORING_DRONE.navigationSensors(),
-            SCORING_DRONE.acousticModem());
+    /** A 5-minute limit time with a high loss risk: short runs whose results differ by seed. */
     private static final Scoring SCORING = new Scoring(
-            FleetConfiguration.ofOneModel(SHORT_ENDURANCE_DRONE, 5,
-                    new SearchPatternSettings.Boids(BoidsConfig.builder().build())),
-            new Mission(new SearchArea(2000, 2000), 500, LossRiskLevel.EXTREME),
+            FleetConfiguration.ofOneModel(TestDrones.scoringDetectionDrone(), 5,
+                            new SearchPatternSettings.Boids(BoidsConfig.builder().build()))
+                    .withDroneCarrier(new DroneCarrierSpecification("swarm-carrier", 20, 1, 1)),
+            new Mission(new SearchArea(2000, 2000), 500, LossRiskLevel.EXTREME,
+                    Optional.of(new DropPoint(1000, 1000)), Optional.of(Duration.ofMinutes(5))),
             Optional.empty(), 42L);
 
     @Test

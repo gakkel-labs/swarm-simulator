@@ -6,9 +6,12 @@
 ## Ce que c'est
 
 Le **catalogue de drones** liste les modèles de drones disponibles, chacun avec sa **fiche
-technique** : vitesses, virage, altitude de travail, autonomie, capteur de recherche, capteurs de
-navigation et modem acoustique ([ADR-0011](adr/0011-model-assumptions-and-scale.fr.md),
-[glossaire](produit/glossaire.fr.md)).
+technique** : vitesses, virage, altitude de travail, autonomie, réserve d'énergie, temps de mise à
+l'eau et de récupération, capteur de recherche, capteurs de navigation et modem acoustique. Il
+liste aussi les **porte-drones**, chacun avec sa **fiche de porte-drones** : combien de drones il
+transporte, et combien il en lance et en récupère en même temps
+([ADR-0011](adr/0011-model-assumptions-and-scale.fr.md),
+[ADR-0014](adr/0014-drop-dive-ascent-and-recovery.fr.md), [glossaire](produit/glossaire.fr.md)).
 
 Une **configuration de flotte** choisit des modèles dans le catalogue, par leur nom, avec un
 nombre pour chacun. Un essaim peut mélanger plusieurs modèles, par exemple 6 drones avec un sonar
@@ -36,7 +39,7 @@ un adaptateur base de données pourra prendre sa place sans changer le domaine n
 | Fichier | Valeurs | Utilisé par |
 |---|---|---|
 | `swarm-server/src/main/resources/drone-catalog-demo.json` | la démo en direct : 5 m/s, rayon de détection 10 m (sans nadir) | le serveur par défaut : la démo Unity reste la même qu'avant |
-| `swarm-server/src/main/resources/drone-catalog-scoring.json` | ADR-0011 : 1,5 m/s, sonar latéral 50 m de chaque côté, 16 h | les simulations d'un scoring (profil `scoring`, #177), puis l'optimiseur |
+| `swarm-server/src/main/resources/drone-catalog-scoring.json` | ADR-0011 et ADR-0014 : 1,5 m/s, sonar latéral 50 m de chaque côté, 16 h, plongée 1,0 m/s, remontée 1,5 m/s, et le porte-drones `swarm-carrier` | les simulations d'un scoring (profil `scoring`, #177), puis l'optimiseur |
 
 Les deux fichiers utilisent **les mêmes noms de modèles** : une configuration de flotte s'écrit de
 la même façon dans les deux profils.
@@ -78,11 +81,15 @@ du sonar...
       "movement": {
         "cruiseSpeedMetersPerSecond": 1.5,
         "maxTurnRateDegreesPerSecond": 10,
-        "verticalSpeedMetersPerSecond": 0.5,
+        "diveSpeedMetersPerSecond": 1.0,
+        "ascentSpeedMetersPerSecond": 1.5,
         "workingAltitudeMeters": 15,
         "maxDepthMeters": 6000
       },
       "enduranceHours": 16,
+      "energyReservePercent": 15,
+      "launchTimeSeconds": 120,
+      "recoveryTimeSeconds": 1200,
       "searchSensor": {
         "type": "side-scan-sonar",
         "rangePerSideMeters": 50,
@@ -101,6 +108,14 @@ du sonar...
         "messageLossRate": 0.15
       }
     }
+  ],
+  "droneCarriers": [
+    {
+      "model": "swarm-carrier",
+      "capacity": 20,
+      "launchStations": 1,
+      "recoveryStations": 1
+    }
   ]
 }
 ```
@@ -108,13 +123,17 @@ du sonar...
 | Champ | Sens |
 |---|---|
 | `model` | Le nom du modèle, unique dans le catalogue |
-| `role` | Seulement `detection-drone` pour l'instant (porte-drones et drones spécialisés : #35) |
+| `role` | Seulement `detection-drone` pour l'instant (les porte-drones ont leur propre liste ; drones spécialisés : #35) |
 | `movement.cruiseSpeedMetersPerSecond` | Vitesse pendant la recherche, aussi la vitesse max du drone |
-| `movement.maxTurnRateDegreesPerSecond` | Vitesse de virage max |
-| `movement.verticalSpeedMetersPerSecond` | Vitesse de plongée et de remontée |
+| `movement.maxTurnRateDegreesPerSecond` | Vitesse de virage max : elle dépend du modèle (une torpille tourne lentement, un drone à 4 propulseurs presque sur place) |
+| `movement.diveSpeedMetersPerSecond` | Vitesse de plongée, de la surface jusqu'à l'altitude de travail |
+| `movement.ascentSpeedMetersPerSecond` | Vitesse de remontée jusqu'à la surface |
 | `movement.workingAltitudeMeters` | Hauteur au-dessus du fond où le capteur de recherche marche |
 | `movement.maxDepthMeters` | La profondeur max du drone |
-| `enduranceHours` | L'autonomie du drone |
+| `enduranceHours` | L'autonomie du drone, jusqu'à batterie vide |
+| `energyReservePercent` | Part de l'autonomie gardée pour la sécurité : le drone doit arriver en surface avec elle (de 0 à moins de 100) |
+| `launchTimeSeconds` | Le temps que met le porte-drones pour mettre ce drone à l'eau |
+| `recoveryTimeSeconds` | Le temps que met le porte-drones pour reprendre ce drone à bord, une fois en surface |
 | `searchSensor.type` | Seulement `side-scan-sonar` pour l'instant |
 | `searchSensor.rangePerSideMeters` | Portée d'un côté du sonar |
 | `searchSensor.nadirHalfWidthMeters` | La moitié de la largeur du trou sous le drone (0 : pas de trou) |
@@ -125,9 +144,40 @@ du sonar...
 | `navigationSensors.forwardSonar` | Cône d'évitement des obstacles : portée et largeur |
 | `acousticModem` | Portée, temps entre deux messages de position, part des messages perdus |
 
+### Porte-drones
+
+La liste `droneCarriers` est facultative : le catalogue de la démo en direct n'en a pas. Un
+scoring nomme son porte-drones avec `SWARM_SCORING_DRONE_CARRIER`, et s'arrête si la flotte a
+plus de drones que le porte-drones n'en contient.
+
+| Champ | Sens |
+|---|---|
+| `model` | Le nom du porte-drones, unique dans le catalogue |
+| `capacity` | Combien de drones il transporte (un nombre entier) |
+| `launchStations` | Combien de drones il peut lancer en même temps : rampes, tubes, grues |
+| `recoveryStations` | Combien de drones il peut récupérer en même temps ; indépendant des postes de lancement |
+
+Les temps de mise à l'eau et de récupération appartiennent au drone, pas au porte-drones : un
+petit drone se manipule plus vite qu'une torpille de deux tonnes soulevée par une grue.
+
+### D'où viennent les valeurs du catalogue de scoring
+
+| Valeur | Source |
+|---|---|
+| Plongée 1,0 m/s, remontée 1,5 m/s | Autosub6000, mesurées et spécifiées (McPhail, NOC 2008 ; JC044 2010) |
+| Mise à l'eau 120 s | ALARS, une rampe automatique de mise à l'eau et de récupération : la seule durée publiée trouvée |
+| Récupération 20 min | **Hypothèse** : aucune durée publiée ; la récupération est plus longue que la mise à l'eau (approche, accrochage, hissage) |
+| Réserve d'énergie 15 % | **Hypothèse** de l'issue #178 |
+| Porte-drones : 20 drones, 1 poste de lancement, 1 poste de récupération | **Hypothèse** pour l'étape 2 |
+
+Voir l'[ADR-0014](adr/0014-drop-dive-ascent-and-recovery.fr.md).
+
 ## Ce que le moteur lit aujourd'hui
 
 Seules la vitesse de croisière (la vitesse max de chaque drone) et la portée du capteur de
-recherche (le rayon de détection, encore une sphère) servent. Les autres valeurs sont prêtes pour
-les issues suivantes : suivi du fond, fauchée du sonar latéral, voisins par le modem acoustique,
-sonar frontal (ADR-0011).
+recherche (le rayon de détection, encore une sphère) servent. Un scoring vérifie aussi que le
+porte-drones contient toute la flotte. Les vitesses de plongée et de remontée, la réserve
+d'énergie, les temps de mise à l'eau et de récupération et les postes du porte-drones sont lus par
+la deuxième partie de #178 (ADR-0014). Les autres valeurs sont prêtes pour les issues suivantes :
+suivi du fond, fauchée du sonar latéral, voisins par le modem acoustique, sonar frontal
+(ADR-0011).

@@ -1,11 +1,14 @@
 package fr.gakkel.swarmsimulator.swarmserver.config;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.AgentType;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
+import fr.gakkel.swarmsimulator.swarmserver.domain.LaunchAndRecovery;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchSensor;
 import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import java.io.StringReader;
@@ -16,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class JsonDroneCatalogRepositoryTest {
 
-    // One drone with the scoring values of ADR-0011.
+    // One drone with the scoring values of ADR-0011 and ADR-0014.
     private static final String SIDE_SCAN_DRONE = """
             {
               "model": "side-scan-drone",
@@ -24,11 +27,15 @@ class JsonDroneCatalogRepositoryTest {
               "movement": {
                 "cruiseSpeedMetersPerSecond": 1.5,
                 "maxTurnRateDegreesPerSecond": 10,
-                "verticalSpeedMetersPerSecond": 0.5,
+                "diveSpeedMetersPerSecond": 1.0,
+                "ascentSpeedMetersPerSecond": 1.5,
                 "workingAltitudeMeters": 15,
                 "maxDepthMeters": 6000
               },
               "enduranceHours": 16,
+              "energyReservePercent": 15,
+              "launchTimeSeconds": 120,
+              "recoveryTimeSeconds": 1200,
               "searchSensor": {
                 "type": "side-scan-sonar",
                 "rangePerSideMeters": 50,
@@ -183,6 +190,185 @@ class JsonDroneCatalogRepositoryTest {
                 .hasMessageContaining("no-such-catalog.json");
     }
 
+    @Nested
+    class DiveAscentAndHandling {
+
+        @Test
+        void load_launchAndRecoveryInSeconds_buildsTheDurations() {
+            String quickDrone = SIDE_SCAN_DRONE
+                    .replace("\"launchTimeSeconds\": 120", "\"launchTimeSeconds\": 7.5")
+                    .replace("\"recoveryTimeSeconds\": 1200", "\"recoveryTimeSeconds\": 90");
+            JsonDroneCatalogRepository repository = repositoryOf(catalogOf(quickDrone));
+
+            DroneSpecification specification =
+                    repository.load().specification("side-scan-drone");
+
+            assertThat(specification.launchAndRecovery()).isEqualTo(new LaunchAndRecovery(
+                    Duration.ofMillis(7500), Duration.ofSeconds(90)));
+        }
+
+        @Test
+        void load_oldSingleVerticalSpeed_throwsNamingTheDiveSpeed() {
+            // A catalog written before ADR-0014 has one vertical speed: it must be split.
+            String oldDrone = SIDE_SCAN_DRONE
+                    .replace("\"diveSpeedMetersPerSecond\": 1.0,",
+                            "\"verticalSpeedMetersPerSecond\": 0.5,")
+                    .replace("\"ascentSpeedMetersPerSecond\": 1.5,", "");
+            JsonDroneCatalogRepository repository = repositoryOf(catalogOf(oldDrone));
+
+            assertThatThrownBy(repository::load)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("'side-scan-drone'")
+                    .hasMessageContaining("movement.diveSpeedMetersPerSecond");
+        }
+
+        @Test
+        void load_missingEnergyReserve_throwsNamingTheField() {
+            String noReserve = SIDE_SCAN_DRONE.replace("\"energyReservePercent\": 15,", "");
+            JsonDroneCatalogRepository repository = repositoryOf(catalogOf(noReserve));
+
+            assertThatThrownBy(repository::load)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("'side-scan-drone'")
+                    .hasMessageContaining("energyReservePercent");
+        }
+
+        @Test
+        void load_fullEnergyReserve_throwsNamingTheModelAndTheReason() {
+            String fullReserve = SIDE_SCAN_DRONE.replace("\"energyReservePercent\": 15",
+                    "\"energyReservePercent\": 100");
+            JsonDroneCatalogRepository repository = repositoryOf(catalogOf(fullReserve));
+
+            assertThatThrownBy(repository::load)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("'side-scan-drone'")
+                    .hasMessageContaining("energyReservePercent must be from 0");
+        }
+
+        @Test
+        void load_missingRecoveryTime_throwsNamingTheField() {
+            String noRecovery = SIDE_SCAN_DRONE.replace("\"recoveryTimeSeconds\": 1200,", "");
+            JsonDroneCatalogRepository repository = repositoryOf(catalogOf(noRecovery));
+
+            assertThatThrownBy(repository::load)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("recoveryTimeSeconds");
+        }
+
+        @Test
+        void load_zeroLaunchTime_throwsNamingTheModelAndTheReason() {
+            String noLaunchTime = SIDE_SCAN_DRONE.replace("\"launchTimeSeconds\": 120",
+                    "\"launchTimeSeconds\": 0");
+            JsonDroneCatalogRepository repository = repositoryOf(catalogOf(noLaunchTime));
+
+            assertThatThrownBy(repository::load)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("'side-scan-drone'")
+                    .hasMessageContaining("launch time must be positive");
+        }
+    }
+
+    @Nested
+    class DroneCarriers {
+
+        private static final String SWARM_CARRIER = """
+                {
+                  "model": "swarm-carrier",
+                  "capacity": 20,
+                  "launchStations": 1,
+                  "recoveryStations": 1
+                }
+                """;
+
+        @Test
+        void load_oneDroneCarrier_buildsItsSpecification() {
+            JsonDroneCatalogRepository repository =
+                    repositoryOf(catalogOf(SIDE_SCAN_DRONE, SWARM_CARRIER));
+
+            DroneCatalog catalog = repository.load();
+
+            assertThat(catalog.droneCarrier("swarm-carrier"))
+                    .isEqualTo(new DroneCarrierSpecification("swarm-carrier", 20, 1, 1));
+        }
+
+        @Test
+        void load_noDroneCarriersList_givesACatalogWithoutDroneCarrier() {
+            // The catalog of the live demo has drones only.
+            JsonDroneCatalogRepository repository = repositoryOf(catalogOf(SIDE_SCAN_DRONE));
+
+            assertThat(repository.load().droneCarrierModels()).isEmpty();
+        }
+
+        @Test
+        void load_droneCarriersNotAList_throwsIllegalStateException() {
+            JsonDroneCatalogRepository repository = repositoryOf(
+                    "{ \"drones\": [" + SIDE_SCAN_DRONE + "], \"droneCarriers\": {} }");
+
+            assertThatThrownBy(repository::load)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("droneCarriers");
+        }
+
+        @Test
+        void load_missingCapacity_throwsNamingTheCarrierAndTheField() {
+            String noCapacity = SWARM_CARRIER.replace("\"capacity\": 20,", "");
+            JsonDroneCatalogRepository repository =
+                    repositoryOf(catalogOf(SIDE_SCAN_DRONE, noCapacity));
+
+            assertThatThrownBy(repository::load)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("drone carrier 'swarm-carrier'")
+                    .hasMessageContaining("missing whole number 'capacity'");
+        }
+
+        @Test
+        void load_wholeNumberWrittenWithADecimalPoint_isAccepted() {
+            // 20.0 is read as a decimal number by JSON, but it is still 20 drones.
+            String decimalCapacity = SWARM_CARRIER.replace("\"capacity\": 20",
+                    "\"capacity\": 20.0");
+            JsonDroneCatalogRepository repository =
+                    repositoryOf(catalogOf(SIDE_SCAN_DRONE, decimalCapacity));
+
+            assertThat(repository.load().droneCarrier("swarm-carrier").capacity()).isEqualTo(20);
+        }
+
+        @Test
+        void load_fractionalStations_throwsAskingForAWholeNumber() {
+            String halfStation = SWARM_CARRIER.replace("\"launchStations\": 1",
+                    "\"launchStations\": 1.5");
+            JsonDroneCatalogRepository repository =
+                    repositoryOf(catalogOf(SIDE_SCAN_DRONE, halfStation));
+
+            assertThatThrownBy(repository::load)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("launchStations")
+                    .hasMessageContaining("whole number");
+        }
+
+        @Test
+        void load_noRecoveryStation_throwsNamingTheCarrierAndTheReason() {
+            String noStation = SWARM_CARRIER.replace("\"recoveryStations\": 1",
+                    "\"recoveryStations\": 0");
+            JsonDroneCatalogRepository repository =
+                    repositoryOf(catalogOf(SIDE_SCAN_DRONE, noStation));
+
+            assertThatThrownBy(repository::load)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("drone carrier 'swarm-carrier'")
+                    .hasMessageContaining("recoveryStations must be >= 1");
+        }
+
+        @Test
+        void load_sameDroneCarrierTwice_throwsNamingTheModel() {
+            JsonDroneCatalogRepository repository = repositoryOf(
+                    catalogOf(SIDE_SCAN_DRONE, SWARM_CARRIER + "," + SWARM_CARRIER));
+
+            assertThatThrownBy(repository::load)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("drone carrier model 'swarm-carrier'");
+        }
+    }
+
     @Test
     void load_demoCatalogOfTheServer_keepsTheValuesOfTheLiveDemo() {
         JsonDroneCatalogRepository repository =
@@ -204,6 +390,8 @@ class JsonDroneCatalogRepositoryTest {
 
         assertThat(catalog.specification("side-scan-drone"))
                 .isEqualTo(TestDrones.scoringDetectionDrone());
+        assertThat(catalog.droneCarrier("swarm-carrier"))
+                .isEqualTo(new DroneCarrierSpecification("swarm-carrier", 20, 1, 1));
     }
 
     @Test
@@ -219,6 +407,10 @@ class JsonDroneCatalogRepositoryTest {
 
     private static String catalogOf(String drones) {
         return "{ \"drones\": [" + drones + "] }";
+    }
+
+    private static String catalogOf(String drones, String droneCarriers) {
+        return "{ \"drones\": [" + drones + "], \"droneCarriers\": [" + droneCarriers + "] }";
     }
 
     private static JsonDroneCatalogRepository repositoryOf(String json) {

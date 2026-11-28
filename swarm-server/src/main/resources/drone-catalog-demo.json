@@ -6,11 +6,15 @@
       "movement": {
         "cruiseSpeedMetersPerSecond": 5,
         "maxTurnRateDegreesPerSecond": 10,
-        "verticalSpeedMetersPerSecond": 0.5,
+        "diveSpeedMetersPerSecond": 0.5,
+        "ascentSpeedMetersPerSecond": 0.5,
         "workingAltitudeMeters": 15,
         "maxDepthMeters": 6000
       },
       "enduranceHours": 16,
+      "energyReservePercent": 15,
+      "launchTimeSeconds": 120,
+      "recoveryTimeSeconds": 1200,
       "searchSensor": {
         "type": "side-scan-sonar",
         "rangePerSideMeters": 10,

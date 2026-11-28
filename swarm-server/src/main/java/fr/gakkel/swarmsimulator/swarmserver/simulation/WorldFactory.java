@@ -2,6 +2,7 @@ package fr.gakkel.swarmsimulator.swarmserver.simulation;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.Agent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneGroup;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Obstacle;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Predator;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
@@ -9,6 +10,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.PredatorConfig;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.UUID;
@@ -77,6 +79,34 @@ public final class WorldFactory {
                     new Predator(seededId(rng), predatorStart, Vector3D.ZERO, predatorConfig));
         });
         return world;
+    }
+
+    /**
+     * A drone on board the drone carrier, and the heading it takes when it starts to search,
+     * in radians from the East towards the North.
+     */
+    record OnBoardDrone(Agent agent, double headingRadians) {}
+
+    private static final double FULL_TURN_RADIANS = 2 * Math.PI;
+
+    /**
+     * The drones of a fleet with a drone carrier, on board, in launch order: group by group, in
+     * the order of the fleet configuration (ADR-0014). They wait at the drop point, at the
+     * surface; none is in the world yet. Each one draws its id, then its search heading, from
+     * {@code rng}: the same seed gives the same drones.
+     */
+    static List<OnBoardDrone> createDronesOnBoard(List<DroneGroup> droneGroups,
+                                                  DropPoint dropPoint, Random rng) {
+        Vector3D atTheDropPoint = new Vector3D(dropPoint.eastMeters(), 0, dropPoint.northMeters());
+        List<OnBoardDrone> onBoard = new ArrayList<>();
+        for (DroneGroup group : droneGroups) {
+            for (int i = 0; i < group.count(); i++) {
+                Agent agent = new Agent(seededId(rng), group.specification(), atTheDropPoint,
+                        Vector3D.ZERO);
+                onBoard.add(new OnBoardDrone(agent, rng.nextDouble(0, FULL_TURN_RADIANS)));
+            }
+        }
+        return onBoard;
     }
 
     // The order of the random draws (position, velocity, id) is kept from before #176, so the

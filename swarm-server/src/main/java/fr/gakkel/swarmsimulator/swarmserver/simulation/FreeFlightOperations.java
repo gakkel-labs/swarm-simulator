@@ -1,0 +1,82 @@
+package fr.gakkel.swarmsimulator.swarmserver.simulation;
+
+import fr.gakkel.swarmsimulator.swarmserver.domain.Agent;
+import fr.gakkel.swarmsimulator.swarmserver.domain.Obstacle;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPattern;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.EndReason;
+import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
+import fr.gakkel.swarmsimulator.swarmserver.domain.World;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.OptionalDouble;
+
+/**
+ * The drones of the live demo, and of a mission run without drone carrier: every drone is in the
+ * water from the start, flies freely in 3D at up to its cruise speed, and its search sensor
+ * always works. The movement is the one of the engine before #178: the live demo and its golden
+ * master do not change (ADR-0014).
+ */
+final class FreeFlightOperations implements DroneOperations {
+
+    @Override
+    public void beforeMove(World world, double nowSeconds, double stepSeconds,
+                           List<SimulationEvent> events) {
+        // Nothing to decide: free drones never leave the water on their own.
+    }
+
+    // Steer forces are all computed from the positions at time t before any drone moves,
+    // so the order of the drones does not change the forces. A bad force is refused before
+    // any drone moves: NaN would pass the speed limit and reach the display.
+    @Override
+    public void move(World world, SearchPattern searchPattern, double stepSeconds) {
+        List<Agent> agents = List.copyOf(world.agents());
+        List<Vector3D> steers = new ArrayList<>(agents.size());
+        for (Agent agent : agents) {
+            steers.add(Simulation.checkedSteer(searchPattern, agent, world));
+        }
+        for (int index = 0; index < agents.size(); index++) {
+            Agent agent = agents.get(index);
+            Vector3D newVelocity = Simulation.clampSpeed(
+                    agent.velocity().add(steers.get(index).scale(stepSeconds)),
+                    agent.specification().cruiseSpeedMetersPerSecond());
+            Vector3D newPosition = agent.position().add(newVelocity.scale(stepSeconds));
+            for (Obstacle obstacle : world.obstacles()) {
+                Simulation.ObstacleCollision collision =
+                        Simulation.resolveObstacleCollision(newPosition, newVelocity, obstacle);
+                newPosition = collision.position();
+                newVelocity = collision.velocity();
+            }
+            newVelocity = Simulation.constrainVelocityToWalls(newPosition, newVelocity, world);
+            newPosition = world.clamp(newPosition);
+            agent.update(newPosition, newVelocity);
+        }
+    }
+
+    @Override
+    public void afterMove(World world, double nowSeconds, List<SimulationEvent> events) {
+        // No drone carrier: nothing is launched or recovered.
+    }
+
+    @Override
+    public boolean canDetect(Agent agent) {
+        return true;
+    }
+
+    @Override
+    public void droneLost(Agent agent) {
+        // Nothing to remember: the world already lost the drone.
+    }
+
+    @Override
+    public Optional<EndReason> endWhenNoDroneSearches(World world) {
+        return world.agents().isEmpty() ? Optional.of(EndReason.NO_DRONE_LEFT) : Optional.empty();
+    }
+
+    @Override
+    public OptionalDouble estimatedMissionEnd(World world, double nowSeconds) {
+        return OptionalDouble.empty();
+    }
+}

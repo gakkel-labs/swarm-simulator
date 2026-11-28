@@ -150,6 +150,17 @@ public class SimulationLoop {
                         simulationTime);
                 case SimulationEvent.RunEnded ended -> LOG.info(
                         "run ended at {}s of simulation: {}", simulationTime, ended.reason());
+                // Only a fleet with a drone carrier has these events (ADR-0014); the live demo
+                // has none, they are logged in case a mission run is shown live one day.
+                case SimulationEvent.DroneLaunched launched -> LOG.info(
+                        "drone {} launched at {}s of simulation", launched.droneId(),
+                        simulationTime);
+                case SimulationEvent.AscentStarted ascent -> LOG.info(
+                        "drone {} comes back up at {}s of simulation", ascent.droneId(),
+                        simulationTime);
+                case SimulationEvent.DroneSurfaced surfaced -> LOG.info(
+                        "drone {} at the surface at {}s of simulation", surfaced.droneId(),
+                        simulationTime);
             }
         }
     }

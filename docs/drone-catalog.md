@@ -170,9 +170,9 @@ See [ADR-0014](adr/0014-drop-dive-ascent-and-recovery.md).
 
 ## What the engine reads today
 
-Only the cruise speed (the speed limit of each drone) and the range of the search sensor (the
-detection radius, still a sphere) are used. A scoring also checks that the drone carrier holds
-the whole fleet. The dive and ascent speeds, the energy reserve, the launch and recovery times
-and the stations of the drone carrier are read by the second part of #178 (ADR-0014). The other
-values are ready for the next issues: seabed following, side-scan swath, acoustic neighbors,
-forward sonar (ADR-0011).
+The live demo uses the cruise speed (the speed limit of each drone) and the range of the search
+sensor (the detection radius, still a sphere). A scoring also uses the dive and ascent speeds,
+the max turn rate, the working altitude, the max depth, the endurance and its energy reserve,
+the launch and recovery times, and the capacity and stations of the drone carrier (ADR-0014).
+The other values are ready for the next issues: seabed following, side-scan swath, acoustic
+neighbors, forward sonar (ADR-0011).

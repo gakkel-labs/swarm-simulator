@@ -50,6 +50,10 @@ public final class ScoringCommand {
                 settings.mission().dropPoint().map(Object::toString).orElse("-"),
                 Scoring.PROFILE.stepSeconds(), format(scoring.limitTimeSeconds() / 3600),
                 threadCount, settings.seed());
+        // Not an error: the optimizer (#83) will try fleets that do not fit. Said once, here,
+        // because every simulation of the scoring then ends at once.
+        scoring.whyNotPossible().ifPresent(reason ->
+                LOG.warn("Configuration not possible - {}", reason));
 
         long startNanos = System.nanoTime();
         ProgressDisplay progress = new ProgressDisplay(settings.simulationCount(), System.out);

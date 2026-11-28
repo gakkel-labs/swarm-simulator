@@ -277,10 +277,13 @@ stops the scoring and names the key.
 | `SWARM_SCORING_DRONE_CATALOG` | `swarm.scoring.drone-catalog` | `classpath:drone-catalog-scoring.json` | The drone catalog with the values of ADR-0011 and ADR-0014 |
 | `SWARM_SCORING_WRECK` | `swarm.scoring.wreck` | (no wreck) | Where the wreck lies on the seabed: `east,north` in metres from the south-west corner |
 
-The seed, the loss risk and the Boids weights are the same keys as for the live demo. Each
-simulation ends at the limit time of the mission, or earlier when the wreck is detected or no
-drone is left. The drop, the dive, the ascent and the recovery come with #178
-([ADR-0014](docs/adr/0014-drop-dive-ascent-and-recovery.md)). For now the command logs how the simulations ended; the score itself
+The seed, the loss risk and the Boids weights are the same keys as for the live demo. In each
+simulation the drone carrier launches the drones one by one at the drop point; they dive, search,
+come back up in time to keep their energy reserve and to be recovered before the limit time
+([ADR-0014](docs/adr/0014-drop-dive-ascent-and-recovery.md)). A simulation ends when the wreck is
+detected or when every drone is back; it gives the detection time and the estimated end of the
+mission, after the last recovery. A fleet that cannot fit in the limit time is reported as "not
+possible". For now the command logs how the simulations ended and a summary; the score itself
 (mission success probability) comes with #82.
 
 About the seed: the same seed gives the same starting positions and the same random

@@ -6,8 +6,11 @@
 ## What it is
 
 The **drone catalog** lists the drone models available, each with its **drone specification**:
-speeds, turn rate, working altitude, endurance, search sensor, navigation sensors and acoustic
-modem ([ADR-0011](adr/0011-model-assumptions-and-scale.md), [glossary](produit/glossaire.md)).
+speeds, turn rate, working altitude, endurance, energy reserve, launch and recovery times, search
+sensor, navigation sensors and acoustic modem. It also lists the **drone carriers**, each with
+its **drone carrier sheet**: how many drones it carries, and how many it launches and recovers at
+the same time ([ADR-0011](adr/0011-model-assumptions-and-scale.md),
+[ADR-0014](adr/0014-drop-dive-ascent-and-recovery.md), [glossary](produit/glossaire.md)).
 
 A **fleet configuration** picks models from the catalog by name, with a count for each. A swarm
 can mix several models, for example 6 drones with a side-scan sonar and 4 faster drones.
@@ -34,7 +37,7 @@ can take its place without changing the domain or the engine.
 | File | Values | Used by |
 |---|---|---|
 | `swarm-server/src/main/resources/drone-catalog-demo.json` | the live demo: 5 m/s, detection radius 10 m (no nadir) | the server by default, so the Unity demo looks the same as before |
-| `swarm-server/src/main/resources/drone-catalog-scoring.json` | ADR-0011: 1.5 m/s, side-scan sonar 50 m per side, 16 h | the simulations of a scoring (profile `scoring`, #177), then the optimizer |
+| `swarm-server/src/main/resources/drone-catalog-scoring.json` | ADR-0011 and ADR-0014: 1.5 m/s, side-scan sonar 50 m per side, 16 h, dive 1.0 m/s, ascent 1.5 m/s, and the drone carrier `swarm-carrier` | the simulations of a scoring (profile `scoring`, #177), then the optimizer |
 
 Both files use **the same model names**: a fleet configuration is written the same way in both
 profiles.
@@ -74,11 +77,15 @@ zero speed, a probability between 0 and 1, a nadir smaller than the sonar range.
       "movement": {
         "cruiseSpeedMetersPerSecond": 1.5,
         "maxTurnRateDegreesPerSecond": 10,
-        "verticalSpeedMetersPerSecond": 0.5,
+        "diveSpeedMetersPerSecond": 1.0,
+        "ascentSpeedMetersPerSecond": 1.5,
         "workingAltitudeMeters": 15,
         "maxDepthMeters": 6000
       },
       "enduranceHours": 16,
+      "energyReservePercent": 15,
+      "launchTimeSeconds": 120,
+      "recoveryTimeSeconds": 1200,
       "searchSensor": {
         "type": "side-scan-sonar",
         "rangePerSideMeters": 50,
@@ -97,6 +104,14 @@ zero speed, a probability between 0 and 1, a nadir smaller than the sonar range.
         "messageLossRate": 0.15
       }
     }
+  ],
+  "droneCarriers": [
+    {
+      "model": "swarm-carrier",
+      "capacity": 20,
+      "launchStations": 1,
+      "recoveryStations": 1
+    }
   ]
 }
 ```
@@ -104,13 +119,17 @@ zero speed, a probability between 0 and 1, a nadir smaller than the sonar range.
 | Field | Meaning |
 |---|---|
 | `model` | The name of the model, unique in the catalog |
-| `role` | Only `detection-drone` for now (drone carrier and specialised drones: #35) |
+| `role` | Only `detection-drone` for now (drone carriers have their own list; specialised drones: #35) |
 | `movement.cruiseSpeedMetersPerSecond` | Speed while searching, also the top speed of the drone |
-| `movement.maxTurnRateDegreesPerSecond` | How fast the drone can turn |
-| `movement.verticalSpeedMetersPerSecond` | Dive and ascent speed |
+| `movement.maxTurnRateDegreesPerSecond` | How fast the drone can turn: it depends on the model (a torpedo turns slowly, a drone with 4 thrusters almost on the spot) |
+| `movement.diveSpeedMetersPerSecond` | How fast the drone goes down from the surface to its working altitude |
+| `movement.ascentSpeedMetersPerSecond` | How fast the drone comes back up to the surface |
 | `movement.workingAltitudeMeters` | Height above the seabed where the search sensor works |
 | `movement.maxDepthMeters` | The deepest the drone can go |
-| `enduranceHours` | How long the drone can work |
+| `enduranceHours` | How long the drone can work before its battery is empty |
+| `energyReservePercent` | Share of the endurance kept for safety: the drone must reach the surface with it (from 0 to less than 100) |
+| `launchTimeSeconds` | How long the drone carrier takes to put this drone in the water |
+| `recoveryTimeSeconds` | How long the drone carrier takes to take this drone back on board, once it is at the surface |
 | `searchSensor.type` | Only `side-scan-sonar` for now |
 | `searchSensor.rangePerSideMeters` | Range of one side of the sonar |
 | `searchSensor.nadirHalfWidthMeters` | Half the width of the gap under the drone (0: no gap) |
@@ -121,8 +140,39 @@ zero speed, a probability between 0 and 1, a nadir smaller than the sonar range.
 | `navigationSensors.forwardSonar` | Obstacle avoidance cone: range and width |
 | `acousticModem` | Range, time between two position messages, share of messages lost |
 
+### Drone carriers
+
+The list `droneCarriers` is optional: the catalog of the live demo has none. A scoring names its
+drone carrier with `SWARM_SCORING_DRONE_CARRIER`, and stops if the fleet has more drones than the
+drone carrier holds.
+
+| Field | Meaning |
+|---|---|
+| `model` | The name of the drone carrier, unique in the catalog |
+| `capacity` | How many drones it carries (a whole number) |
+| `launchStations` | How many drones it can launch at the same time: ramps, tubes, cranes |
+| `recoveryStations` | How many drones it can recover at the same time; independent of the launch stations |
+
+The launch and recovery times belong to the drone, not to the drone carrier: a small drone is
+quicker to handle than a two-tonne torpedo lifted by a crane.
+
+### Where the values of the scoring catalog come from
+
+| Value | Source |
+|---|---|
+| Dive 1.0 m/s, ascent 1.5 m/s | Autosub6000, measured and specified (McPhail, NOC 2008; JC044 2010) |
+| Launch 120 s | ALARS, an automated launch and recovery ramp: the only published launch time found |
+| Recovery 20 min | **Hypothesis**: no published recovery time; recovery takes longer than launch (approach, catch, lift) |
+| Energy reserve 15 % | **Hypothesis** of issue #178 |
+| Drone carrier: 20 drones, 1 launch station, 1 recovery station | **Hypothesis** for Step 2 |
+
+See [ADR-0014](adr/0014-drop-dive-ascent-and-recovery.md).
+
 ## What the engine reads today
 
 Only the cruise speed (the speed limit of each drone) and the range of the search sensor (the
-detection radius, still a sphere) are used. The other values are ready for the next issues:
-seabed following, side-scan swath, acoustic neighbors, forward sonar (ADR-0011).
+detection radius, still a sphere) are used. A scoring also checks that the drone carrier holds
+the whole fleet. The dive and ascent speeds, the energy reserve, the launch and recovery times
+and the stations of the drone carrier are read by the second part of #178 (ADR-0014). The other
+values are ready for the next issues: seabed following, side-scan swath, acoustic neighbors,
+forward sonar (ADR-0011).

@@ -42,18 +42,21 @@ More about the user: [`persona-operateur.md`](persona-operateur.md).
 |------|------------|:-----------:|
 | **Drone** | A machine without a crew. In Gakkel, the drones are underwater drones. A fleet uses detection drones and specialised drones. | ✅ (*agent*) |
 | **Fleet** | One team that works together: **one drone carrier + one swarm + one or more specialised drones**. The operator coordinates several fleets. | 🔜 |
-| **Drone carrier** | It carries the swarm, **drops** it in the search area, talks to the swarm and relays information to the operations centre. It also deploys the specialised drones. | 🔜 (type reserved) |
+| **Drone carrier** | It carries the swarm, **drops** it in the search area, takes it back (**recovery**), talks to the swarm and relays information to the operations centre. It also deploys the specialised drones. It does not move in Step 2. | ✅ (scoring, `DroneCarrierSpecification`) |
+| **Drone carrier sheet** | The technical values of a drone carrier model: how many drones it carries (**capacity**), how many it can launch at the same time (**launch stations**) and how many it can recover at the same time (**recovery stations**). Kept in the drone catalog, with the drones ([ADR-0014](../adr/0014-drop-dive-ascent-and-recovery.md)). | ✅ (`DroneCarrierSpecification`) |
 | **Swarm** | A group of **detection drones** that move together, with no leader. The swarm does the **first detection** over the search area. | ✅ |
 | **Detection drone** | A drone of the swarm. It explores the search area with its sensors and reports what it finds. | ✅ (*agent* `EXPLORER`) |
 | **Specialised drone** | A drone sent by the drone carrier for a precise job on site. It has one role or several roles, for example **qualify a contact** (check what it is) or **intervene** on it (recover the black box, neutralise a mine). Later, other roles: **take samples** or **deploy an instrument** (and recover it). | 🔜 (type reserved) |
 | **Drone pool** | All the drones available at the base, with their state: **ready**, **in maintenance** or **spare**. A drone can fail during a mission (or during a simulation); the backend can then propose **reserve drones** to take with the fleet. | 🔜 |
-| **Fleet configuration** | The choice of drones for a mission: how many, which types, which settings. The backend can test many configurations and propose the best one. But this is a help, not a must: the operator can also choose the configuration themselves. Today it holds the number of detection drones and the search pattern. | ✅ (`FleetConfiguration`) |
+| **Fleet configuration** | The choice of drones for a mission: how many, which types, which settings. The backend can test many configurations and propose the best one. But this is a help, not a must: the operator can also choose the configuration themselves. Today it holds the drone models and how many of each, the search pattern and, for a scoring, the drone carrier. | ✅ (`FleetConfiguration`) |
 
 ## 3. How a fleet works: Drop, Detect, Confirm, Intervene
 
 | Word | Definition | In the code |
 |------|------------|:-----------:|
 | **Drop** | Step 1. The drone carrier drops the swarm in the search area. | 🔜 |
+| **Drop point** | Where the drone carrier drops the swarm, at the surface, inside the search area. Set in the mission. In Step 2 there is one drop point and the drones dive straight down from it; several drop points come with #198. | ✅ (`DropPoint`; the drones start from it with the second part of #178) |
+| **Launch time / recovery time** | How long the drone carrier takes to put one drone in the water, and to take it back on board once it is at the surface. They depend on the drone model (a small drone is quicker to handle than a heavy torpedo), so they are part of the drone specification. | ✅ (`LaunchAndRecovery`) |
 | **Detect** | Step 2. The swarm, now in the water, explores the search area with its sensors. When a detection drone sees a suspect object, it reports a **contact** to the drone carrier, which relays it to the operator. At this stage a contact is only a *possible* target: nobody knows yet if it is the wreck or a rock. | ✅ (simple version) |
 | **Confirm** | Step 3. The drone carrier deploys a specialised drone to go and look at one contact up close. Detect says "there is something here"; Confirm says "yes, it is the wreck" or "no, it is not". The operator gives the order, or lets Gakkel do it automatically. | 🔜 |
 | **Intervene** | Step 4. A specialised drone takes care of the confirmed contact: for example it recovers the black box or neutralises a mine. Confirm says "it is the wreck"; Intervene does something about it. | 🔜 |
@@ -77,16 +80,17 @@ More about the user: [`persona-operateur.md`](persona-operateur.md).
 | **Working altitude** | The height above the seabed where a search sensor works well (15 m for the side-scan sonar). | 🔜 |
 | **Seabed following** | The drone keeps its working altitude: if the seabed rises, the drone rises. The search pattern only decides the horizontal moves. | 🔜 |
 | **Forward obstacle sonar** | A navigation sensor that sees a cone in front of the drone (about 100 m). A drone sees an obstacle only there. | 🔜 |
-| **Drone specification** | The technical values of a drone model: speeds, turn rate, working altitude, endurance, sensors, acoustic modem. A value object: one per drone model ([ADR-0011](../adr/0011-model-assumptions-and-scale.md)). | ✅ (`DroneSpecification`) |
+| **Drone specification** | The technical values of a drone model: speeds (cruise, dive, ascent), turn rate, working altitude, endurance, energy reserve, launch and recovery times, sensors, acoustic modem. A value object: one per drone model ([ADR-0011](../adr/0011-model-assumptions-and-scale.md), [ADR-0014](../adr/0014-drop-dive-ascent-and-recovery.md)). | ✅ (`DroneSpecification`) |
+| **Energy reserve** | The share of its endurance a drone keeps for safety (15% in the scoring catalog): it must reach the surface with this energy left. Not to be mixed up with the **reserve drones** of the drone pool. | ✅ (`DroneSpecification`) |
 | **Drone model** | A kind of drone, with its own name and drone specification, for example `side-scan-drone`. A fleet configuration says which models and how many of each: a swarm can mix several models. | ✅ |
-| **Drone catalog** | The list of drone models available, each with its drone specification. It is a configuration file, not code: adding a model means adding one entry, with no rebuild ([format](../drone-catalog.md)). Later, the operator will edit it from the control station. | ✅ (`DroneCatalog`) |
+| **Drone catalog** | The list of drone models available, each with its drone specification, and of the drone carriers, each with its drone carrier sheet. It is a configuration file, not code: adding a model means adding one entry, with no rebuild ([format](../drone-catalog.md)). Later, the operator will edit it from the control station. | ✅ (`DroneCatalog`) |
 | **Acoustic link** | The underwater radio-like link (with sound) between the swarm and the drone carrier. It is slow and can be cut. | 🔜 |
 | **Acoustic modem** | The device each drone uses to send its position by sound (every 10 s, range about 1 km, some messages lost). Boids uses these announced positions. | 🔜 |
 | **Score** | The **success probability** of a fleet configuration: the share of successful scenarios in the common set of scenarios. Example: "succeeds in 460 scenarios out of 500" = 92%. Used by the backend to compare configurations ([problem sheet](problem-find-a-wreck.md)). | 🔜 |
 | **Scenario** | One case of the common set: where the wreck lies (or no wreck) and its seed. The same scenario always gives the same run. | ✅ (`Scenario`) |
 | **Common set of scenarios** | The list of scenarios every fleet configuration is simulated on: the wreck at position A, B, C… (spread across the search area), plus scenarios with no wreck. Each scenario has its seed. All configurations run on the same scenarios, so the comparison is fair. | 🔜 |
 | **Share of no-wreck scenarios** | The share of the scenario set where the wreck is not in the search area. The operator sets it in the mission, depending on their doubt (20% by default). | 🔜 |
-| **Limit time** | The time when the mission must be over (drone energy, weather). Going over it is a failure. | ✅ (`EndConditions`, batch runs) |
+| **Limit time** | The time when the mission must be over, from the first launch to the last recovery (drone energy, weather). Set by the operator in the mission. Going over it is a failure. | ✅ (`Mission.limitTime`, `EndConditions`) |
 | **Estimated time** | The expected duration of a mission: the time under which 9 successful scenarios out of 10 end. Going over it makes the mission late, not failed. | 🔜 |
 | **Coverage threshold** | The coverage to reach to show that the wreck is not in the search area. Chosen by the operator (95% by default). | 🔜 |
 

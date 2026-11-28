@@ -5,6 +5,7 @@
 ## Status
 Proposed
 Date: 2026-11-24
+Partly superseded by [ADR-0014](0014-drop-dive-ascent-and-recovery.md): dive and ascent speeds, energy, drone carrier, drop point, sea state, current, profile name.
 
 ## Context
 Step 2 scores fleet configurations by their mission success probability (#82). Before we score

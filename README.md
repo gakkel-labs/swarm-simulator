@@ -209,6 +209,10 @@ message catalogue).
   run**: the engine returns what happened (target detected, drone lost...) instead of logging it;
   a scoring simulation sets its wreck at the start and stops at detection, limit time or with no drone left;
   predator and respawn are demo options (proposed).
+- [ADR-0014](docs/adr/0014-drop-dive-ascent-and-recovery.md) — **Drop, dive, ascent and
+  recovery**: a drone carrier in the fleet, a drop point and a limit time in the mission; only
+  the launch times and the latest surfacing times are computed in advance, the rest is simulated;
+  partly supersedes ADR-0011 and ADR-0013 (proposed).
 
 ### Configuration
 
@@ -253,25 +257,30 @@ Each simulation has a **profile**: `demo` for the live demo (1/30 s steps, real 
 ([ADR-0011](docs/adr/0011-model-assumptions-and-scale.md)).
 
 ```bash
-SWARM_SCORING_SEARCH_AREA_WIDTH=7000 SWARM_SCORING_SEARCH_AREA_LENGTH=7000 SWARM_SCORING_SEABED_DEPTH=1000 SWARM_SCORING_FLEET=side-scan-drone:10 mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.ScoringCommand"
+SWARM_SCORING_SEARCH_AREA_WIDTH=7000 SWARM_SCORING_SEARCH_AREA_LENGTH=7000 SWARM_SCORING_SEABED_DEPTH=1000 SWARM_SCORING_DROP_POINT=3500,3500 SWARM_SCORING_LIMIT_TIME_HOURS=12 SWARM_SCORING_DRONE_CARRIER=swarm-carrier SWARM_SCORING_FLEET=side-scan-drone:10 mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.ScoringCommand"
 ```
 
-The search area, the seabed depth and the fleet have **no default value**: a score computed on
-values nobody chose would mislead. A missing one stops the scoring and names the key.
+The search area, the seabed depth, the drop point, the limit time, the drone carrier and the fleet
+have **no default value**: a score computed on values nobody chose would mislead. A missing one
+stops the scoring and names the key.
 
 | Variable | Property | Default | Meaning |
 |----------|----------|---------|---------|
 | `SWARM_SCORING_SEARCH_AREA_WIDTH` | `swarm.scoring.search-area.width` | **required** | Size of the search area towards the East (m) |
 | `SWARM_SCORING_SEARCH_AREA_LENGTH` | `swarm.scoring.search-area.length` | **required** | Size of the search area towards the North (m) |
 | `SWARM_SCORING_SEABED_DEPTH` | `swarm.scoring.seabed.depth` | **required** | Depth of the flat seabed (m) |
-| `SWARM_SCORING_FLEET` | `swarm.scoring.fleet` | **required** | Drone models and counts, for example `side-scan-drone:10` |
+| `SWARM_SCORING_DROP_POINT` | `swarm.scoring.drop-point` | **required** | Where the drone carrier drops the swarm: `east,north` in metres from the south-west corner, inside the search area |
+| `SWARM_SCORING_LIMIT_TIME_HOURS` | `swarm.scoring.limit-time-hours` | **required** | How long the whole mission may last, from the first launch to the last recovery (h) |
+| `SWARM_SCORING_DRONE_CARRIER` | `swarm.scoring.drone-carrier` | **required** | The drone carrier of the fleet, by its name in the drone catalog, for example `swarm-carrier` |
+| `SWARM_SCORING_FLEET` | `swarm.scoring.fleet` | **required** | Drone models and counts, for example `side-scan-drone:10`; the drone carrier must hold them all |
 | `SWARM_SCORING_SIMULATION_COUNT` | `swarm.scoring.simulation-count` | `300` | Number of simulations |
-| `SWARM_SCORING_DRONE_CATALOG` | `swarm.scoring.drone-catalog` | `classpath:drone-catalog-scoring.json` | The drone catalog with the values of ADR-0011 |
+| `SWARM_SCORING_DRONE_CATALOG` | `swarm.scoring.drone-catalog` | `classpath:drone-catalog-scoring.json` | The drone catalog with the values of ADR-0011 and ADR-0014 |
 | `SWARM_SCORING_WRECK` | `swarm.scoring.wreck` | (no wreck) | Where the wreck lies on the seabed: `east,north` in metres from the south-west corner |
 
 The seed, the loss risk and the Boids weights are the same keys as for the live demo. Each
-simulation ends at the shortest endurance of the fleet, or earlier when the wreck is detected or
-no drone is left. For now the command logs how the simulations ended; the score itself
+simulation ends at the limit time of the mission, or earlier when the wreck is detected or no
+drone is left. The drop, the dive, the ascent and the recovery come with #178
+([ADR-0014](docs/adr/0014-drop-dive-ascent-and-recovery.md)). For now the command logs how the simulations ended; the score itself
 (mission success probability) comes with #82.
 
 About the seed: the same seed gives the same starting positions and the same random

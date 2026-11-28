@@ -36,8 +36,8 @@ can take its place without changing the domain or the engine.
 
 | File | Values | Used by |
 |---|---|---|
-| `swarm-server/src/main/resources/drone-catalog-demo.json` | the live demo: 5 m/s, detection radius 10 m (no nadir) | the server by default, so the Unity demo looks the same as before |
-| `swarm-server/src/main/resources/drone-catalog-scoring.json` | ADR-0011 and ADR-0014: 1.5 m/s, side-scan sonar 50 m per side, 16 h, dive 1.0 m/s, ascent 1.5 m/s, and the drone carrier `swarm-carrier` | the simulations of a scoring (profile `scoring`, #177), then the optimizer |
+| `swarm-server/src/main/resources/drone-catalog-demo.json` | the live demo: 5 m/s, detection radius 10 m (no nadir), for both `side-scan-drone` and `hovering-drone` | the server by default, so the Unity demo looks the same as before |
+| `swarm-server/src/main/resources/drone-catalog-scoring.json` | `side-scan-drone` (ADR-0011 and ADR-0014): a torpedo, 1.5 m/s, side-scan sonar 50 m per side, 16 h, dive 1.0 m/s, ascent 1.5 m/s. `hovering-drone` (#196): a small drone with 4 thrusters that turns on the spot, 1.0 m/s, forward imaging sonar 120 m, 6 h, 1,000 m. And the drone carrier `swarm-carrier` | the simulations of a scoring (profile `scoring`, #177), then the optimizer |
 
 Both files use **the same model names**: a fleet configuration is written the same way in both
 profiles.
@@ -130,7 +130,7 @@ zero speed, a probability between 0 and 1, a nadir smaller than the sonar range.
 | `energyReservePercent` | Share of the endurance kept for safety: the drone must reach the surface with it (from 0 to less than 100) |
 | `launchTimeSeconds` | How long the drone carrier takes to put this drone in the water |
 | `recoveryTimeSeconds` | How long the drone carrier takes to take this drone back on board, once it is at the surface |
-| `searchSensor.type` | Only `side-scan-sonar` for now |
+| `searchSensor.type` | `side-scan-sonar` (the fields below) or `forward-imaging-sonar` (see [Forward imaging sonar](#forward-imaging-sonar)) |
 | `searchSensor.rangePerSideMeters` | Range of one side of the sonar |
 | `searchSensor.nadirHalfWidthMeters` | Half the width of the gap under the drone (0: no gap) |
 | `searchSensor.detectionProbability` | Chance of detection from the nadir edge to `fullProbabilityUntilMeters` |
@@ -139,6 +139,34 @@ zero speed, a probability between 0 and 1, a nadir smaller than the sonar range.
 | `navigationSensors.altimeterMaxRangeMeters` | Largest distance to the seabed the altimeter measures |
 | `navigationSensors.forwardSonar` | Obstacle avoidance cone: range and width |
 | `acousticModem` | Range, time between two position messages, share of messages lost |
+
+### Forward imaging sonar
+
+A forward imaging sonar gives an acoustic image of a fan of seabed in front of the drone, with no
+gap under it. It suits a small drone that turns on the spot: the drone can sweep it all around
+itself. Its `searchSensor` has these fields:
+
+```json
+"searchSensor": {
+  "type": "forward-imaging-sonar",
+  "rangeMeters": 120,
+  "fieldOfViewDegrees": 130,
+  "detectionProbability": 0.9,
+  "fullProbabilityUntilMeters": 60,
+  "falseContactsPerSquareKilometer": 0.5
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `searchSensor.rangeMeters` | How far in front of the drone the sonar sees |
+| `searchSensor.fieldOfViewDegrees` | How wide the fan is (at most 360) |
+| `searchSensor.detectionProbability` | Chance of detection from the drone to `fullProbabilityUntilMeters` |
+| `searchSensor.fullProbabilityUntilMeters` | After this distance, the chance drops in a straight line to 0 at the range |
+| `searchSensor.falseContactsPerSquareKilometer` | False contacts per km² of seabed swept |
+
+There is no "can move sideways" field: the engine only moves a drone along its heading, so a high
+turn rate is enough to turn on the spot. The idea is kept for later (#120).
 
 ### Drone carriers
 
@@ -166,6 +194,45 @@ quicker to handle than a two-tonne torpedo lifted by a crane.
 | Energy reserve 15 % | **Hypothesis** of issue #178 |
 | Drone carrier: 20 drones, 1 launch station, 1 recovery station | **Hypothesis** for Step 2 |
 
+The values above are those of the torpedo `side-scan-drone`. The small 4-thruster
+`hovering-drone` (#196) is based on the **Girona 1000** (CIRS, University of Girona), a hovering
+drone with 4 thrusters in its basic layout (2 vertical, 2 horizontal). The values its sheet does
+not give come from the **Girona 500**, the same drone rated to 500 m, and are marked as
+hypotheses.
+
+| Value | Source |
+|---|---|
+| 4 thrusters, max depth 1,000 m, endurance 6 h (sheet: "more than 6 h") | Girona 1000, [CIRS sheet](https://cirs.udg.edu/infrastructure/robots/girona-1000-auv/) |
+| Cruise speed 1.0 m/s | **Hypothesis** from the Girona 500: 0 to 2 knots ([Ocean Science Technology](https://www.oceansciencetechnology.com/company/iqua-robotics/girona-500/); Ribas et al., IEEE/ASME Transactions on Mechatronics, 2012) |
+| Turn rate 30 °/s | **Hypothesis**: not published; a hovering drone turns on the spot with its two horizontal thrusters |
+| Dive and ascent 0.5 m/s | **Hypothesis**: not published for the Girona 500 or 1000 |
+| Working altitude 10 m | **Hypothesis**: close enough to the seabed for an imaging sonar that looks forward and down |
+| Launch 60 s, recovery 5 min | **Hypothesis**: about 140 kg, lifted by a small crane, much quicker than a two-tonne torpedo |
+| Forward imaging sonar: 130°, up to 120 m | Oculus M750d (Blueprint Subsea), [Blueye sheet](https://www.blueyerobotics.com/specsheet/BPS-OCU-M750D/pdf) |
+| Detection 0.9 up to 60 m, 0.5 false contacts per km² | **Hypothesis**, like the side-scan sonar |
+| Navigation sensors, acoustic modem, energy reserve 15 % | **Hypothesis**: the same as `side-scan-drone` |
+
+### Torpedo or small 4-thruster drone: a first comparison
+
+Same seed (42), 10 drones launched by `swarm-carrier`, 300 simulations each, limit time 12 h.
+
+| Mission | Fleet | Wreck detected | Mean detection time | Mean mission time |
+|---|---|---|---|---|
+| 2 × 2 km, seabed 500 m, drop point (1000, 1000), wreck (1500, 1500) | `side-scan-drone:10` | 100 % | 1.2 h | 4.6 h |
+| | `hovering-drone:10` | 100 % | 0.8 h | 1.9 h |
+| 7 × 7 km, seabed 900 m, drop point (3500, 3500), wreck (6000, 6000) | `side-scan-drone:10` | 70.0 % | 4.1 h | 8.9 h |
+| | `hovering-drone:10` | 44.7 % | 2.3 h | 4.9 h |
+
+On a small search area, the small drones find the wreck sooner and the mission is shorter (quicker
+recovery). On a large one, the torpedoes cover more ground: they are faster and last 16 h instead
+of 6 h.
+
+**Be careful**: the engine still detects in a sphere of the sensor range. For a drone that moves
+forward, a 120 m sphere sweeps a strip 240 m wide, against about 217 m for the real 130° fan
+(about 10 % more), and it also sees behind the drone. The 50 m sphere of the side-scan sonar
+sweeps 100 m but ignores the nadir gap: the real swath sees 70 m. The real shape of each sensor
+comes with its own issue, and will make this comparison fairer.
+
 See [ADR-0014](adr/0014-drop-dive-ascent-and-recovery.md).
 
 ## What the engine reads today
@@ -174,5 +241,5 @@ The live demo uses the cruise speed (the speed limit of each drone) and the rang
 sensor (the detection radius, still a sphere). A scoring also uses the dive and ascent speeds,
 the max turn rate, the working altitude, the max depth, the endurance and its energy reserve,
 the launch and recovery times, and the capacity and stations of the drone carrier (ADR-0014).
-The other values are ready for the next issues: seabed following, side-scan swath, acoustic
-neighbors, forward sonar (ADR-0011).
+The other values are ready for the next issues: seabed following, side-scan swath, field of
+view of the forward imaging sonar, acoustic neighbors, forward sonar (ADR-0011).

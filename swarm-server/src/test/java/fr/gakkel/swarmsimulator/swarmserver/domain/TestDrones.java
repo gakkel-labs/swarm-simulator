@@ -29,6 +29,22 @@ public final class TestDrones {
                 new AcousticModem(1000.0, 10.0, 0.15));
     }
 
+    /**
+     * The small 4-thruster drone of #196 (Girona 1000, with the missing values of the Girona 500
+     * and hypotheses), with its forward imaging sonar (Oculus M750d).
+     */
+    public static DroneSpecification scoringHoveringDrone() {
+        return new DroneSpecification("hovering-drone", AgentType.EXPLORER,
+                new MovementLimits(1.0, 30.0, 0.5, 0.5, 10.0, 1000.0),
+                Duration.ofHours(6),
+                15.0,
+                new LaunchAndRecovery(Duration.ofSeconds(60), Duration.ofSeconds(300)),
+                new SearchSensor.ForwardImagingSonar(120.0, 130.0,
+                        new DetectionCurve(0.9, 60.0), 0.5),
+                new NavigationSensors(200.0, new ForwardSonar(100.0, 120.0)),
+                new AcousticModem(1000.0, 10.0, 0.15));
+    }
+
     /** {@code count} demo detection drones, as the drone groups of a fleet configuration. */
     public static List<DroneGroup> demoDrones(int count) {
         return List.of(new DroneGroup(DEMO_DETECTION_DRONE, count));

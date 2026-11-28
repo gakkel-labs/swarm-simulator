@@ -137,7 +137,8 @@ class JsonDroneCatalogRepositoryTest {
         assertThatThrownBy(repository::load)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("'camera'")
-                .hasMessageContaining("side-scan-sonar");
+                .hasMessageContaining("side-scan-sonar")
+                .hasMessageContaining("forward-imaging-sonar");
     }
 
     @Test
@@ -369,6 +370,93 @@ class JsonDroneCatalogRepositoryTest {
         }
     }
 
+    @Nested
+    class HoveringDrone {
+
+        // The small 4-thruster drone of #196, with its forward imaging sonar.
+        private static final String HOVERING_DRONE = """
+                {
+                  "model": "hovering-drone",
+                  "role": "detection-drone",
+                  "movement": {
+                    "cruiseSpeedMetersPerSecond": 1.0,
+                    "maxTurnRateDegreesPerSecond": 30,
+                    "diveSpeedMetersPerSecond": 0.5,
+                    "ascentSpeedMetersPerSecond": 0.5,
+                    "workingAltitudeMeters": 10,
+                    "maxDepthMeters": 1000
+                  },
+                  "enduranceHours": 6,
+                  "energyReservePercent": 15,
+                  "launchTimeSeconds": 60,
+                  "recoveryTimeSeconds": 300,
+                  "searchSensor": {
+                    "type": "forward-imaging-sonar",
+                    "rangeMeters": 120,
+                    "fieldOfViewDegrees": 130,
+                    "detectionProbability": 0.9,
+                    "fullProbabilityUntilMeters": 60,
+                    "falseContactsPerSquareKilometer": 0.5
+                  },
+                  "navigationSensors": {
+                    "altimeterMaxRangeMeters": 200,
+                    "forwardSonar": { "rangeMeters": 100, "fieldOfViewDegrees": 120 }
+                  },
+                  "acousticModem": {
+                    "rangeMeters": 1000,
+                    "messagePeriodSeconds": 10,
+                    "messageLossRate": 0.15
+                  }
+                }
+                """;
+
+        @Test
+        void load_forwardImagingSonar_buildsTheHoveringDrone() {
+            JsonDroneCatalogRepository repository = repositoryOf(catalogOf(HOVERING_DRONE));
+
+            DroneCatalog catalog = repository.load();
+
+            assertThat(catalog.specification("hovering-drone"))
+                    .isEqualTo(TestDrones.scoringHoveringDrone());
+        }
+
+        @Test
+        void load_missingFieldOfView_throwsNamingTheModelAndTheField() {
+            String noFieldOfView =
+                    HOVERING_DRONE.replace("\"fieldOfViewDegrees\": 130,", "");
+            JsonDroneCatalogRepository repository = repositoryOf(catalogOf(noFieldOfView));
+
+            assertThatThrownBy(repository::load)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("'hovering-drone'")
+                    .hasMessageContaining("searchSensor.fieldOfViewDegrees");
+        }
+
+        @Test
+        void load_sideScanFieldsOnAForwardImagingSonar_throwsNamingTheMissingRange() {
+            String mixedUp = HOVERING_DRONE.replace("\"rangeMeters\": 120",
+                    "\"rangePerSideMeters\": 120");
+            JsonDroneCatalogRepository repository = repositoryOf(catalogOf(mixedUp));
+
+            assertThatThrownBy(repository::load)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("'hovering-drone'")
+                    .hasMessageContaining("searchSensor.rangeMeters");
+        }
+
+        @Test
+        void load_fullProbabilityBeyondRange_throwsNamingTheModelAndTheReason() {
+            String tooFar = HOVERING_DRONE.replace("\"fullProbabilityUntilMeters\": 60",
+                    "\"fullProbabilityUntilMeters\": 150");
+            JsonDroneCatalogRepository repository = repositoryOf(catalogOf(tooFar));
+
+            assertThatThrownBy(repository::load)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("'hovering-drone'")
+                    .hasMessageContaining("fullProbabilityUntilMeters");
+        }
+    }
+
     @Test
     void load_demoCatalogOfTheServer_keepsTheValuesOfTheLiveDemo() {
         JsonDroneCatalogRepository repository =
@@ -382,6 +470,19 @@ class JsonDroneCatalogRepositoryTest {
     }
 
     @Test
+    void load_demoCatalogOfTheServer_givesTheHoveringDroneTheDemoSpeedAndRadius() {
+        JsonDroneCatalogRepository repository =
+                JsonDroneCatalogRepository.fromLocation(Settings.DEFAULT_DRONE_CATALOG);
+
+        DroneSpecification hovering = repository.load().specification("hovering-drone");
+
+        // The demo keeps one look for every model: 5 m/s and a 10 m detection radius.
+        assertThat(hovering.cruiseSpeedMetersPerSecond()).isEqualTo(5.0);
+        assertThat(hovering.searchSensor()).isInstanceOf(SearchSensor.ForwardImagingSonar.class);
+        assertThat(hovering.searchSensor().maxRangeMeters()).isEqualTo(10.0);
+    }
+
+    @Test
     void load_scoringCatalogOfTheServer_holdsTheValuesOfTheAdr() {
         JsonDroneCatalogRepository repository =
                 JsonDroneCatalogRepository.fromLocation("classpath:drone-catalog-scoring.json");
@@ -390,6 +491,8 @@ class JsonDroneCatalogRepositoryTest {
 
         assertThat(catalog.specification("side-scan-drone"))
                 .isEqualTo(TestDrones.scoringDetectionDrone());
+        assertThat(catalog.specification("hovering-drone"))
+                .isEqualTo(TestDrones.scoringHoveringDrone());
         assertThat(catalog.droneCarrier("swarm-carrier"))
                 .isEqualTo(new DroneCarrierSpecification("swarm-carrier", 20, 1, 1));
     }

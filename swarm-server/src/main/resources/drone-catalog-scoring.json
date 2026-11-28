@@ -32,6 +32,39 @@
         "messagePeriodSeconds": 10,
         "messageLossRate": 0.15
       }
+    },
+    {
+      "model": "hovering-drone",
+      "role": "detection-drone",
+      "movement": {
+        "cruiseSpeedMetersPerSecond": 1.0,
+        "maxTurnRateDegreesPerSecond": 30,
+        "diveSpeedMetersPerSecond": 0.5,
+        "ascentSpeedMetersPerSecond": 0.5,
+        "workingAltitudeMeters": 10,
+        "maxDepthMeters": 1000
+      },
+      "enduranceHours": 6,
+      "energyReservePercent": 15,
+      "launchTimeSeconds": 60,
+      "recoveryTimeSeconds": 300,
+      "searchSensor": {
+        "type": "forward-imaging-sonar",
+        "rangeMeters": 120,
+        "fieldOfViewDegrees": 130,
+        "detectionProbability": 0.9,
+        "fullProbabilityUntilMeters": 60,
+        "falseContactsPerSquareKilometer": 0.5
+      },
+      "navigationSensors": {
+        "altimeterMaxRangeMeters": 200,
+        "forwardSonar": { "rangeMeters": 100, "fieldOfViewDegrees": 120 }
+      },
+      "acousticModem": {
+        "rangeMeters": 1000,
+        "messagePeriodSeconds": 10,
+        "messageLossRate": 0.15
+      }
     }
   ],
   "droneCarriers": [

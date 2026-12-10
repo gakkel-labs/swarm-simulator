@@ -673,6 +673,35 @@ class SimulationTest {
             }
 
             @Test
+            void sideScanPassingBackOverTheWreck_drawsAgain() {
+                // Each pass of the beam is a look of its own: a drone that turns back right
+                // after a missed pass gets a new chance on the way back.
+                int[] drawCount = {0};
+                Random countingMisses = new Random() {
+                    @Override
+                    public double nextDouble() {
+                        drawCount[0]++;
+                        return 0.95;
+                    }
+                };
+                Simulation withCount = new Simulation(world, STAND_STILL, new Random(1L),
+                        LossRiskLevel.NONE, new Random(0L), countingMisses, true,
+                        EndConditions.never(), new FreeFlightOperations());
+                world.setTarget(new Target(TARGET_POSITION, withCount.clock()));
+                double speed = SCORING_DRONE.cruiseSpeedMetersPerSecond();
+                Agent drone = new Agent(UUID.randomUUID(), SCORING_DRONE,
+                        TARGET_POSITION.add(new Vector3D(-0.01, 0, 25)),
+                        new Vector3D(speed, 0, 0));
+                world.addAgent(drone);
+                withCount.step(1.0);
+                drone.update(drone.position(), new Vector3D(-speed, 0, 0));
+
+                withCount.step(1.0);
+
+                assertEquals(2, drawCount[0]);
+            }
+
+            @Test
             void wreckStayingInTheFan_isDrawnOnceForTheWholeLook() {
                 // A small 4-thruster drone creeping toward a wreck 30 m ahead: the wreck stays in
                 // the flat part of its fan for 10 steps, which make one look and one draw.

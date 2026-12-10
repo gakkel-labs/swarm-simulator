@@ -408,7 +408,8 @@ public final class Simulation {
             Vector3D startPosition = positionsBeforeMove.getOrDefault(agent.id(), agent.position());
             DronePose end = new DronePose(agent.position(), operations.headingOf(agent));
             SearchSensor sensor = agent.specification().searchSensor();
-            double chanceNow = SensorDetection.chance(sensor, startPosition, end, target.position());
+            double chanceNow =
+                    SensorDetection.chance(sensor, startPosition, end, target.position());
             if (chanceNow == 0.0) {
                 if (!SensorDetection.keepsLooking(sensor, end, target.position())) {
                     sensorLooks.remove(agent.id());
@@ -417,7 +418,12 @@ public final class Simulation {
             }
             SensorLook look = sensorLooks.getOrDefault(agent.id(), SensorLook.NONE);
             double chanceToDraw = look.chanceToDrawNow(chanceNow);
-            sensorLooks.put(agent.id(), look.seeing(chanceNow));
+            // A side-scan pass ends with its draw: the next pass is a look of its own.
+            if (SensorDetection.keepsLooking(sensor, end, target.position())) {
+                sensorLooks.put(agent.id(), look.seeing(chanceNow));
+            } else {
+                sensorLooks.remove(agent.id());
+            }
             if (chanceToDraw > 0 && detectionRandom.nextDouble() < chanceToDraw) {
                 target.markFound(agent.id().toString());
                 events.add(new TargetDetected(agent.id(), clock.elapsedSeconds()));

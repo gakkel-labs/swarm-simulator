@@ -233,7 +233,8 @@ Since #179 the engine uses the real shape of each sensor. The side-scan sonar se
 than the sensor range is not seen. Each sensor gives the wreck one chance per look, from its
 detection curve: one chance when the side-scan beam passes over the wreck, and one chance while the
 wreck stays within the range of the fan (the best chance the drone had with the wreck in its fan). The chance is drawn from the scenario seed.
-A missed wreck can now happen, as at sea.
+A missed wreck can now happen, as at sea. Why one chance per pass and not per ping:
+[sonar detection](05-sensor-detection.md).
 
 See [ADR-0014](adr/0014-drop-dive-ascent-and-recovery.md).
 

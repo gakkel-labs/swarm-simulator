@@ -239,7 +239,7 @@ bas que la portée du capteur sous le drone n'est pas vue. Chaque capteur donne 
 par regard, tirée de sa courbe de détection : une chance quand le faisceau du sonar latéral passe
 sur l'épave, et une chance tant que l'épave reste à portée de l'éventail (la meilleure chance que
 le drone a eue avec l'épave dans l'éventail). Le tirage vient de la graine du scénario. Une épave peut maintenant être manquée, comme
-en mer.
+en mer. Pourquoi une chance par passage et pas par ping : [détection au sonar](05-sensor-detection.fr.md).
 
 Voir l'[ADR-0014](adr/0014-drop-dive-ascent-and-recovery.fr.md).
 

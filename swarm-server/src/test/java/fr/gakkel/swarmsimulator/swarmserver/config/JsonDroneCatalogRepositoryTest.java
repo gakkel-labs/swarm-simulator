@@ -458,6 +458,46 @@ class JsonDroneCatalogRepositoryTest {
     }
 
     @Nested
+    class DemoOnly {
+
+        private String sideScanDroneWith(String demoOnlyLine) {
+            return SIDE_SCAN_DRONE.replace("\"model\": \"side-scan-drone\",",
+                    "\"model\": \"side-scan-drone\", " + demoOnlyLine);
+        }
+
+        @Test
+        void load_demoOnlyTrue_marksTheModelForTheLiveDemoOnly() {
+            JsonDroneCatalogRepository repository =
+                    repositoryOf(catalogOf(sideScanDroneWith("\"demoOnly\": true,")));
+
+            DroneSpecification specification = repository.load().specification("side-scan-drone");
+
+            assertThat(specification.demoOnly()).isTrue();
+        }
+
+        @Test
+        void load_noDemoOnly_isARealModel() {
+            // The field is optional: a catalog written before #204 stays valid.
+            JsonDroneCatalogRepository repository = repositoryOf(catalogOf(SIDE_SCAN_DRONE));
+
+            DroneSpecification specification = repository.load().specification("side-scan-drone");
+
+            assertThat(specification.demoOnly()).isFalse();
+        }
+
+        @Test
+        void load_demoOnlyNotABoolean_throwsNamingTheDroneAndTheField() {
+            JsonDroneCatalogRepository repository =
+                    repositoryOf(catalogOf(sideScanDroneWith("\"demoOnly\": \"yes\",")));
+
+            assertThatThrownBy(repository::load)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("'side-scan-drone'")
+                    .hasMessageContaining("demoOnly");
+        }
+    }
+
+    @Nested
     class OneCatalogOfTheServer {
 
         private static final String ONE_CATALOG = "classpath:drone-catalog.json";

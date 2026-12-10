@@ -25,7 +25,7 @@ public record DetectionCurve(double detectionProbability, double fullProbability
      * @param distanceMeters the distance on the seabed, from the drone's track
      * @param startMeters    where the curve starts: the nadir edge, or 0 for a sensor with no gap
      * @param rangeMeters    the sensor range, where the chance comes down to 0
-     * @return 0 before the start and from the range on, {@code detectionProbability} up to
+     * @return 0 before the start and beyond the range, {@code detectionProbability} up to
      *     {@code fullProbabilityUntilMeters}, and a straight drop in between
      */
     public double chanceAt(double distanceMeters, double startMeters, double rangeMeters) {

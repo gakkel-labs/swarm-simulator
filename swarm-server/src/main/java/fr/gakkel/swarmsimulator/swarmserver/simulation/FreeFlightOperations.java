@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * The drones of the live demo, and of a mission run without drone carrier: every drone is in the
@@ -67,7 +68,7 @@ final class FreeFlightOperations implements DroneOperations {
             agent.update(newPosition, newVelocity);
         }
         // A drone eaten by the predator leaves the world without droneLost.
-        headings.keySet().retainAll(agents.stream().map(Agent::id).toList());
+        headings.keySet().retainAll(agents.stream().map(Agent::id).collect(Collectors.toSet()));
     }
 
     @Override

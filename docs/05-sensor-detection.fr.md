@@ -21,7 +21,7 @@ Chaque ping éclaire une ligne fine de fond. L'image vient de l'empilement de ce
 
 ## 2. Pourquoi le simulateur ne tire pas une chance par ping
 
-Sur un drone de recherche, l'opérateur ou un logiciel de reconnaissance repère l'épave sur l'image
+Sur un drone de détection, l'opérateur ou un logiciel de reconnaissance repère l'épave sur l'image
 complète. Un ping seul ne détecte rien.
 
 Les pings d'un même passage ne sont pas indépendants. Si l'épave est à moitié enfouie, ou vue sous
@@ -118,6 +118,11 @@ Pour les deux sonars, une épave plus bas sous le drone que la portée du capteu
   épave enfouie reste difficile à voir à chaque passage.
 - **Le fond réel** : le relief, les ombres acoustiques et l'état de la mer ne jouent pas encore.
   Ils viennent avec le vrai fond, à l'étape 3.5.
+- **La distance oblique** : la portée est vérifiée sur deux axes, la hauteur et la distance à
+  plat, pas comme une seule distance en 3D. Sur un fond plat, à l'altitude de travail, l'écart est
+  faible. Le vrai fond apportera la distance oblique (#188).
+- **Les virages** : un passage fait dans un virage serré garde toute sa chance. En mer, les
+  données prises en virage sont jetées (#210).
 - **Les faux contacts** : un rocher qui ressemble à une épave. Ils viennent avec #189.
 
 ## 6. Où regarder dans le code

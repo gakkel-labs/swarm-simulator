@@ -21,7 +21,7 @@ together. At 1.5 m/s, a torpedo drone makes about ten pings per meter.
 
 ## 2. Why the simulator does not draw a chance per ping
 
-On a search drone, the operator or recognition software spots the wreck on the whole image. One
+On a detection drone, the operator or recognition software spots the wreck on the whole image. One
 ping alone detects nothing.
 
 The pings of one pass are not independent. If the wreck is half buried, or seen from a bad angle,
@@ -117,6 +117,11 @@ For both sonars, a wreck further below the drone than the sensor range is not se
   to see at every pass.
 - **Real seabed**: relief, acoustic shadows and sea state do not count yet. They come with the real
   seabed, in Step 3.5.
+- **Slant range**: the range is checked on two axes, the height and the horizontal distance, not
+  as one 3D distance. On a flat seabed at working altitude the gap is small. The real seabed
+  brings the slant range (#188).
+- **Turns**: a pass made in a hard turn keeps its full chance. At sea, turn data is thrown away
+  (#210).
 - **False contacts**: a rock that looks like a wreck. They come with #189.
 
 ## 6. Where to look in the code

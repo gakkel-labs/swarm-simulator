@@ -531,6 +531,16 @@ class JsonDroneCatalogRepositoryTest {
                     .isInstanceOf(SearchSensor.ForwardImagingSonar.class);
             assertThat(hovering.searchSensor().maxRangeMeters()).isEqualTo(10.0);
         }
+
+        @Test
+        void load_marksOnlyTheDemoModelsAsDemoOnly() {
+            DroneCatalog catalog = JsonDroneCatalogRepository.fromLocation(ONE_CATALOG).load();
+
+            assertThat(catalog.specification("demo-side-scan-drone").demoOnly()).isTrue();
+            assertThat(catalog.specification("demo-hovering-drone").demoOnly()).isTrue();
+            assertThat(catalog.specification("side-scan-drone").demoOnly()).isFalse();
+            assertThat(catalog.specification("hovering-drone").demoOnly()).isFalse();
+        }
     }
 
     private static String catalogOf(String drones) {

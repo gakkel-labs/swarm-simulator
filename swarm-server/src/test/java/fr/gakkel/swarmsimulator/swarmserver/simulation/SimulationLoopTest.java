@@ -17,7 +17,6 @@ import org.mockito.ArgumentCaptor;
 
 import java.util.List;
 import java.util.Random;
-import java.util.UUID;
 import java.util.concurrent.ScheduledExecutorService;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -74,14 +73,14 @@ class SimulationLoopTest {
 
         @Test
         void singleAgent_centroidEqualsItsPosition() {
-            var agent = createAgent(new Vector3D(10, 20, 30));
+            var agent = TestDrones.droneAt(new Vector3D(10, 20, 30));
             assertEquals(new Vector3D(10, 20, 30), SimulationLoop.computeCentroid(List.of(agent)));
         }
 
         @Test
         void twoSymmetricAgents_centroidIsOrigin() {
-            var leftAgent  = createAgent(new Vector3D(-5, 0, 0));
-            var rightAgent = createAgent(new Vector3D( 5, 0, 0));
+            var leftAgent  = TestDrones.droneAt(new Vector3D(-5, 0, 0));
+            var rightAgent = TestDrones.droneAt(new Vector3D( 5, 0, 0));
             assertEquals(new Vector3D(0, 0, 0), SimulationLoop.computeCentroid(List.of(leftAgent, rightAgent)));
         }
     }
@@ -91,8 +90,8 @@ class SimulationLoopTest {
 
         @Test
         void allAgentsAtSamePosition_sigmaIsZero() {
-            var firstAgent  = createAgent(new Vector3D(5, 5, 5));
-            var secondAgent = createAgent(new Vector3D(5, 5, 5));
+            var firstAgent  = TestDrones.droneAt(new Vector3D(5, 5, 5));
+            var secondAgent = TestDrones.droneAt(new Vector3D(5, 5, 5));
             Vector3D centroid = SimulationLoop.computeCentroid(List.of(firstAgent, secondAgent));
             assertEquals(0.0, SimulationLoop.computePositionStandardDeviation(List.of(firstAgent, secondAgent), centroid), 1e-9);
         }
@@ -100,16 +99,16 @@ class SimulationLoopTest {
         @Test
         void twoAgentsSymmetric_sigmaEqualsDistanceToCentroid() {
             // each agent is 5u from centroid → σ = sqrt((5² + 5²) / 2) = 5
-            var firstAgent  = createAgent(new Vector3D(0, 0, 0));
-            var secondAgent = createAgent(new Vector3D(10, 0, 0));
+            var firstAgent  = TestDrones.droneAt(new Vector3D(0, 0, 0));
+            var secondAgent = TestDrones.droneAt(new Vector3D(10, 0, 0));
             Vector3D centroid = SimulationLoop.computeCentroid(List.of(firstAgent, secondAgent));
             assertEquals(5.0, SimulationLoop.computePositionStandardDeviation(List.of(firstAgent, secondAgent), centroid), 1e-9);
         }
 
         @Test
         void scatteredAgents_haveHigherSigmaThanConvergedAgents() {
-            var converged = List.of(createAgent(new Vector3D(0, 0, 0)), createAgent(new Vector3D(1, 0, 0)), createAgent(new Vector3D(0, 1, 0)));
-            var scattered = List.of(createAgent(new Vector3D(0, 0, 0)), createAgent(new Vector3D(50, 0, 0)), createAgent(new Vector3D(0, 50, 0)));
+            var converged = List.of(TestDrones.droneAt(new Vector3D(0, 0, 0)), TestDrones.droneAt(new Vector3D(1, 0, 0)), TestDrones.droneAt(new Vector3D(0, 1, 0)));
+            var scattered = List.of(TestDrones.droneAt(new Vector3D(0, 0, 0)), TestDrones.droneAt(new Vector3D(50, 0, 0)), TestDrones.droneAt(new Vector3D(0, 50, 0)));
 
             double sigmaC = SimulationLoop.computePositionStandardDeviation(converged, SimulationLoop.computeCentroid(converged));
             double sigmaS = SimulationLoop.computePositionStandardDeviation(scattered, SimulationLoop.computeCentroid(scattered));
@@ -124,7 +123,7 @@ class SimulationLoopTest {
 
         @Test
         void noObstacles_returnsPositiveInfinity() {
-            var agent = createAgent(new Vector3D(50, 50, 25));
+            var agent = TestDrones.droneAt(new Vector3D(50, 50, 25));
 
             double gap = SimulationLoop.minObstacleGap(List.of(agent), List.of());
 
@@ -133,7 +132,7 @@ class SimulationLoopTest {
 
         @Test
         void oneAgentOneObstacle_returnsDistanceToSurface() {
-            var agent = createAgent(new Vector3D(0, 0, 0));
+            var agent = TestDrones.droneAt(new Vector3D(0, 0, 0));
             var obstacle = new Obstacle(new Vector3D(10, 0, 0), 3.0);
 
             double gap = SimulationLoop.minObstacleGap(List.of(agent), List.of(obstacle));
@@ -143,8 +142,8 @@ class SimulationLoopTest {
 
         @Test
         void picksSmallestGapAcrossAllPairs() {
-            var nearAgent = createAgent(new Vector3D(0, 0, 0));
-            var farAgent  = createAgent(new Vector3D(100, 0, 0));
+            var nearAgent = TestDrones.droneAt(new Vector3D(0, 0, 0));
+            var farAgent  = TestDrones.droneAt(new Vector3D(100, 0, 0));
             var farObstacle  = new Obstacle(new Vector3D(50, 0, 0), 1.0);   // gap from nearAgent = 49
             var nearObstacle = new Obstacle(new Vector3D(5, 0, 0), 2.0);    // gap from nearAgent = 3 ← min
 
@@ -155,7 +154,7 @@ class SimulationLoopTest {
 
         @Test
         void agentInsideObstacle_returnsNegativeGap() {
-            var agent = createAgent(new Vector3D(10, 0, 0));
+            var agent = TestDrones.droneAt(new Vector3D(10, 0, 0));
             var obstacle = new Obstacle(new Vector3D(10, 0, 0), 5.0);  // agent at center
 
             double gap = SimulationLoop.minObstacleGap(List.of(agent), List.of(obstacle));
@@ -169,7 +168,7 @@ class SimulationLoopTest {
 
         @Test
         void noPenetration_returnsZero() {
-            var outside = createAgent(new Vector3D(0, 0, 0));
+            var outside = TestDrones.droneAt(new Vector3D(0, 0, 0));
             var obstacle = new Obstacle(new Vector3D(50, 50, 25), 5.0);
 
             assertEquals(0, SimulationLoop.countAgentsInsideObstacles(List.of(outside), List.of(obstacle)));
@@ -177,8 +176,8 @@ class SimulationLoopTest {
 
         @Test
         void oneInside_returnsOne() {
-            var inside  = createAgent(new Vector3D(11, 0, 0));  // 1u from center, radius 3 → inside
-            var outside = createAgent(new Vector3D(50, 0, 0));
+            var inside  = TestDrones.droneAt(new Vector3D(11, 0, 0));  // 1u from center, radius 3 → inside
+            var outside = TestDrones.droneAt(new Vector3D(50, 0, 0));
             var obstacle = new Obstacle(new Vector3D(10, 0, 0), 3.0);
 
             long count = SimulationLoop.countAgentsInsideObstacles(List.of(inside, outside), List.of(obstacle));
@@ -188,7 +187,7 @@ class SimulationLoopTest {
 
         @Test
         void multipleObstacles_agentCountedOnceEvenIfInsideSeveral() {
-            var agent = createAgent(new Vector3D(10, 0, 0));
+            var agent = TestDrones.droneAt(new Vector3D(10, 0, 0));
             var firstObstacle  = new Obstacle(new Vector3D(10, 0, 0), 3.0);  // contains agent
             var secondObstacle = new Obstacle(new Vector3D(11, 0, 0), 3.0);  // also contains agent
 
@@ -198,9 +197,6 @@ class SimulationLoopTest {
         }
     }
 
-    private static Agent createAgent(Vector3D position) {
-        return new Agent(UUID.randomUUID(), TestDrones.DEMO_DETECTION_DRONE, position, Vector3D.ZERO);
-    }
 
     @Nested
     class Robustness {

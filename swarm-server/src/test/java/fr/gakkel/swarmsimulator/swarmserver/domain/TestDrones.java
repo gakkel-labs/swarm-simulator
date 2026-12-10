@@ -50,7 +50,8 @@ public final class TestDrones {
 
     /**
      * A demo detection drone at rest at {@code position}. Its id is random: tests are outside
-     * the determinism rule of the engine (#206), and no test here depends on the id order.
+     * the determinism rule of the engine (#206). A test that needs a known drone order gives
+     * fixed ids to {@link Agent}'s constructor instead.
      */
     public static Agent droneAt(Vector3D position) {
         return droneAt(DEMO_DETECTION_DRONE, position);

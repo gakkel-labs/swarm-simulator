@@ -37,11 +37,12 @@ public class CohesionCsvExporter implements Closeable {
     }
 
     /** One row: the computer time now, the simulation time and the cohesion spread. */
-    public void record(double elapsedS, double spreadM) {
+    public void record(double elapsedSeconds, double spreadMeters) {
         long timestampMs = computerClock.millis();
         try {
             // Locale.ROOT: a French system would write "1,50" and add a column to the CSV.
-            writer.write(String.format(Locale.ROOT, "%d,%.2f,%.2f", timestampMs, elapsedS, spreadM));
+            writer.write(String.format(Locale.ROOT, "%d,%.2f,%.2f", timestampMs, elapsedSeconds,
+                    spreadMeters));
             writer.newLine();
         } catch (IOException e) {
             LOG.warn("CSV write failed", e);

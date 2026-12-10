@@ -150,7 +150,8 @@ public final class JsonDroneCatalogRepository implements DroneCatalogRepository 
                     readLaunchAndRecovery(drone, context),
                     readSearchSensor(drone, context),
                     readNavigationSensors(drone, context),
-                    readAcousticModem(drone, context));
+                    readAcousticModem(drone, context),
+                    optionalBoolean(drone, "demoOnly", context));
         } catch (IllegalArgumentException exception) {
             // A domain check refused a value: say which drone it belongs to.
             throw error(context + ": " + exception.getMessage(), exception);
@@ -259,6 +260,18 @@ public final class JsonDroneCatalogRepository implements DroneCatalogRepository 
             throw error(context + ": missing text '" + field + "'");
         }
         return value.stringValue();
+    }
+
+    // An absent field is false: a catalog written before the field existed stays valid.
+    private boolean optionalBoolean(JsonNode parent, String field, String context) {
+        JsonNode value = parent.get(field);
+        if (value == null) {
+            return false;
+        }
+        if (!value.isBoolean()) {
+            throw error(context + ": '" + field + "' must be true or false, got " + value);
+        }
+        return value.booleanValue();
     }
 
     private double requiredNumber(JsonNode parent, String parentPath, String field,

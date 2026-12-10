@@ -21,6 +21,9 @@ import java.util.Objects;
  * @param searchSensor         the sensor that finds the wreck
  * @param navigationSensors    the sensors used to move without hitting anything
  * @param acousticModem        how the drone hears its neighbors
+ * @param demoOnly             true for a model made for the live demo only (small search area,
+ *                             fast drones): a scoring refuses it, because its score would say
+ *                             nothing about a real drone (#204)
  */
 public record DroneSpecification(
         String model,
@@ -31,7 +34,8 @@ public record DroneSpecification(
         LaunchAndRecovery launchAndRecovery,
         SearchSensor searchSensor,
         NavigationSensors navigationSensors,
-        AcousticModem acousticModem) {
+        AcousticModem acousticModem,
+        boolean demoOnly) {
 
     private static final double FULL_BATTERY_PERCENT = 100.0;
 

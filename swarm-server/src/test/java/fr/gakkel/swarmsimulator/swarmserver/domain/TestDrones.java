@@ -26,7 +26,8 @@ public final class TestDrones {
                 ADR_14_LAUNCH_AND_RECOVERY,
                 new SearchSensor.SideScanSonar(50.0, 15.0, new DetectionCurve(0.9, 35.0), 0.5),
                 new NavigationSensors(200.0, new ForwardSonar(100.0, 120.0)),
-                new AcousticModem(1000.0, 10.0, 0.15));
+                new AcousticModem(1000.0, 10.0, 0.15),
+                false);
     }
 
     /**
@@ -42,7 +43,8 @@ public final class TestDrones {
                 new SearchSensor.ForwardImagingSonar(120.0, 130.0,
                         new DetectionCurve(0.9, 60.0), 0.5),
                 new NavigationSensors(200.0, new ForwardSonar(100.0, 120.0)),
-                new AcousticModem(1000.0, 10.0, 0.15));
+                new AcousticModem(1000.0, 10.0, 0.15),
+                false);
     }
 
     /** {@code count} demo detection drones, as the drone groups of a fleet configuration. */
@@ -69,7 +71,8 @@ public final class TestDrones {
                 new SearchSensor.SideScanSonar(sonarRange, 0.0,
                         new DetectionCurve(1.0, sonarRange), 0.0),
                 new NavigationSensors(200.0, new ForwardSonar(100.0, 120.0)),
-                new AcousticModem(1000.0, 10.0, 0.15));
+                new AcousticModem(1000.0, 10.0, 0.15),
+                false);
     }
 
     /** A builder starting from the values of {@code start}: a test changes only what it checks. */
@@ -89,6 +92,7 @@ public final class TestDrones {
         private SearchSensor searchSensor;
         private NavigationSensors navigationSensors;
         private AcousticModem acousticModem;
+        private boolean demoOnly;
 
         private Builder(DroneSpecification start) {
             model = start.model();
@@ -100,6 +104,7 @@ public final class TestDrones {
             searchSensor = start.searchSensor();
             navigationSensors = start.navigationSensors();
             acousticModem = start.acousticModem();
+            demoOnly = start.demoOnly();
         }
 
         public Builder model(String value) {
@@ -137,9 +142,14 @@ public final class TestDrones {
             return this;
         }
 
+        public Builder demoOnly(boolean value) {
+            demoOnly = value;
+            return this;
+        }
+
         public DroneSpecification build() {
             return new DroneSpecification(model, role, movement, endurance, energyReservePercent,
-                    launchAndRecovery, searchSensor, navigationSensors, acousticModem);
+                    launchAndRecovery, searchSensor, navigationSensors, acousticModem, demoOnly);
         }
     }
 }

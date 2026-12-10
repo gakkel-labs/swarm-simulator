@@ -132,13 +132,19 @@ Its rules are grouped by theme (domain, engine, adapters):
 - `simulation` depends neither on `server`, nor on `config`, nor on `scoring`;
 - `domain` and `simulation` use neither gRPC, Protobuf, Spring, nor threads
   (`Thread`, any `Executor`, `Executors`, `CompletableFuture`);
+- `domain` and `simulation` use no unseeded random (`UUID.randomUUID`, `new Random()`,
+  `Math.random`, `ThreadLocalRandom`) and do not read the computer clock
+  (`System.currentTimeMillis` / `nanoTime`, `Instant.now`, `Clock.systemUTC` /
+  `systemDefaultZone`), so the same seed gives the same result (#206);
+- `domain` and `simulation` call `StrictMath`, not `Math`, for the non-exact functions
+  (`exp`, `log`, `sin`, `cos`, `atan2`, `hypot`…), so the result is the same on every JVM (#206);
 - only `server` uses the classes generated from the contract;
 - `config` depends neither on `server` nor on `scoring` (they use `config` to wire themselves at start);
 - there is no cycle between packages.
 
-Known exception: `SimulationLoop` (the live clock that paces the simulation for Unity) uses a
-scheduler.
-It will move out of the engine in issue #186.
+Known exceptions: `SimulationLoop` (the live clock that paces the simulation for Unity) uses a
+scheduler, and with `CohesionCsvExporter` it stamps the cohesion CSV with the computer time.
+They will move out of the engine in issue #186.
 
 ### Unity — scripts
 

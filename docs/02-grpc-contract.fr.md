@@ -369,10 +369,10 @@ Le contrat est volontairement minimal pour que les itérations futures s'insère
 | Besoin futur                            | Extension probable                                                              |
 | --------------------------------------- | ------------------------------------------------------------------------------- |
 | Prédateur                                  | ✅ **Fait** : `repeated PredatorState predators = 4` sur `WorldState`. Le prédateur chasse les drones ; Unity le dessine en requin (vue détaillée) ou en sphère rouge (vue simple), voir `PredatorRenderer.cs`. |
-| Porte-drones et drones spécialisés      | L'enum `AgentType` couvre déjà `CARRIER` / `SPECIALIST`                         |
+| Porte-drones et drones spécialisés (étape 3.6) | L'enum `AgentType` couvre déjà `CARRIER` / `SPECIALIST`                         |
 | Commandes vers la flotte (étape 6)      | **Nouveau** service, RPC séparé, pour garder l'observer en lecture seule          |
 | Configurations de flotte et scores (étapes 2–3) | Nouveaux messages ou nouveau service ; l'observer ne change pas        |
-| Rejeu (étape 3)                         | Les mêmes frames `WorldState`, lues depuis un fichier au lieu de la boucle en direct |
+| Rejeu (étape 4)                         | Les mêmes frames `WorldState`, lues depuis un fichier au lieu de la boucle en direct |
 | Télémétrie par agent (batterie, santé)  | Nouveaux champs `optional` sur `AgentState` (proto3 `optional` est wire-compatible) |
 
 En cas de doute : **ajouter des champs, jamais les réaffecter**. Bumper le package en `v2` uniquement pour de vrais changements breaking.

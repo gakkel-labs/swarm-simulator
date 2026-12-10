@@ -142,9 +142,9 @@ Its rules are grouped by theme (domain, engine, adapters):
 - `config` depends neither on `server` nor on `scoring` (they use `config` to wire themselves at start);
 - there is no cycle between packages.
 
-Known exceptions: `SimulationLoop` (the live clock that paces the simulation for Unity) uses a
-scheduler, and with `CohesionCsvExporter` it stamps the cohesion CSV with the computer time.
-They will move out of the engine in issue #186.
+Known exception: `SimulationLoop` (the live clock that paces the simulation for Unity) uses a
+scheduler. It will move out of the engine in issue #186. The cohesion CSV it writes gets the
+computer time from a `Clock` that `server` gives to `CohesionCsvExporter` (#206).
 
 ### Unity — scripts
 

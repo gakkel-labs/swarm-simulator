@@ -143,9 +143,9 @@ Ses règles sont regroupées par thème (domaine, moteur, adaptateurs) :
 - `config` ne dépend ni de `server` ni de `scoring` (ils utilisent `config` pour s'assembler au démarrage) ;
 - il n'y a pas de cycle entre les packages.
 
-Exceptions connues : `SimulationLoop` (l'horloge en direct qui cadence la simulation pour Unity)
-utilise un planificateur, et avec `CohesionCsvExporter` elle date le CSV de cohésion avec l'heure
-de l'ordinateur. Elles sortiront du moteur dans l'issue #186.
+Exception connue : `SimulationLoop` (l'horloge en direct qui cadence la simulation pour Unity)
+utilise un planificateur. Elle sortira du moteur dans l'issue #186. Le CSV de cohésion qu'elle
+écrit reçoit l'heure de l'ordinateur par une `Clock` que `server` donne à `CohesionCsvExporter` (#206).
 
 ### Unity : scripts
 

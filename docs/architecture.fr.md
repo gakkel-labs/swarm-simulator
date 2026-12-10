@@ -142,6 +142,9 @@ Ses règles sont regroupées par thème (domaine, moteur, adaptateurs) :
   attrapent chacun de ces cas ;
 - `domain` et `simulation` appellent `StrictMath`, pas `Math`, pour les fonctions non exactes
   (`exp`, `log`, `sin`, `cos`, `atan2`, `hypot`…) : le résultat est le même sur toutes les JVM (#206) ;
+- `scoring` suit les mêmes règles sur le hasard et `StrictMath` : le score d'une configuration de
+  flotte est le même pour la même graine. Il peut lire l'horloge de l'ordinateur, mais seulement
+  pour afficher l'avancement et le temps de calcul (#206) ;
 - seul `server` utilise les classes générées du contrat ;
 - `config` ne dépend ni de `server` ni de `scoring` (ils utilisent `config` pour s'assembler au démarrage) ;
 - il n'y a pas de cycle entre les packages.

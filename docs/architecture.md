@@ -140,6 +140,9 @@ Its rules are grouped by theme (domain, engine, adapters):
   `DeterminismRulesTest` checks that the rules catch each of these;
 - `domain` and `simulation` call `StrictMath`, not `Math`, for the non-exact functions
   (`exp`, `log`, `sin`, `cos`, `atan2`, `hypot`…), so the result is the same on every JVM (#206);
+- `scoring` follows the same rules on random and `StrictMath`, so the score of a fleet
+  configuration is the same for the same seed. It may read the computer clock, but only to show
+  the progress and the computation time (#206);
 - only `server` uses the classes generated from the contract;
 - `config` depends neither on `server` nor on `scoring` (they use `config` to wire themselves at start);
 - there is no cycle between packages.

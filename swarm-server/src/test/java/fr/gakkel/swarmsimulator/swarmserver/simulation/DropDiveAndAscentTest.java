@@ -351,24 +351,42 @@ class DropDiveAndAscentTest {
 
         /**
          * Golden master of a scoring run with a wreck (#179): every event of the run with seed 42,
-         * one per line. The first drone's beam passes over this wreck at 260 s with a chance of
-         * about 0.51 and misses it; a later pass finds it. The file pins the moves, the shape of
-         * the sensor and the draws of the detection stream. If a line changes, find why before
-         * updating the file.
+         * and every 10 s of simulated time the drones in the water (id, position, velocity), one
+         * per line. The run lasts 505 s of simulated time. The first drone's beam passes over
+         * this wreck at 260 s with a chance of about 0.51 and misses it; the third drone finds it
+         * at 505 s. The file pins the moves, the shape of the sensor and the draws of the
+         * detection stream. If a line changes, find why before updating the file.
          */
         private static final String SEED_42_SCORING_RUN =
                 "/golden-master/seed-42-scoring-run-events.txt";
         private static final Vector3D MISSED_THEN_FOUND_WRECK = new Vector3D(940, -115, 1040);
+        private static final long SNAPSHOT_EVERY_SECONDS = 10;
+
+        /** The run step by step: its events, and the drones in the water every 10 s. */
+        private static List<String> eventsAndDronesEveryMinute(Simulation simulation) {
+            List<String> lines = new ArrayList<>();
+            while (!simulation.isOver()) {
+                simulation.step(STEP).forEach(event -> lines.add(event.toString()));
+                long elapsedSeconds = Math.round(simulation.clock().elapsedSeconds());
+                if (elapsedSeconds % SNAPSHOT_EVERY_SECONDS == 0) {
+                    simulation.world().agents().stream()
+                            .sorted((first, second) -> first.id().compareTo(second.id()))
+                            .forEach(drone -> lines.add("at " + elapsedSeconds + " s: " + drone.id()
+                                    + " " + drone.position() + " " + drone.velocity()));
+                }
+            }
+            return lines;
+        }
 
         @Test
-        void create_seed42WithAWreck_givesTheRecordedEvents() {
-            Scenario wreck = Scenario.withWreckAt(MISSED_THEN_FOUND_WRECK, 42L);
+        void create_seed42WithAWreck_givesTheRecordedEventsAndDrones() {
+            Simulation simulation =
+                    create(Scenario.withWreckAt(MISSED_THEN_FOUND_WRECK, 42L));
 
-            SimulationResult result = create(wreck).runToEnd(STEP);
+            List<String> lines = eventsAndDronesEveryMinute(simulation);
 
-            // A list, not a hash: a failure shows which event changed.
-            List<String> events = result.events().stream().map(Object::toString).toList();
-            assertThat(events).containsExactlyElementsOf(readLines(SEED_42_SCORING_RUN));
+            // A list, not a hash: a failure shows which event or drone changed.
+            assertThat(lines).containsExactlyElementsOf(readLines(SEED_42_SCORING_RUN));
         }
 
         private static List<String> readLines(String resource) {

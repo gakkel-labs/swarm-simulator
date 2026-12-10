@@ -132,10 +132,12 @@ Its rules are grouped by theme (domain, engine, adapters):
 - `simulation` depends neither on `server`, nor on `config`, nor on `scoring`;
 - `domain` and `simulation` use neither gRPC, Protobuf, Spring, nor threads
   (`Thread`, any `Executor`, `Executors`, `CompletableFuture`);
-- `domain` and `simulation` use no unseeded random (`UUID.randomUUID`, `new Random()`,
-  `Math.random`, `ThreadLocalRandom`) and do not read the computer clock
-  (`System.currentTimeMillis` / `nanoTime`, `Instant.now`, `Clock.systemUTC` /
-  `systemDefaultZone`), so the same seed gives the same result (#206);
+- `domain` and `simulation` use no unseeded random (`UUID.randomUUID`, a generator built with no
+  seed such as `new Random()`, `Math.random`, `ThreadLocalRandom`, `Collections.shuffle(list)`)
+  and do not read the computer clock (`System.currentTimeMillis` / `nanoTime`, any `now()` of
+  `java.time` without a given `Clock`, `Clock.systemUTC`…), so the same seed gives the same
+  result (#206). Method references such as `UUID::randomUUID` are caught too;
+  `DeterminismRulesTest` checks that the rules catch each of these;
 - `domain` and `simulation` call `StrictMath`, not `Math`, for the non-exact functions
   (`exp`, `log`, `sin`, `cos`, `atan2`, `hypot`…), so the result is the same on every JVM (#206);
 - only `server` uses the classes generated from the contract;

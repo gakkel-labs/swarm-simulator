@@ -25,7 +25,8 @@ import java.util.concurrent.ThreadLocalRandom;
 /**
  * Checks the dependency rule of the server (#174): the domain is plain Java at the center,
  * the simulation engine only uses the domain, and the adapters ({@code server} for gRPC,
- * {@code config} for files and environment variables) stay outside.
+ * {@code config} for files and environment variables) stay outside. It also guards determinism
+ * (#206): the engine uses no unseeded random, no computer clock and no non-exact {@code Math}.
  *
  * <p>The rules are grouped by theme in nested classes, each included with {@link ArchTests}.
  */

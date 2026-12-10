@@ -131,6 +131,14 @@ class SensorDetectionTest {
         }
 
         @Test
+        void keepsLooking_afterAPass_isFalse() {
+            // Each pass of the beam over the wreck is a look of its own.
+            DronePose end = poseAt(2.0, 0.0, EAST);
+
+            assertThat(SensorDetection.keepsLooking(sonar, end, wreckAt(1.0, 25.0))).isFalse();
+        }
+
+        @Test
         void chance_wreckFarBelowTheDrone_isZero() {
             // A drone high in the water column (free flight in the demo) is too far from the
             // seabed for its sonar.
@@ -212,6 +220,23 @@ class SensorDetectionTest {
             Vector3D deepWreck = new Vector3D(30.0, DRONE_DEPTH - 130.0, 0.0);
 
             assertThat(chanceLookingEastAt(deepWreck)).isZero();
+        }
+
+        @Test
+        void keepsLooking_wreckOutOfTheFanButInRange_isTrue() {
+            // The fan swings off the wreck for a moment: the same look goes on.
+            DronePose lookingWest = poseAt(0.0, 0.0, WEST);
+
+            assertThat(SensorDetection.keepsLooking(sonar, lookingWest, wreckAt(30.0, 0.0)))
+                    .isTrue();
+        }
+
+        @Test
+        void keepsLooking_wreckBeyondTheRange_isFalse() {
+            DronePose lookingEast = poseAt(0.0, 0.0, EAST);
+
+            assertThat(SensorDetection.keepsLooking(sonar, lookingEast, wreckAt(130.0, 0.0)))
+                    .isFalse();
         }
     }
 }

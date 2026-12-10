@@ -11,8 +11,9 @@ Note (2026-12-10) : le moteur détecte maintenant l'épave avec la forme de chaq
 recherche (#179). La bande du sonar latéral, le trou du nadir et la courbe de détection viennent
 du catalogue de drones. La chance est tirée une fois par passage du faisceau sur l'épave, avec son
 propre flux de la graine du scénario. Le sonar frontal imageur du petit drone à 4 propulseurs
-(#196) voit un éventail devant le drone. Tant que l'épave reste dans l'éventail, le capteur a une
-seule chance en tout : la meilleure chance de ce regard, tirée pas à pas. La couverture est
+(#196) voit un éventail devant le drone. Tant que l'épave reste à sa portée, le capteur a une
+seule chance en tout : la meilleure chance qu'il a eue avec l'épave dans l'éventail, tirée pas à
+pas. La couverture est
 calculée dans #133. Les faux contacts viennent avec #189.
 
 ## Contexte

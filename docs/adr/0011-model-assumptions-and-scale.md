@@ -11,8 +11,8 @@ Note (2026-12-10): the engine now detects the wreck with the shape of each searc
 The side-scan band, nadir gap and detection curve come from the drone catalog. The chance is
 drawn once per pass of the beam over the wreck, from its own stream of the scenario seed. The
 forward imaging sonar of the small 4-thruster drone (#196) sees a fan in front of the drone. While
-the wreck stays in the fan, the sensor has one chance in all: the best chance of this look, drawn
-step by step. Coverage is computed in #133. False contacts come in #189.
+the wreck stays within its range, the sensor has one chance in all: the best chance it had with the
+wreck in its fan, drawn step by step. Coverage is computed in #133. False contacts come in #189.
 
 ## Context
 Step 2 scores fleet configurations by their mission success probability (#82). Before we score

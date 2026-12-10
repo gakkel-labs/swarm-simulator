@@ -237,8 +237,8 @@ bandes de 35 m (de 15 à 50 m de chaque côté) et rien dans le trou du nadir. L
 imageur voit un éventail de 130° devant le drone, jusqu'à 120 m, et rien derrière. Une épave plus
 bas que la portée du capteur sous le drone n'est pas vue. Chaque capteur donne à l'épave une chance
 par regard, tirée de sa courbe de détection : une chance quand le faisceau du sonar latéral passe
-sur l'épave, et une chance tant que l'épave reste dans l'éventail (la meilleure chance de ce
-regard). Le tirage vient de la graine du scénario. Une épave peut maintenant être manquée, comme
+sur l'épave, et une chance tant que l'épave reste à portée de l'éventail (la meilleure chance que
+le drone a eue avec l'épave dans l'éventail). Le tirage vient de la graine du scénario. Une épave peut maintenant être manquée, comme
 en mer.
 
 Voir l'[ADR-0014](adr/0014-drop-dive-ascent-and-recovery.fr.md).

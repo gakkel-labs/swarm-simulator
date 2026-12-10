@@ -15,7 +15,8 @@ package fr.gakkel.swarmsimulator.swarmserver.domain;
  *       range, curve). A turn on the spot is not a pass: no seabed went under the drone;
  *   <li>forward imaging sonar: a fan in front of the drone. The wreck has a chance in every step
  *       it is in the fan, from the curve at its distance. {@link SensorLook} turns these steps
- *       into one chance per look.
+ *       into one chance per look, and the look lasts while the wreck is within range
+ *       ({@link #keepsLooking}).
  * </ul>
  */
 public final class SensorDetection {
@@ -32,8 +33,7 @@ public final class SensorDetection {
      */
     public static double chance(
             SearchSensor sensor, Vector3D startPosition, DronePose end, Vector3D wreckPosition) {
-        double heightGapMeters = Math.abs(wreckPosition.y() - end.position().y());
-        if (heightGapMeters > sensor.maxRangeMeters()) {
+        if (!isWithinHeightReach(sensor, end, wreckPosition)) {
             return 0.0;
         }
         return switch (sensor) {
@@ -42,6 +42,27 @@ public final class SensorDetection {
             case SearchSensor.ForwardImagingSonar forward ->
                     forwardImagingChance(forward, end, wreckPosition);
         };
+    }
+
+    /**
+     * Whether a look of the sensor at the wreck goes on, in a step where the sensor had no chance
+     * to see it. A forward imaging sonar keeps looking while the wreck is within its range: a fan
+     * that swings off the wreck and back does not give a new chance. For a side-scan sonar, each
+     * pass of the beam is a look of its own.
+     */
+    public static boolean keepsLooking(SearchSensor sensor, DronePose end, Vector3D wreckPosition) {
+        return switch (sensor) {
+            case SearchSensor.SideScanSonar sideScan -> false;
+            case SearchSensor.ForwardImagingSonar forward ->
+                    isWithinHeightReach(forward, end, wreckPosition)
+                            && horizontalOffset(end, wreckPosition).magnitude()
+                                    <= forward.rangeMeters();
+        };
+    }
+
+    private static boolean isWithinHeightReach(SearchSensor sensor, DronePose end,
+                                               Vector3D wreck) {
+        return Math.abs(wreck.y() - end.position().y()) <= sensor.maxRangeMeters();
     }
 
     // Both ends of the step are measured along the end heading: only a move of the drone, not a

@@ -232,7 +232,7 @@ Since #179 the engine uses the real shape of each sensor. The side-scan sonar se
 130° fan in front of the drone, up to 120 m, and nothing behind it. A wreck further below the drone
 than the sensor range is not seen. Each sensor gives the wreck one chance per look, from its
 detection curve: one chance when the side-scan beam passes over the wreck, and one chance while the
-wreck stays in the fan (the best chance of that look). The chance is drawn from the scenario seed.
+wreck stays within the range of the fan (the best chance the drone had with the wreck in its fan). The chance is drawn from the scenario seed.
 A missed wreck can now happen, as at sea.
 
 See [ADR-0014](adr/0014-drop-dive-ascent-and-recovery.md).

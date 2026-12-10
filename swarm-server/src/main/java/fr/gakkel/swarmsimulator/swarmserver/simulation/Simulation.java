@@ -16,6 +16,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.Predator;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Scenario;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SearchSensor;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SensorDetection;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SensorLook;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationClock;
@@ -40,6 +41,7 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Random;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * The simulation engine: {@link #step} moves the world forward by a given duration of
@@ -87,6 +89,8 @@ public final class Simulation {
     private final List<UUID> lostDroneIds = new ArrayList<>();
     // The drones whose search sensor is looking at the wreck now (SensorLook), by drone id.
     private final Map<UUID, SensorLook> sensorLooks = new HashMap<>();
+    // The wreck these looks are about: a new wreck placed in the live demo starts new looks.
+    private Target lookedAtTarget;
     private RunEnded runEnd;
     private OptionalDouble estimatedMissionEnd = OptionalDouble.empty();
 
@@ -394,15 +398,27 @@ public final class Simulation {
                                       Map<UUID, Vector3D> positionsBeforeMove,
                                       List<SimulationEvent> events) {
         if (target == null || target.isFound()) return;
+        if (target != lookedAtTarget) {
+            sensorLooks.clear();
+            lookedAtTarget = target;
+        }
         // A drone that stopped searching (lost, coming up) ends its look.
-        sensorLooks.keySet().retainAll(agents.stream().map(Agent::id).toList());
+        sensorLooks.keySet().retainAll(agents.stream().map(Agent::id).collect(Collectors.toSet()));
         for (Agent agent : agents) {
             Vector3D startPosition = positionsBeforeMove.getOrDefault(agent.id(), agent.position());
-            DronePose end = DronePose.of(agent.position(), agent.velocity());
-            double chanceNow = SensorDetection.chance(
-                    agent.specification().searchSensor(), startPosition, end, target.position());
-            if (chanceNow == 0.0) {
+            Optional<DronePose> endPose =
+                    DronePose.afterStep(startPosition, agent.position(), agent.velocity());
+            if (endPose.isEmpty()) {
                 sensorLooks.remove(agent.id());
+                continue;
+            }
+            DronePose end = endPose.get();
+            SearchSensor sensor = agent.specification().searchSensor();
+            double chanceNow = SensorDetection.chance(sensor, startPosition, end, target.position());
+            if (chanceNow == 0.0) {
+                if (!SensorDetection.keepsLooking(sensor, end, target.position())) {
+                    sensorLooks.remove(agent.id());
+                }
                 continue;
             }
             SensorLook look = sensorLooks.getOrDefault(agent.id(), SensorLook.NONE);

@@ -700,6 +700,32 @@ class SimulationTest {
                 assertFalse(target.isFound());
                 assertEquals(1, drawCount[0]);
             }
+
+            @Test
+            void newTarget_startsNewLooks() {
+                // Live demo: the operator places a new wreck where a drone already looks.
+                int[] drawCount = {0};
+                Random countingMisses = new Random() {
+                    @Override
+                    public double nextDouble() {
+                        drawCount[0]++;
+                        return 0.95;
+                    }
+                };
+                Simulation withCount = new Simulation(world, STAND_STILL, new Random(1L),
+                        LossRiskLevel.NONE, new Random(0L), countingMisses, true,
+                        EndConditions.never(), new FreeFlightOperations());
+                world.setTarget(new Target(TARGET_POSITION, withCount.clock()));
+                world.addAgent(new Agent(UUID.randomUUID(), TestDrones.scoringHoveringDrone(),
+                        TARGET_POSITION.add(new Vector3D(-30, 0, 0)), new Vector3D(0.5, 0, 0)));
+                withCount.step(1.0);
+
+                world.setTarget(new Target(TARGET_POSITION.add(new Vector3D(1, 0, 0)),
+                        withCount.clock()));
+                withCount.step(1.0);
+
+                assertEquals(2, drawCount[0]);
+            }
         }
     }
 

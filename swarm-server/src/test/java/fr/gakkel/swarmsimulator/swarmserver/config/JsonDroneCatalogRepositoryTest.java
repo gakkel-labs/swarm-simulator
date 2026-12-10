@@ -508,6 +508,41 @@ class JsonDroneCatalogRepositoryTest {
         assertThat(demo.models()).isEqualTo(scoring.models());
     }
 
+    @Nested
+    class OneCatalogOfTheServer {
+
+        private static final String ONE_CATALOG = "classpath:drone-catalog.json";
+
+        @Test
+        void load_holdsTheModelsOfTheAdrsAndTheDroneCarrier() {
+            DroneCatalog catalog = JsonDroneCatalogRepository.fromLocation(ONE_CATALOG).load();
+
+            assertThat(catalog.specification("side-scan-drone"))
+                    .isEqualTo(TestDrones.scoringDetectionDrone());
+            assertThat(catalog.specification("hovering-drone"))
+                    .isEqualTo(TestDrones.scoringHoveringDrone());
+            assertThat(catalog.droneCarrier("swarm-carrier"))
+                    .isEqualTo(new DroneCarrierSpecification("swarm-carrier", 20, 1, 1));
+        }
+
+        @Test
+        void load_holdsTheDemoModelsUnderTheirOwnNames() {
+            DroneCatalog catalog = JsonDroneCatalogRepository.fromLocation(ONE_CATALOG).load();
+
+            // One name means one thing (#204): the demo drones keep the look of the live demo,
+            // 5 m/s and a 10 m detection reach, under names of their own.
+            DroneSpecification sideScan = catalog.specification("demo-side-scan-drone");
+            DroneSpecification hovering = catalog.specification("demo-hovering-drone");
+            assertThat(sideScan.cruiseSpeedMetersPerSecond()).isEqualTo(5.0);
+            assertThat(sideScan.searchSensor()).isInstanceOf(SearchSensor.SideScanSonar.class);
+            assertThat(sideScan.searchSensor().maxRangeMeters()).isEqualTo(10.0);
+            assertThat(hovering.cruiseSpeedMetersPerSecond()).isEqualTo(5.0);
+            assertThat(hovering.searchSensor())
+                    .isInstanceOf(SearchSensor.ForwardImagingSonar.class);
+            assertThat(hovering.searchSensor().maxRangeMeters()).isEqualTo(10.0);
+        }
+    }
+
     private static String catalogOf(String drones) {
         return "{ \"drones\": [" + drones + "] }";
     }

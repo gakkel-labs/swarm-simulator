@@ -132,13 +132,24 @@ Its rules are grouped by theme (domain, engine, adapters):
 - `simulation` depends neither on `server`, nor on `config`, nor on `scoring`;
 - `domain` and `simulation` use neither gRPC, Protobuf, Spring, nor threads
   (`Thread`, any `Executor`, `Executors`, `CompletableFuture`);
+- `domain` and `simulation` use no unseeded random (`UUID.randomUUID`, a generator built with no
+  seed such as `new Random()`, `Math.random`, `ThreadLocalRandom`, `Collections.shuffle(list)`)
+  and do not read the computer clock (`System.currentTimeMillis` / `nanoTime`, any `now()` of
+  `java.time` without a given `Clock`, `Clock.systemUTC`…), so the same seed gives the same
+  result (#206). Method references such as `UUID::randomUUID` are caught too;
+  `DeterminismRulesTest` checks that the rules catch each of these;
+- `domain` and `simulation` call `StrictMath`, not `Math`, for the non-exact functions
+  (`exp`, `log`, `sin`, `cos`, `atan2`, `hypot`…), so the result is the same on every JVM (#206);
+- `scoring` follows the same rules on random and `StrictMath`, so the score of a fleet
+  configuration is the same for the same seed. It may read the computer clock, but only to show
+  the progress and the computation time (#206);
 - only `server` uses the classes generated from the contract;
 - `config` depends neither on `server` nor on `scoring` (they use `config` to wire themselves at start);
 - there is no cycle between packages.
 
 Known exception: `SimulationLoop` (the live clock that paces the simulation for Unity) uses a
-scheduler.
-It will move out of the engine in issue #186.
+scheduler. It will move out of the engine in issue #186. The cohesion CSV it writes gets the
+computer time from a `Clock` that `server` gives to `CohesionCsvExporter` (#206).
 
 ### Unity — scripts
 

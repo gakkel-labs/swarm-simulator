@@ -21,7 +21,7 @@ class BoidsRulesTest {
     @BeforeEach
     void setUp() {
         rules = new BoidsRules(DEFAULT_CONFIG, new Random(0L));
-        agent = Agent.create(TestDrones.DEMO_DETECTION_DRONE, new Vector3D(0, 0, 0));
+        agent = TestDrones.droneAt(new Vector3D(0, 0, 0));
     }
 
     @Nested
@@ -34,14 +34,14 @@ class BoidsRulesTest {
 
         @Test
         void coLocatedNeighbor_returnsZero() {
-            var coLocated = Agent.create(TestDrones.DEMO_DETECTION_DRONE, new Vector3D(0, 0, 0));
+            var coLocated = TestDrones.droneAt(new Vector3D(0, 0, 0));
 
             assertEquals(Vector3D.ZERO, rules.separation(agent, List.of(coLocated)));
         }
 
         @Test
         void oneNeighbor_returnsVectorAwayFromNeighbor() {
-            var neighbor = Agent.create(TestDrones.DEMO_DETECTION_DRONE, new Vector3D(5, 0, 0));
+            var neighbor = TestDrones.droneAt(new Vector3D(5, 0, 0));
 
             var result = rules.separation(agent, List.of(neighbor));
 
@@ -52,8 +52,8 @@ class BoidsRulesTest {
 
         @Test
         void twoSymmetricNeighbors_forcesCancel() {
-            var left  = Agent.create(TestDrones.DEMO_DETECTION_DRONE, new Vector3D(-5, 0, 0));
-            var right = Agent.create(TestDrones.DEMO_DETECTION_DRONE, new Vector3D( 5, 0, 0));
+            var left  = TestDrones.droneAt(new Vector3D(-5, 0, 0));
+            var right = TestDrones.droneAt(new Vector3D( 5, 0, 0));
 
             var result = rules.separation(agent, List.of(left, right));
 
@@ -84,9 +84,9 @@ class BoidsRulesTest {
 
         @Test
         void neighborsWithSameVelocity_returnsThatDirection() {
-            var n1 = Agent.create(TestDrones.DEMO_DETECTION_DRONE, new Vector3D(5, 0, 0));
+            var n1 = TestDrones.droneAt(new Vector3D(5, 0, 0));
             n1.update(n1.position(), new Vector3D(3, 0, 0));
-            var n2 = Agent.create(TestDrones.DEMO_DETECTION_DRONE, new Vector3D(-5, 0, 0));
+            var n2 = TestDrones.droneAt(new Vector3D(-5, 0, 0));
             n2.update(n2.position(), new Vector3D(3, 0, 0));
 
             var result = rules.alignment(List.of(n1, n2));
@@ -98,9 +98,9 @@ class BoidsRulesTest {
 
         @Test
         void neighborsWithOppositeVelocities_forcesCancel() {
-            var n1 = Agent.create(TestDrones.DEMO_DETECTION_DRONE, new Vector3D(5, 0, 0));
+            var n1 = TestDrones.droneAt(new Vector3D(5, 0, 0));
             n1.update(n1.position(), new Vector3D(1, 0, 0));
-            var n2 = Agent.create(TestDrones.DEMO_DETECTION_DRONE, new Vector3D(-5, 0, 0));
+            var n2 = TestDrones.droneAt(new Vector3D(-5, 0, 0));
             n2.update(n2.position(), new Vector3D(-1, 0, 0));
 
             var result = rules.alignment(List.of(n1, n2));
@@ -119,7 +119,7 @@ class BoidsRulesTest {
 
         @Test
         void oneNeighbor_returnsDirectionTowardNeighbor() {
-            var neighbor = Agent.create(TestDrones.DEMO_DETECTION_DRONE, new Vector3D(10, 0, 0));
+            var neighbor = TestDrones.droneAt(new Vector3D(10, 0, 0));
 
             var result = rules.cohesion(agent, List.of(neighbor));
 
@@ -130,8 +130,8 @@ class BoidsRulesTest {
 
         @Test
         void twoNeighbors_returnsDirectionTowardCentroid() {
-            var n1 = Agent.create(TestDrones.DEMO_DETECTION_DRONE, new Vector3D(4, 0, 0));
-            var n2 = Agent.create(TestDrones.DEMO_DETECTION_DRONE, new Vector3D(6, 0, 0));
+            var n1 = TestDrones.droneAt(new Vector3D(4, 0, 0));
+            var n2 = TestDrones.droneAt(new Vector3D(6, 0, 0));
 
             var result = rules.cohesion(agent, List.of(n1, n2));
 
@@ -144,8 +144,8 @@ class BoidsRulesTest {
         void threeAgentsInLine_outerAgentPulledTowardSwarmCenter() {
             // agent A at (0,0,0), neighbours B(10,0,0) and C(20,0,0)
             // centroid of neighbours = (15,0,0) → cohesion force points +x
-            var b = Agent.create(TestDrones.DEMO_DETECTION_DRONE, new Vector3D(10, 0, 0));
-            var c = Agent.create(TestDrones.DEMO_DETECTION_DRONE, new Vector3D(20, 0, 0));
+            var b = TestDrones.droneAt(new Vector3D(10, 0, 0));
+            var c = TestDrones.droneAt(new Vector3D(20, 0, 0));
 
             var result = rules.cohesion(agent, List.of(b, c));
 
@@ -162,7 +162,7 @@ class BoidsRulesTest {
         void onlySeparationActive_equalsWeightedSeparation() {
             var config = BoidsConfig.builder().separationWeight(2.0).alignmentWeight(0.0).cohesionWeight(0.0).boundaryRepulsionWeight(0.0).build();
             var separationOnlyRules = new BoidsRules(config, new Random(0L));
-            var neighbor = Agent.create(TestDrones.DEMO_DETECTION_DRONE, new Vector3D(5, 0, 0));
+            var neighbor = TestDrones.droneAt(new Vector3D(5, 0, 0));
 
             var steer = separationOnlyRules.steer(agent, List.of(neighbor));
             var expected = separationOnlyRules.separation(agent, List.of(neighbor)).scale(2.0);
@@ -183,7 +183,7 @@ class BoidsRulesTest {
                     .separationWeight(1.8).alignmentWeight(1.5).cohesionWeight(1.5)
                     .boundaryRepulsionWeight(0.0).build();
             var fixedRules = new BoidsRules(config, new Random(0L));
-            var neighbor = Agent.create(TestDrones.DEMO_DETECTION_DRONE, new Vector3D(5, 0, 0));
+            var neighbor = TestDrones.droneAt(new Vector3D(5, 0, 0));
             neighbor.update(neighbor.position(), new Vector3D(0, 1, 0));
 
             var steer = fixedRules.steer(agent, List.of(neighbor));
@@ -348,8 +348,8 @@ class BoidsRulesTest {
 
         @Test
         void whenAgentInRange_returnsRepulsionVector() {
-            var agent    = Agent.create(TestDrones.DEMO_DETECTION_DRONE, new Vector3D(5, 0, 0));
-            var predator = new Predator(Vector3D.ZERO, Vector3D.ZERO);
+            var agent    = TestDrones.droneAt(new Vector3D(5, 0, 0));
+            var predator = TestDrones.predatorAt(Vector3D.ZERO);
 
             var result = rules.predatorFlee(agent, predator);
 
@@ -362,8 +362,8 @@ class BoidsRulesTest {
         void whenAgentOutsideFleeRadius_returnsZero() {
             var config = BoidsConfig.builder().threatFleeRadius(15.0).build();
             var localRules = new BoidsRules(config, new Random(0L));
-            var agent    = Agent.create(TestDrones.DEMO_DETECTION_DRONE, new Vector3D(20, 0, 0));
-            var predator = new Predator(Vector3D.ZERO, Vector3D.ZERO);
+            var agent    = TestDrones.droneAt(new Vector3D(20, 0, 0));
+            var predator = TestDrones.predatorAt(Vector3D.ZERO);
 
             var result = localRules.predatorFlee(agent, predator);
 
@@ -372,8 +372,8 @@ class BoidsRulesTest {
 
         @Test
         void coLocatedWithPredator_returnsZero() {
-            var agent    = Agent.create(TestDrones.DEMO_DETECTION_DRONE, Vector3D.ZERO);
-            var predator = new Predator(Vector3D.ZERO, Vector3D.ZERO);
+            var agent    = TestDrones.droneAt(Vector3D.ZERO);
+            var predator = TestDrones.predatorAt(Vector3D.ZERO);
 
             var result = rules.predatorFlee(agent, predator);
 

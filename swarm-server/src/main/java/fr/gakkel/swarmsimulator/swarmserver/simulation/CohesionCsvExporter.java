@@ -8,18 +8,27 @@ import java.io.Closeable;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.Locale;
+import java.util.Objects;
 
+/**
+ * Writes the cohesion of the live swarm to a CSV file, one row per second. The computer time of
+ * each row comes from the {@link Clock} given by the caller: the engine never reads the computer
+ * clock itself (#206).
+ */
 public class CohesionCsvExporter implements Closeable {
 
     private static final Logger LOG = LoggerFactory.getLogger(CohesionCsvExporter.class);
 
     private final BufferedWriter writer;
     private final Path filePath;
+    private final Clock computerClock;
 
-    public CohesionCsvExporter(Path outputDir) throws IOException {
+    public CohesionCsvExporter(Path outputDir, Clock computerClock) throws IOException {
+        this.computerClock = Objects.requireNonNull(computerClock, "computerClock");
         Files.createDirectories(outputDir);
-        filePath = outputDir.resolve("cohesion-" + System.currentTimeMillis() + ".csv");
+        filePath = outputDir.resolve("cohesion-" + computerClock.millis() + ".csv");
         writer = Files.newBufferedWriter(filePath);
         writer.write("timestamp_ms,elapsed_s,cohesion_spread_m");
         writer.newLine();
@@ -27,10 +36,13 @@ public class CohesionCsvExporter implements Closeable {
         LOG.info("Cohesion CSV export started: {}", filePath);
     }
 
-    public void record(long timestampMs, double elapsedS, double spreadM) {
+    /** One row: the computer time now, the simulation time and the cohesion spread. */
+    public void record(double elapsedSeconds, double spreadMeters) {
+        long timestampMs = computerClock.millis();
         try {
             // Locale.ROOT: a French system would write "1,50" and add a column to the CSV.
-            writer.write(String.format(Locale.ROOT, "%d,%.2f,%.2f", timestampMs, elapsedS, spreadM));
+            writer.write(String.format(Locale.ROOT, "%d,%.2f,%.2f", timestampMs, elapsedSeconds,
+                    spreadMeters));
             writer.newLine();
         } catch (IOException e) {
             LOG.warn("CSV write failed", e);

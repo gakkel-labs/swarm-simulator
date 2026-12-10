@@ -133,12 +133,25 @@ Ses règles sont regroupées par thème (domaine, moteur, adaptateurs) :
 - `simulation` ne dépend ni de `server`, ni de `config`, ni de `scoring` ;
 - `domain` et `simulation` n'utilisent ni gRPC, ni Protobuf, ni Spring, ni threads
   (`Thread`, tout `Executor`, `Executors`, `CompletableFuture`) ;
+- `domain` et `simulation` n'utilisent pas de hasard sans graine (`UUID.randomUUID`, un
+  générateur créé sans graine comme `new Random()`, `Math.random`, `ThreadLocalRandom`,
+  `Collections.shuffle(liste)`) et ne lisent pas l'horloge de l'ordinateur
+  (`System.currentTimeMillis` / `nanoTime`, tout `now()` de `java.time` sans `Clock` donnée,
+  `Clock.systemUTC`…) : la même graine donne le même résultat (#206). Les références de méthode
+  comme `UUID::randomUUID` sont aussi détectées ; `DeterminismRulesTest` vérifie que les règles
+  attrapent chacun de ces cas ;
+- `domain` et `simulation` appellent `StrictMath`, pas `Math`, pour les fonctions non exactes
+  (`exp`, `log`, `sin`, `cos`, `atan2`, `hypot`…) : le résultat est le même sur toutes les JVM (#206) ;
+- `scoring` suit les mêmes règles sur le hasard et `StrictMath` : le score d'une configuration de
+  flotte est le même pour la même graine. Il peut lire l'horloge de l'ordinateur, mais seulement
+  pour afficher l'avancement et le temps de calcul (#206) ;
 - seul `server` utilise les classes générées du contrat ;
 - `config` ne dépend ni de `server` ni de `scoring` (ils utilisent `config` pour s'assembler au démarrage) ;
 - il n'y a pas de cycle entre les packages.
 
 Exception connue : `SimulationLoop` (l'horloge en direct qui cadence la simulation pour Unity)
-utilise un planificateur. Elle sortira du moteur dans l'issue #186.
+utilise un planificateur. Elle sortira du moteur dans l'issue #186. Le CSV de cohésion qu'elle
+écrit reçoit l'heure de l'ordinateur par une `Clock` que `server` donne à `CohesionCsvExporter` (#206).
 
 ### Unity : scripts
 

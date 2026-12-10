@@ -232,6 +232,11 @@ peut changer les derniers chiffres. C'est pour cela que le monde garde ses drone
 - Toujours le même ordre : drones par id, pas de boucle sur une `HashMap` ou un `HashSet`, pas de
   somme en parallèle.
 - Le temps vient de l'horloge de simulation (`SimulationClock`), jamais de l'horloge de l'ordinateur.
+- `StrictMath`, pas `Math`, pour `exp`, `sin`, `atan2` et les autres fonctions non exactes : `Math`
+  peut utiliser une instruction du processeur et changer le dernier bit d'une machine à l'autre.
+  `Math.sqrt` est exacte et reste.
+
+`ArchitectureTest` vérifie les règles sur le hasard, l'horloge et `StrictMath` à chaque build (#206).
 
 Le test `SimulationTest.Reproducibility` vérifie ces règles : la même graine lancée deux fois
 donne des positions et des vitesses strictement égales après 30 s, prédateur compris.

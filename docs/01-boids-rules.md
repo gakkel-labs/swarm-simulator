@@ -233,6 +233,11 @@ digits. This is why the world keeps its drones **sorted by id**.
 - A random generator is never shared between two simulations or two threads.
 - Same order every time: drones by id, no loop over a `HashMap` or `HashSet`, no parallel sums.
 - Time comes from the simulation clock (`SimulationClock`), never from the computer's clock.
+- `StrictMath`, not `Math`, for `exp`, `sin`, `atan2` and the other non-exact functions: `Math`
+  may use an instruction of the processor and change the last bit from one machine to another.
+  `Math.sqrt` is exact and stays.
+
+`ArchitectureTest` checks the rules on random, clock and `StrictMath` in every build (#206).
 
 The test `SimulationTest.Reproducibility` checks these rules: the same seed run twice gives
 strictly equal positions and velocities after 30 s, predator included.

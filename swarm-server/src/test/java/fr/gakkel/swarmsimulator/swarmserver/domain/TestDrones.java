@@ -3,6 +3,7 @@ package fr.gakkel.swarmsimulator.swarmserver.domain;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 
 /** Drone specifications shared by the tests, so each test does not repeat every value. */
 public final class TestDrones {
@@ -45,6 +46,25 @@ public final class TestDrones {
                 new NavigationSensors(200.0, new ForwardSonar(100.0, 120.0)),
                 new AcousticModem(1000.0, 10.0, 0.15),
                 false);
+    }
+
+    /**
+     * A demo detection drone at rest at {@code position}. Its id is random: tests are outside
+     * the determinism rule of the engine (#206). A test that needs a known drone order gives
+     * fixed ids to {@link Agent}'s constructor instead.
+     */
+    public static Agent droneAt(Vector3D position) {
+        return droneAt(DEMO_DETECTION_DRONE, position);
+    }
+
+    /** A drone of {@code specification} at rest at {@code position}, with a random id. */
+    public static Agent droneAt(DroneSpecification specification, Vector3D position) {
+        return new Agent(UUID.randomUUID(), specification, position, Vector3D.ZERO);
+    }
+
+    /** A demo predator at rest at {@code position}, with a random id and the default settings. */
+    public static Predator predatorAt(Vector3D position) {
+        return new Predator(UUID.randomUUID(), position, Vector3D.ZERO, PredatorConfig.defaults());
     }
 
     /** {@code count} demo detection drones, as the drone groups of a fleet configuration. */

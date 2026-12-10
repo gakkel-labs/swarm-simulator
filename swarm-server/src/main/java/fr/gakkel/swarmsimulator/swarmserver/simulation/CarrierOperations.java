@@ -270,8 +270,8 @@ final class CarrierOperations implements DroneOperations {
         Vector3D velocity = state.agent.velocity();
         double wishEast = velocity.x() + steer.x() * stepSeconds;
         double wishNorth = velocity.z() + steer.z() * stepSeconds;
-        if (Math.hypot(wishEast, wishNorth) > MIN_WISH_SPEED) {
-            double turn = signedAngle(Math.atan2(wishNorth, wishEast) - state.headingRadians);
+        if (StrictMath.hypot(wishEast, wishNorth) > MIN_WISH_SPEED) {
+            double turn = signedAngle(StrictMath.atan2(wishNorth, wishEast) - state.headingRadians);
             double maxTurn = Math.toRadians(movement.maxTurnRateDegreesPerSecond()) * stepSeconds;
             state.headingRadians += Math.clamp(turn, -maxTurn, maxTurn);
         }
@@ -299,8 +299,8 @@ final class CarrierOperations implements DroneOperations {
     // Backend frame (ADR-0007): X = East, Z = North, so the heading is measured from the East
     // towards the North.
     private static Vector3D headingVelocity(double headingRadians, double speed) {
-        return new Vector3D(Math.cos(headingRadians) * speed, 0,
-                Math.sin(headingRadians) * speed);
+        return new Vector3D(StrictMath.cos(headingRadians) * speed, 0,
+                StrictMath.sin(headingRadians) * speed);
     }
 
     // The same angle, between -pi and pi: the shortest way to turn.

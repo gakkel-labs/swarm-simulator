@@ -11,7 +11,6 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LossRiskLevel;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Obstacle;
-import fr.gakkel.swarmsimulator.swarmserver.domain.Predator;
 import fr.gakkel.swarmsimulator.swarmserver.domain.PredatorConfig;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Scenario;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
@@ -61,9 +60,6 @@ class SimulationTest {
                 new Random(1L));
     }
 
-    private static Agent createAgent(Vector3D position) {
-        return new Agent(UUID.randomUUID(), TestDrones.DEMO_DETECTION_DRONE, position, Vector3D.ZERO);
-    }
 
     /** How far to the side of a passing drone the wreck lies: inside the 10 m demo band. */
     private static final double SIDE_OFFSET_METERS = 5.0;
@@ -140,7 +136,8 @@ class SimulationTest {
          * Golden master: each drone (id, position, velocity) after 30 s with seed 42, recorded
          * before the search pattern interface (#81). If a line changes, Boids no longer moves the
          * drones exactly as before: find why before updating the file. Checked on Windows and on
-         * the CI (Linux), both with JDK 21.
+         * the CI (Linux), both with JDK 21. Updated once in #206: the engine moved from
+         * {@code Math} to {@code StrictMath}, which changed only the last digits.
          */
         private static final String SEED_42_GOLDEN_MASTER =
                 "/golden-master/seed-42-drones-after-30-s.txt";
@@ -250,7 +247,7 @@ class SimulationTest {
         @Test
         void step_searchPatternPushesEast_droneMovesEast() {
             World world = new World(100, 100, 50);
-            Agent drone = createAgent(new Vector3D(50, -50, 25));
+            Agent drone = TestDrones.droneAt(new Vector3D(50, -50, 25));
             world.addAgent(drone);
             SearchPattern alwaysEast = (anyDrone, anyWorld) -> new Vector3D(1, 0, 0);
             Simulation simulation = new Simulation(world, alwaysEast, new Random(1L));
@@ -263,7 +260,7 @@ class SimulationTest {
         @Test
         void step_searchPatternForceAboveCruiseSpeed_speedIsLimitedToTheDroneCruiseSpeed() {
             World world = new World(100, 100, 50);
-            Agent drone = Agent.create(TestDrones.detectionDrone("slow-drone", 2.0, 10.0),
+            Agent drone = TestDrones.droneAt(TestDrones.detectionDrone("slow-drone", 2.0, 10.0),
                     new Vector3D(50, -50, 25));
             world.addAgent(drone);
             SearchPattern strongEast = (anyDrone, anyWorld) -> new Vector3D(100, 0, 0);
@@ -277,7 +274,7 @@ class SimulationTest {
         @Test
         void step_searchPatternReturnsNaN_throwsAndMovesNoDrone() {
             World world = new World(100, 100, 50);
-            Agent drone = createAgent(new Vector3D(50, -50, 25));
+            Agent drone = TestDrones.droneAt(new Vector3D(50, -50, 25));
             world.addAgent(drone);
             SearchPattern broken = (anyDrone, anyWorld) -> new Vector3D(Double.NaN, 0, 0);
             Simulation simulation = new Simulation(world, broken, new Random(1L));
@@ -290,9 +287,9 @@ class SimulationTest {
         void step_twoModels_eachDroneKeepsItsOwnCruiseSpeed() {
             // A mixed swarm (#176): the speed limit comes from each drone's specification.
             World world = new World(100, 100, 50);
-            Agent slowDrone = Agent.create(TestDrones.detectionDrone("slow-drone", 1.5, 10.0),
+            Agent slowDrone = TestDrones.droneAt(TestDrones.detectionDrone("slow-drone", 1.5, 10.0),
                     new Vector3D(30, -50, 25));
-            Agent fastDrone = Agent.create(TestDrones.detectionDrone("fast-drone", 2.5, 10.0),
+            Agent fastDrone = TestDrones.droneAt(TestDrones.detectionDrone("fast-drone", 2.5, 10.0),
                     new Vector3D(30, -20, 25));
             world.addAgent(slowDrone);
             world.addAgent(fastDrone);
@@ -351,8 +348,8 @@ class SimulationTest {
         @BeforeEach
         void setUp() {
             world = new World(100, 100, 50);
-            world.setPredator(new Predator(new Vector3D(10, -50, 25), Vector3D.ZERO));
-            world.addAgent(Agent.create(TestDrones.DEMO_DETECTION_DRONE, new Vector3D(10.5, -50, 25))); // in eat radius
+            world.setPredator(TestDrones.predatorAt(new Vector3D(10, -50, 25)));
+            world.addAgent(TestDrones.droneAt(new Vector3D(10.5, -50, 25))); // in eat radius
             simulation = createSimulation(world);
         }
 
@@ -582,7 +579,7 @@ class SimulationTest {
         void droneStoppedNextToTheTarget_doesNotFindIt() {
             // Before #179 a sphere found it: a side-scan sonar only sees what its beam sweeps.
             Target target = placeTarget();
-            world.addAgent(createAgent(TARGET_POSITION.add(new Vector3D(0, 0, 5))));
+            world.addAgent(TestDrones.droneAt(TARGET_POSITION.add(new Vector3D(0, 0, 5))));
 
             simulation.step(STEP_SECONDS);
 
@@ -615,7 +612,7 @@ class SimulationTest {
         void droneEatenInTheSameStep_doesNotFindTheTarget() {
             Target target = placeTarget();
             Agent passingDrone = droneAboutToPassAt(SIDE_OFFSET_METERS);
-            world.setPredator(new Predator(passingDrone.position(), Vector3D.ZERO));
+            world.setPredator(TestDrones.predatorAt(passingDrone.position()));
             world.addAgent(passingDrone); // in the eat radius
 
             simulation.step(STEP_SECONDS);
@@ -784,7 +781,7 @@ class SimulationTest {
         @Test
         void step_nothingHappens_returnsNoEvent() {
             World world = new World(100, 100, 50);
-            world.addAgent(createAgent(new Vector3D(10, -10, 10)));
+            world.addAgent(TestDrones.droneAt(new Vector3D(10, -10, 10)));
             Simulation simulation = new Simulation(world, STAND_STILL, new Random(1L));
 
             List<SimulationEvent> events = simulation.step(STEP_SECONDS);
@@ -808,8 +805,8 @@ class SimulationTest {
         @Test
         void step_predatorEatsADrone_returnsDroneLostThenDroneRespawnedAfterTheDelay() {
             World world = new World(100, 100, 50);
-            world.setPredator(new Predator(new Vector3D(10, -50, 25), Vector3D.ZERO));
-            Agent drone = createAgent(new Vector3D(10.5, -50, 25)); // in the eat radius
+            world.setPredator(TestDrones.predatorAt(new Vector3D(10, -50, 25)));
+            Agent drone = TestDrones.droneAt(new Vector3D(10.5, -50, 25)); // in the eat radius
             world.addAgent(drone);
             Simulation simulation = new Simulation(world, STAND_STILL, new Random(1L));
 
@@ -902,7 +899,7 @@ class SimulationTest {
         void missionEnd_limitTimeReached_endsTheRunAtTheLimitNotBefore() {
             Simulation simulation = createSimulation(EndConditions.missionEnd(10),
                     LossRiskLevel.NONE);
-            world.addAgent(createAgent(TARGET_POSITION)); // no wreck in this scenario
+            world.addAgent(TestDrones.droneAt(TARGET_POSITION)); // no wreck in this scenario
 
             runSteps(simulation, 9, 1.0);
             assertFalse(simulation.isOver(), "9 s is still under the limit time");
@@ -917,7 +914,7 @@ class SimulationTest {
             // 30 steps of 1/30 s do not add up to exactly 1 s as doubles.
             Simulation simulation = createSimulation(EndConditions.missionEnd(1.0),
                     LossRiskLevel.NONE);
-            world.addAgent(createAgent(TARGET_POSITION));
+            world.addAgent(TestDrones.droneAt(TARGET_POSITION));
 
             runSteps(simulation, STEPS_PER_SECOND - 1, STEP_SECONDS);
             assertFalse(simulation.isOver());
@@ -930,7 +927,7 @@ class SimulationTest {
         void missionEnd_noDroneLeft_endsTheRun() {
             Simulation simulation = createSimulation(EndConditions.missionEnd(1e12),
                     LossRiskLevel.EXTREME);
-            world.addAgent(createAgent(TARGET_POSITION));
+            world.addAgent(TestDrones.droneAt(TARGET_POSITION));
 
             simulation.step(1e9); // every drone is lost
 
@@ -976,7 +973,7 @@ class SimulationTest {
             int fourHoursOfSteps = 4 * 3600 * STEPS_PER_SECOND;
             Simulation simulation = createSimulation(EndConditions.missionEnd(fourHoursSeconds),
                     LossRiskLevel.NONE);
-            world.addAgent(createAgent(TARGET_POSITION));
+            world.addAgent(TestDrones.droneAt(TARGET_POSITION));
 
             runSteps(simulation, fourHoursOfSteps - 1, STEP_SECONDS);
             assertFalse(simulation.isOver(), "one step is still missing");
@@ -989,7 +986,7 @@ class SimulationTest {
         void step_afterTheEnd_throwsIllegalStateExceptionAndChangesNothing() {
             Simulation simulation = createSimulation(EndConditions.missionEnd(1.0),
                     LossRiskLevel.NONE);
-            world.addAgent(createAgent(TARGET_POSITION));
+            world.addAgent(TestDrones.droneAt(TARGET_POSITION));
             simulation.step(1.0);
 
             assertThrows(IllegalStateException.class, () -> simulation.step(1.0));
@@ -1059,8 +1056,8 @@ class SimulationTest {
         @Test
         void respawnOff_eatenDroneNeverComesBackAndIsListedAsLost() {
             World world = new World(100, 100, 50);
-            world.setPredator(new Predator(new Vector3D(10, -50, 25), Vector3D.ZERO));
-            Agent drone = createAgent(new Vector3D(10.5, -50, 25)); // in the eat radius
+            world.setPredator(TestDrones.predatorAt(new Vector3D(10, -50, 25)));
+            Agent drone = TestDrones.droneAt(new Vector3D(10.5, -50, 25)); // in the eat radius
             world.addAgent(drone);
             Simulation simulation = new Simulation(world, (anyDrone, anyWorld) -> Vector3D.ZERO,
                     new Random(1L), LossRiskLevel.NONE, new Random(3L), false,

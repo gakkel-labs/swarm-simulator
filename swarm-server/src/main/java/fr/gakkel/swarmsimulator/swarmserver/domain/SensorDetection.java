@@ -95,7 +95,7 @@ public final class SensorDetection {
         if (distanceMeters == 0.0) {
             return true;
         }
-        double angleFromHeading = Math.atan2(
+        double angleFromHeading = StrictMath.atan2(
                 Math.abs(acrossTrackMeters(pose, wreck)), alongTrackMeters(pose, wreck));
         double halfFan = Math.toRadians(sonar.fieldOfViewDegrees()) / 2;
         return angleFromHeading <= halfFan + ANGLE_TOLERANCE_RADIANS;

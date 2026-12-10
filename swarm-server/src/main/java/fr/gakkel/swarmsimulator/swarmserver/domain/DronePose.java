@@ -18,11 +18,11 @@ public record DronePose(Vector3D position, double headingRadians) {
 
     /** The horizontal unit vector the drone points to. */
     public Vector3D headingDirection() {
-        return new Vector3D(Math.cos(headingRadians), 0, Math.sin(headingRadians));
+        return new Vector3D(StrictMath.cos(headingRadians), 0, StrictMath.sin(headingRadians));
     }
 
     /** The horizontal unit vector to the left of the heading (a quarter turn toward North). */
     public Vector3D leftDirection() {
-        return new Vector3D(-Math.sin(headingRadians), 0, Math.cos(headingRadians));
+        return new Vector3D(-StrictMath.sin(headingRadians), 0, StrictMath.cos(headingRadians));
     }
 }

@@ -118,8 +118,7 @@ public class SimulationLoop {
 
             tickCount++;
             if (csvExporter != null && tickCount % TICK_RATE_HZ == 0) {
-                // The wall-clock time only labels the CSV row; the simulation time comes from the clock.
-                csvExporter.record(System.currentTimeMillis(), simulation.clock().elapsedSeconds(),
+                csvExporter.record(simulation.clock().elapsedSeconds(),
                         cohesionMetric.smoothedSpreadM());
             }
             if (tickCount % LOG_INTERVAL_TICKS == 0) {

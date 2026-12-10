@@ -17,6 +17,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.file.Paths;
+import java.time.Clock;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -99,7 +100,7 @@ public final class SwarmServerBootstrap {
 
     private static CohesionCsvExporter createCsvExporter() {
         try {
-            return new CohesionCsvExporter(Paths.get("metrics"));
+            return new CohesionCsvExporter(Paths.get("metrics"), Clock.systemUTC());
         } catch (IOException e) {
             LOG.warn("Could not create cohesion CSV exporter - metrics will not be written: {}", e.getMessage());
             return null;

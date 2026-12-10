@@ -106,7 +106,8 @@ public record ScoringSettings(
      *         fleet names a drone model missing from {@code catalog}
      * @throws fr.gakkel.swarmsimulator.swarmserver.domain.UnknownDroneCarrierModelException when
      *         the drone carrier is missing from {@code catalog}
-     * @throws IllegalArgumentException when the drone carrier cannot carry the whole fleet
+     * @throws IllegalArgumentException when the drone carrier cannot carry the whole fleet, or
+     *         when the fleet names a model made for the live demo only
      */
     public FleetConfiguration fleetConfiguration(DroneCatalog catalog) {
         List<DroneGroup> groups = new ArrayList<>();

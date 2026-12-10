@@ -36,7 +36,7 @@ can take its place without changing the domain or the engine.
 
 | File | Values | Used by |
 |---|---|---|
-| `swarm-server/src/main/resources/drone-catalog-demo.json` | the live demo: 5 m/s, detection radius 10 m (no nadir), for both `side-scan-drone` and `hovering-drone` | the server by default, so the Unity demo looks the same as before |
+| `swarm-server/src/main/resources/drone-catalog-demo.json` | the live demo: 5 m/s, a sensor range of 10 m (no nadir, a detection chance of 1), for both `side-scan-drone` and `hovering-drone` | the server by default. Since #179 a demo drone must pass beside the wreck, within 10 m in height, to see it |
 | `swarm-server/src/main/resources/drone-catalog-scoring.json` | `side-scan-drone` (ADR-0011 and ADR-0014): a torpedo, 1.5 m/s, side-scan sonar 50 m per side, 16 h, dive 1.0 m/s, ascent 1.5 m/s. `hovering-drone` (#196): a small drone with 4 thrusters that turns on the spot, 1.0 m/s, forward imaging sonar 120 m, 6 h, 1,000 m. And the drone carrier `swarm-carrier` | the simulations of a scoring (profile `scoring`, #177), then the optimizer |
 
 Both files use **the same model names**: a fleet configuration is written the same way in both
@@ -227,19 +227,23 @@ On a small search area, the small drones find the wreck sooner and the mission i
 recovery). On a large one, the torpedoes cover more ground: they are faster and last 16 h instead
 of 6 h.
 
-**Be careful**: the engine still detects in a sphere of the sensor range. For a drone that moves
-forward, a 120 m sphere sweeps a strip 240 m wide, against about 217 m for the real 130° fan
-(about 10 % more), and it also sees behind the drone. The 50 m sphere of the side-scan sonar
-sweeps 100 m but ignores the nadir gap: the real swath sees 70 m. The real shape of each sensor
-comes with its own issue, and will make this comparison fairer.
+Since #179 the engine uses the real shape of each sensor. The side-scan sonar sees two bands of
+35 m (from 15 to 50 m on each side) and nothing in the nadir gap. The forward imaging sonar sees a
+130° fan in front of the drone, up to 120 m, and nothing behind it. A wreck further below the drone
+than the sensor range is not seen. Each sensor gives the wreck one chance per look, from its
+detection curve: one chance when the side-scan beam passes over the wreck, and one chance while the
+wreck stays within the range of the fan (the best chance the drone had with the wreck in its fan). The chance is drawn from the scenario seed.
+A missed wreck can now happen, as at sea. Why one chance per pass and not per ping:
+[sonar detection](05-sensor-detection.md).
 
 See [ADR-0014](adr/0014-drop-dive-ascent-and-recovery.md).
 
 ## What the engine reads today
 
-The live demo uses the cruise speed (the speed limit of each drone) and the range of the search
-sensor (the detection radius, still a sphere). A scoring also uses the dive and ascent speeds,
-the max turn rate, the working altitude, the max depth, the endurance and its energy reserve,
-the launch and recovery times, and the capacity and stations of the drone carrier (ADR-0014).
-The other values are ready for the next issues: seabed following, side-scan swath, field of
-view of the forward imaging sonar, acoustic neighbors, forward sonar (ADR-0011).
+The live demo uses the cruise speed (the speed limit of each drone) and the search sensor: its
+shape, nadir gap, field of view and detection curve (#179). A scoring also uses the dive and
+ascent speeds, the max turn rate, the working altitude, the max depth, the endurance and its
+energy reserve, the launch and recovery times, and the capacity and stations of the drone carrier
+(ADR-0014).
+The other values are ready for the next issues: seabed following, false contacts (#189),
+acoustic neighbors, forward sonar (ADR-0011).

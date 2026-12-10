@@ -9,9 +9,13 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * The drones of the live demo, and of a mission run without drone carrier: every drone is in the
@@ -20,6 +24,12 @@ import java.util.OptionalDouble;
  * master do not change (ADR-0014).
  */
 final class FreeFlightOperations implements DroneOperations {
+
+    /** Below this horizontal speed, a free drone keeps the heading it had. */
+    private static final double NO_HORIZONTAL_SPEED = 1e-9;
+
+    // A free drone points where it goes, and keeps its last heading when it stops going sideways.
+    private final Map<UUID, Double> headings = new HashMap<>();
 
     @Override
     public void beforeMove(World world, double nowSeconds, double stepSeconds,
@@ -43,6 +53,10 @@ final class FreeFlightOperations implements DroneOperations {
                     agent.velocity().add(steers.get(index).scale(stepSeconds)),
                     agent.specification().cruiseSpeedMetersPerSecond());
             Vector3D newPosition = agent.position().add(newVelocity.scale(stepSeconds));
+            // The drone points where it flies, before a wall or an obstacle stops it.
+            if (Math.hypot(newVelocity.x(), newVelocity.z()) > NO_HORIZONTAL_SPEED) {
+                headings.put(agent.id(), Math.atan2(newVelocity.z(), newVelocity.x()));
+            }
             for (Obstacle obstacle : world.obstacles()) {
                 Simulation.ObstacleCollision collision =
                         Simulation.resolveObstacleCollision(newPosition, newVelocity, obstacle);
@@ -53,6 +67,8 @@ final class FreeFlightOperations implements DroneOperations {
             newPosition = world.clamp(newPosition);
             agent.update(newPosition, newVelocity);
         }
+        // A drone eaten by the predator leaves the world without droneLost.
+        headings.keySet().retainAll(agents.stream().map(Agent::id).collect(Collectors.toSet()));
     }
 
     @Override
@@ -66,8 +82,22 @@ final class FreeFlightOperations implements DroneOperations {
     }
 
     @Override
+    public double headingOf(Agent agent) {
+        Double kept = headings.get(agent.id());
+        if (kept != null) {
+            return kept;
+        }
+        // A drone not moved yet: its velocity, or East (the demo draws no heading).
+        Vector3D velocity = agent.velocity();
+        if (Math.hypot(velocity.x(), velocity.z()) > NO_HORIZONTAL_SPEED) {
+            return Math.atan2(velocity.z(), velocity.x());
+        }
+        return 0.0;
+    }
+
+    @Override
     public void droneLost(Agent agent) {
-        // Nothing to remember: the world already lost the drone.
+        headings.remove(agent.id());
     }
 
     @Override

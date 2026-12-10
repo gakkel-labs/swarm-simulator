@@ -199,6 +199,15 @@ final class CarrierOperations implements DroneOperations {
     }
 
     @Override
+    public double headingOf(Agent agent) {
+        DroneState state = byId.get(agent.id());
+        if (state == null) {
+            throw new IllegalArgumentException("drone " + agent.id() + " is not in this fleet");
+        }
+        return state.headingRadians;
+    }
+
+    @Override
     public void droneLost(Agent agent) {
         DroneState state = byId.get(agent.id());
         if (state != null) {

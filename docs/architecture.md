@@ -370,5 +370,6 @@ repeatable runs, is planned for Step 2.
 - [ADR-0011 — realistic scale, drone specification and sensors](adr/0011-model-assumptions-and-scale.md)
 - [ADR-0012 — loss risk, predator for the demo only](adr/0012-loss-risk-replaces-the-predator.md)
 - [Boids rules](01-boids-rules.md) · [gRPC contract](02-grpc-contract.md) ·
-  [Unity integration](03-unity-integration.md) · [Seabed bathymetry](04-seabed-bathymetry.md)
+  [Unity integration](03-unity-integration.md) · [Seabed bathymetry](04-seabed-bathymetry.md) ·
+  [Sonar detection](05-sensor-detection.md)
 - [Tech debt, 2026-11-22](tech-debt/tech-debt-2026-11-22.md) (earlier snapshots: [2026-05-21](tech-debt/tech-debt-2026-05-21.md), [2026-05-25](tech-debt/tech-debt-2026-05-25.md))

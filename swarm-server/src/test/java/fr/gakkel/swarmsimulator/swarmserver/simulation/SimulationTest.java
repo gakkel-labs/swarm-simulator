@@ -4,6 +4,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.Agent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsSearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneGroup;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DronePose;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EndConditions;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
@@ -16,6 +17,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.Scenario;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SensorDetection;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Target;
 import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
@@ -61,6 +63,28 @@ class SimulationTest {
 
     private static Agent createAgent(Vector3D position) {
         return new Agent(UUID.randomUUID(), TestDrones.DEMO_DETECTION_DRONE, position, Vector3D.ZERO);
+    }
+
+    /** How far to the side of a passing drone the wreck lies: inside the 10 m demo band. */
+    private static final double SIDE_OFFSET_METERS = 5.0;
+
+    /** A demo drone going East at its cruise speed: with no steering, it keeps going East. */
+    private static Agent createDroneGoingEast(Vector3D position) {
+        Vector3D eastAtCruiseSpeed = new Vector3D(DEMO_DRONE.cruiseSpeedMetersPerSecond(), 0, 0);
+        return new Agent(UUID.randomUUID(), DEMO_DRONE, position, eastAtCruiseSpeed);
+    }
+
+    /**
+     * A drone going East whose side-scan beam crosses {@code wreckPosition} in the next step:
+     * just before it, {@link #SIDE_OFFSET_METERS} to its side (#179).
+     */
+    private static Agent createDroneAboutToPass(Vector3D wreckPosition) {
+        return createDroneGoingEast(wreckPosition.add(new Vector3D(-0.01, 0, SIDE_OFFSET_METERS)));
+    }
+
+    /** A wreck that the beam of {@code drone}, going East, crosses in the next step. */
+    private static Vector3D besideTheNextMoveOf(Agent drone) {
+        return drone.position().add(new Vector3D(0.01, 0, -SIDE_OFFSET_METERS));
     }
 
     private static void runSteps(Simulation simulation, int stepCount) {
@@ -443,7 +467,7 @@ class SimulationTest {
             Vector3D targetPosition = new Vector3D(50, -50, 25);
             Target target = new Target(targetPosition, simulation.clock());
             world.setTarget(target);
-            world.addAgent(createAgent(targetPosition));
+            world.addAgent(createDroneAboutToPass(targetPosition));
 
             simulation.step(FOREVER_SECONDS);
 
@@ -489,6 +513,7 @@ class SimulationTest {
     class TargetDetection {
 
         private static final Vector3D TARGET_POSITION = new Vector3D(50, -50, 25);
+        private static final SearchPattern STAND_STILL = (anyDrone, anyWorld) -> Vector3D.ZERO;
 
         private World world;
         private Simulation simulation;
@@ -496,7 +521,8 @@ class SimulationTest {
         @BeforeEach
         void setUp() {
             world = new World(100, 100, 50);
-            simulation = createSimulation(world);
+            // No steering: each drone keeps its heading, so the test knows where its beam goes.
+            simulation = new Simulation(world, STAND_STILL, new Random(1L));
         }
 
         private Target placeTarget() {
@@ -505,22 +531,27 @@ class SimulationTest {
             return target;
         }
 
+        /** A drone going East that passes the target at {@code sideMeters} to its side. */
+        private Agent droneAboutToPassAt(double sideMeters) {
+            return createDroneGoingEast(TARGET_POSITION.add(new Vector3D(-0.01, 0, sideMeters)));
+        }
+
         @Test
-        void droneWithinSensorRadius_marksTargetFound() {
+        void beamCrossesTheTargetInsideTheBand_marksTargetFound() {
             Target target = placeTarget();
-            Agent nearDrone = createAgent(new Vector3D(50 + SENSOR_RANGE_METERS - 1, -50, 25));
-            world.addAgent(nearDrone);
+            Agent passingDrone = droneAboutToPassAt(SIDE_OFFSET_METERS);
+            world.addAgent(passingDrone);
 
             simulation.step(STEP_SECONDS);
 
             assertTrue(target.isFound());
-            assertEquals(nearDrone.id().toString(), target.foundByAgentId());
+            assertEquals(passingDrone.id().toString(), target.foundByAgentId());
         }
 
         @Test
-        void droneBeyondSensorRadius_doesNotMarkFound() {
+        void beamCrossesTheTargetBeyondTheBand_doesNotMarkFound() {
             Target target = placeTarget();
-            world.addAgent(createAgent(new Vector3D(50 + SENSOR_RANGE_METERS + 1, -50, 25)));
+            world.addAgent(droneAboutToPassAt(SENSOR_RANGE_METERS + 1));
 
             simulation.step(STEP_SECONDS);
 
@@ -528,9 +559,9 @@ class SimulationTest {
         }
 
         @Test
-        void droneExactlyAtSensorRadius_marksTargetFound() {
+        void beamCrossesTheTargetAtTheEdgeOfTheBand_marksTargetFound() {
             Target target = placeTarget();
-            world.addAgent(createAgent(new Vector3D(50 + SENSOR_RANGE_METERS, -50, 25)));
+            world.addAgent(droneAboutToPassAt(SENSOR_RANGE_METERS));
 
             simulation.step(STEP_SECONDS);
 
@@ -538,10 +569,31 @@ class SimulationTest {
         }
 
         @Test
+        void targetStillAheadOfTheBeam_isNotFoundYet() {
+            Target target = placeTarget();
+            world.addAgent(createDroneGoingEast(TARGET_POSITION.add(new Vector3D(-3, 0, 5))));
+
+            simulation.step(STEP_SECONDS);
+
+            assertFalse(target.isFound(), "the beam has not reached it");
+        }
+
+        @Test
+        void droneStoppedNextToTheTarget_doesNotFindIt() {
+            // Before #179 a sphere found it: a side-scan sonar only sees what its beam sweeps.
+            Target target = placeTarget();
+            world.addAgent(createAgent(TARGET_POSITION.add(new Vector3D(0, 0, 5))));
+
+            simulation.step(STEP_SECONDS);
+
+            assertFalse(target.isFound());
+        }
+
+        @Test
         void alreadyFoundTarget_notDetectedAgain() {
             Target target = placeTarget();
             target.markFound("first-drone");
-            world.addAgent(createAgent(TARGET_POSITION));
+            world.addAgent(droneAboutToPassAt(SIDE_OFFSET_METERS));
 
             simulation.step(STEP_SECONDS);
 
@@ -552,7 +604,7 @@ class SimulationTest {
         void discoveryTime_isTheSimulationTimeSinceTheTargetWasPlaced() {
             simulation.step(0.5);
             Target target = placeTarget();
-            world.addAgent(createAgent(TARGET_POSITION));
+            world.addAgent(droneAboutToPassAt(SIDE_OFFSET_METERS));
 
             simulation.step(0.25);
 
@@ -562,8 +614,9 @@ class SimulationTest {
         @Test
         void droneEatenInTheSameStep_doesNotFindTheTarget() {
             Target target = placeTarget();
-            world.setPredator(new Predator(TARGET_POSITION, Vector3D.ZERO));
-            world.addAgent(createAgent(TARGET_POSITION)); // on the target and in the eat radius
+            Agent passingDrone = droneAboutToPassAt(SIDE_OFFSET_METERS);
+            world.setPredator(new Predator(passingDrone.position(), Vector3D.ZERO));
+            world.addAgent(passingDrone); // in the eat radius
 
             simulation.step(STEP_SECONDS);
 
@@ -573,9 +626,152 @@ class SimulationTest {
 
         @Test
         void noTarget_stepRunsWithoutError() {
-            world.addAgent(createAgent(TARGET_POSITION));
+            world.addAgent(droneAboutToPassAt(SIDE_OFFSET_METERS));
 
             assertDoesNotThrow(() -> simulation.step(STEP_SECONDS));
+        }
+
+        @Nested
+        class DetectionChance {
+
+            // The scoring side-scan drone: 0.9 from 15 to 35 m to its side (ADR-0011).
+            private static final DroneSpecification SCORING_DRONE =
+                    TestDrones.scoringDetectionDrone();
+
+            /** A detection stream that always draws {@code value}. */
+            private static Random drawingAlways(double value) {
+                return new Random() {
+                    @Override
+                    public double nextDouble() {
+                        return value;
+                    }
+                };
+            }
+
+            private Target runOnePassWithDraw(double drawnValue) {
+                Simulation withDraw = new Simulation(world, STAND_STILL, new Random(1L),
+                        LossRiskLevel.NONE, new Random(0L), drawingAlways(drawnValue), true,
+                        EndConditions.never(), new FreeFlightOperations());
+                Target target = new Target(TARGET_POSITION, withDraw.clock());
+                world.setTarget(target);
+                Vector3D east = new Vector3D(SCORING_DRONE.cruiseSpeedMetersPerSecond(), 0, 0);
+                world.addAgent(new Agent(UUID.randomUUID(), SCORING_DRONE,
+                        TARGET_POSITION.add(new Vector3D(-0.01, 0, 25)), east));
+
+                withDraw.step(1.0);
+                return target;
+            }
+
+            @Test
+            void drawUnderTheChance_findsTheTarget() {
+                assertTrue(runOnePassWithDraw(0.89).isFound());
+            }
+
+            @Test
+            void drawOverTheChance_missesTheTarget() {
+                assertFalse(runOnePassWithDraw(0.91).isFound(), "a missed wreck, as at sea");
+            }
+
+            @Test
+            void sideScanPassingBackOverTheWreck_drawsAgain() {
+                // Each pass of the beam is a look of its own: a drone that turns back right
+                // after a missed pass gets a new chance on the way back.
+                int[] drawCount = {0};
+                Random countingMisses = new Random() {
+                    @Override
+                    public double nextDouble() {
+                        drawCount[0]++;
+                        return 0.95;
+                    }
+                };
+                Simulation withCount = new Simulation(world, STAND_STILL, new Random(1L),
+                        LossRiskLevel.NONE, new Random(0L), countingMisses, true,
+                        EndConditions.never(), new FreeFlightOperations());
+                world.setTarget(new Target(TARGET_POSITION, withCount.clock()));
+                double speed = SCORING_DRONE.cruiseSpeedMetersPerSecond();
+                Agent drone = new Agent(UUID.randomUUID(), SCORING_DRONE,
+                        TARGET_POSITION.add(new Vector3D(-0.01, 0, 25)),
+                        new Vector3D(speed, 0, 0));
+                world.addAgent(drone);
+                withCount.step(1.0);
+                drone.update(drone.position(), new Vector3D(-speed, 0, 0));
+
+                withCount.step(1.0);
+
+                assertEquals(2, drawCount[0]);
+            }
+
+            @Test
+            void wreckStayingInTheFan_isDrawnOnceForTheWholeLook() {
+                // A small 4-thruster drone creeping toward a wreck 30 m ahead: the wreck stays in
+                // the flat part of its fan for 10 steps, which make one look and one draw.
+                int[] drawCount = {0};
+                Random countingMisses = new Random() {
+                    @Override
+                    public double nextDouble() {
+                        drawCount[0]++;
+                        return 0.95;
+                    }
+                };
+                Simulation withCount = new Simulation(world, STAND_STILL, new Random(1L),
+                        LossRiskLevel.NONE, new Random(0L), countingMisses, true,
+                        EndConditions.never(), new FreeFlightOperations());
+                Target target = new Target(TARGET_POSITION, withCount.clock());
+                world.setTarget(target);
+                DroneSpecification hoveringDrone = TestDrones.scoringHoveringDrone();
+                world.addAgent(new Agent(UUID.randomUUID(), hoveringDrone,
+                        TARGET_POSITION.add(new Vector3D(-30, 0, 0)), new Vector3D(0.5, 0, 0)));
+
+                for (int step = 0; step < 10; step++) {
+                    withCount.step(1.0);
+                }
+
+                assertFalse(target.isFound());
+                assertEquals(1, drawCount[0]);
+            }
+
+            @Test
+            void step_stoppedHoveringDrone_detectsTheWreckAhead() {
+                // A drone always points somewhere: a 4-thruster drone that stands still, facing
+                // East, sees the wreck 30 m ahead in its fan.
+                Simulation withHit = new Simulation(world, STAND_STILL, new Random(1L),
+                        LossRiskLevel.NONE, new Random(0L), drawingAlways(0.0), true,
+                        EndConditions.never(), new FreeFlightOperations());
+                Target target = new Target(TARGET_POSITION, withHit.clock());
+                world.setTarget(target);
+                world.addAgent(new Agent(UUID.randomUUID(), TestDrones.scoringHoveringDrone(),
+                        TARGET_POSITION.add(new Vector3D(-30, 0, 0)), Vector3D.ZERO));
+
+                withHit.step(1.0);
+
+                assertTrue(target.isFound());
+            }
+
+            @Test
+            void newTarget_startsNewLooks() {
+                // Live demo: the operator places a new wreck where a drone already looks.
+                int[] drawCount = {0};
+                Random countingMisses = new Random() {
+                    @Override
+                    public double nextDouble() {
+                        drawCount[0]++;
+                        return 0.95;
+                    }
+                };
+                Simulation withCount = new Simulation(world, STAND_STILL, new Random(1L),
+                        LossRiskLevel.NONE, new Random(0L), countingMisses, true,
+                        EndConditions.never(), new FreeFlightOperations());
+                world.setTarget(new Target(TARGET_POSITION, withCount.clock()));
+                world.addAgent(new Agent(UUID.randomUUID(), TestDrones.scoringHoveringDrone(),
+                        TARGET_POSITION.add(new Vector3D(-30, 0, 0)), new Vector3D(0.5, 0, 0)));
+                withCount.step(1.0);
+
+                world.setTarget(new Target(TARGET_POSITION.add(new Vector3D(1, 0, 0)),
+                        withCount.clock()));
+                withCount.step(1.0);
+
+                assertEquals(2, drawCount[0]);
+            }
         }
     }
 
@@ -601,7 +797,7 @@ class SimulationTest {
             World world = new World(100, 100, 50);
             Simulation simulation = new Simulation(world, STAND_STILL, new Random(1L));
             world.setTarget(new Target(TARGET_POSITION, simulation.clock()));
-            Agent drone = createAgent(TARGET_POSITION);
+            Agent drone = createDroneAboutToPass(TARGET_POSITION);
             world.addAgent(drone);
 
             List<SimulationEvent> events = simulation.step(0.5);
@@ -663,8 +859,8 @@ class SimulationTest {
                     true, endConditions);
         }
 
-        private void placeTargetUnder(Simulation simulation, Agent drone) {
-            world.setTarget(new Target(drone.position(), simulation.clock()));
+        private void placeTargetBesideTheNextMoveOf(Simulation simulation, Agent drone) {
+            world.setTarget(new Target(besideTheNextMoveOf(drone), simulation.clock()));
         }
 
         private static void runSteps(Simulation simulation, int stepCount, double stepSeconds) {
@@ -674,9 +870,9 @@ class SimulationTest {
         @Test
         void never_targetDetected_runGoesOn() {
             Simulation simulation = createSimulation(EndConditions.never(), LossRiskLevel.NONE);
-            Agent drone = createAgent(TARGET_POSITION);
+            Agent drone = createDroneGoingEast(TARGET_POSITION);
             world.addAgent(drone);
-            placeTargetUnder(simulation, drone);
+            placeTargetBesideTheNextMoveOf(simulation, drone);
 
             simulation.step(1.0);
 
@@ -688,9 +884,9 @@ class SimulationTest {
         void missionEnd_targetDetected_endsTheRunInTheSameStep() {
             Simulation simulation = createSimulation(EndConditions.missionEnd(3600),
                     LossRiskLevel.NONE);
-            Agent drone = createAgent(TARGET_POSITION);
+            Agent drone = createDroneGoingEast(TARGET_POSITION);
             world.addAgent(drone);
-            placeTargetUnder(simulation, drone);
+            placeTargetBesideTheNextMoveOf(simulation, drone);
 
             List<SimulationEvent> events = simulation.step(1.0);
 
@@ -747,9 +943,9 @@ class SimulationTest {
             // The same step reaches both: finding the wreck wins.
             Simulation simulation = createSimulation(EndConditions.missionEnd(1.0),
                     LossRiskLevel.NONE);
-            Agent drone = createAgent(TARGET_POSITION);
+            Agent drone = createDroneGoingEast(TARGET_POSITION);
             world.addAgent(drone);
-            placeTargetUnder(simulation, drone);
+            placeTargetBesideTheNextMoveOf(simulation, drone);
 
             simulation.step(1.0);
 
@@ -762,10 +958,10 @@ class SimulationTest {
             // Going over the limit time is a failure, even if the wreck is seen in that step.
             Simulation simulation = createSimulation(EndConditions.missionEnd(10),
                     LossRiskLevel.NONE);
-            Agent drone = createAgent(TARGET_POSITION);
+            Agent drone = createDroneGoingEast(new Vector3D(20, -50, 25));
             world.addAgent(drone);
             runSteps(simulation, 3, 3.0); // 9 s, under the limit time
-            placeTargetUnder(simulation, drone);
+            placeTargetBesideTheNextMoveOf(simulation, drone);
 
             simulation.step(3.0); // 12 s
 
@@ -1035,11 +1231,33 @@ class SimulationTest {
             assertTrue(simulation.isOver());
         }
 
+        /**
+         * A wreck that the beam of a drone crosses in the first step of 1 s: just behind where
+         * the drone ends this step. The same seed gives the same moves with or without a wreck.
+         */
+        private static Vector3D onTheFirstMoveOfADrone() {
+            Simulation withoutWreck = createMissionRun(Scenario.withoutWreck(42L), 60);
+            List<Agent> drones = withoutWreck.world().agents();
+            List<Vector3D> starts = drones.stream().map(Agent::position).toList();
+            withoutWreck.step(1.0);
+            for (int index = 0; index < drones.size(); index++) {
+                Agent drone = drones.get(index);
+                DronePose end = poseFlyingAlong(drone);
+                Vector3D justBehind = drone.position()
+                        .subtract(end.headingDirection().scale(0.001));
+                double chance = SensorDetection.chance(
+                        DEMO_DRONE.searchSensor(), starts.get(index), end, justBehind);
+                if (chance == 1.0) {
+                    return justBehind;
+                }
+            }
+            throw new AssertionError("no drone of the seed 42 crosses a wreck in its first step");
+        }
+
         @Test
-        void wreckNextToADrone_endsWhenTheWreckIsDetected() {
-            Simulation simulation = createMissionRun(Scenario.withoutWreck(42L), 60);
-            Vector3D nextToADrone = simulation.world().agents().getFirst().position();
-            Simulation withWreck = createMissionRun(Scenario.withWreckAt(nextToADrone, 42L), 60);
+        void wreckOnTheTrackOfADrone_endsWhenTheWreckIsDetected() {
+            Vector3D onTheTrack = onTheFirstMoveOfADrone();
+            Simulation withWreck = createMissionRun(Scenario.withWreckAt(onTheTrack, 42L), 60);
 
             SimulationResult result = withWreck.runToEnd(1.0);
 
@@ -1051,9 +1269,8 @@ class SimulationTest {
         void wreckSeenInTheStepThatPassesTheLimitTime_isNotADetection() {
             // ADR-0013: going over the limit time is a failure, even if the wreck is seen in
             // that step. The result must not give a detection time for a failed run.
-            Simulation simulation = createMissionRun(Scenario.withoutWreck(42L), 60);
-            Vector3D nextToADrone = simulation.world().agents().getFirst().position();
-            Simulation withWreck = createMissionRun(Scenario.withWreckAt(nextToADrone, 42L), 0.5);
+            Vector3D onTheTrack = onTheFirstMoveOfADrone();
+            Simulation withWreck = createMissionRun(Scenario.withWreckAt(onTheTrack, 42L), 0.5);
 
             SimulationResult result = withWreck.runToEnd(1.0);
 
@@ -1098,5 +1315,11 @@ class SimulationTest {
             assertTrue(simulation.world().agents().stream()
                     .allMatch(agent -> simulation.world().isInBounds(agent.position())));
         }
+    }
+
+    // A searching drone flies along its heading: its velocity gives it.
+    private static DronePose poseFlyingAlong(Agent drone) {
+        Vector3D velocity = drone.velocity();
+        return new DronePose(drone.position(), Math.atan2(velocity.z(), velocity.x()));
     }
 }

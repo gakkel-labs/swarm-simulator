@@ -7,6 +7,15 @@ Proposed
 Date : 2026-11-24
 Remplacée en partie par l'[ADR-0014](0014-drop-dive-ascent-and-recovery.fr.md) : vitesses de plongée et de remontée, énergie, porte-drones, point de dépôt, état de la mer, courant, nom du profil.
 
+Note (2026-12-10) : le moteur détecte maintenant l'épave avec la forme de chaque capteur de
+recherche (#179). La bande du sonar latéral, le trou du nadir et la courbe de détection viennent
+du catalogue de drones. La chance est tirée une fois par passage du faisceau sur l'épave, avec son
+propre flux de la graine du scénario. Le sonar frontal imageur du petit drone à 4 propulseurs
+(#196) voit un éventail devant le drone. Tant que l'épave reste à sa portée, le capteur a une
+seule chance en tout : la meilleure chance qu'il a eue avec l'épave dans l'éventail, tirée pas à
+pas. La couverture est
+calculée dans #133. Les faux contacts viennent avec #189.
+
 ## Contexte
 À l'étape 2, les configurations de flotte sont notées par leur probabilité de réussite de la
 mission (#82). Avant de noter quoi que ce soit, la simulation doit modéliser un problème qui

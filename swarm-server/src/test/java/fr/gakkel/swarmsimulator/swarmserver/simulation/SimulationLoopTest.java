@@ -224,7 +224,7 @@ class SimulationLoopTest {
             // scheduleAtFixedRate stops a task for good, with no log, if it throws once.
             CohesionCsvExporter failingExporter = mock(CohesionCsvExporter.class);
             doThrow(new IllegalStateException("disk full")).when(failingExporter)
-                    .record(anyLong(), anyDouble(), anyDouble());
+                    .record(anyDouble(), anyDouble());
             ScheduledExecutorService mockExecutor = mock(ScheduledExecutorService.class);
             var testLoop = new SimulationLoop(createSimulation(),
                     REFERENCE_SPEED, DIAGNOSTICS, mockExecutor, failingExporter);

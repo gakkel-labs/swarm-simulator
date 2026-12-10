@@ -4,7 +4,10 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 import com.tngtech.archunit.base.DescribedPredicate;
-import com.tngtech.archunit.core.domain.JavaMethodCall;
+import com.tngtech.archunit.core.domain.AccessTarget.CodeUnitAccessTarget;
+import com.tngtech.archunit.core.domain.JavaAccess;
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaConstructor;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
@@ -12,14 +15,15 @@ import com.tngtech.archunit.junit.ArchTests;
 import com.tngtech.archunit.lang.ArchRule;
 import fr.gakkel.swarmsimulator.swarmserver.simulation.SimulationLoop;
 import java.time.Clock;
-import java.time.Instant;
-import java.util.Random;
+import java.util.Collections;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.random.RandomGenerator;
 
 /**
  * Checks the dependency rule of the server (#174): the domain is plain Java at the center,
@@ -52,6 +56,66 @@ class ArchitectureTest {
         "io.gakkel.swarm.contracts..", "fr.gakkel.swarmsimulator.contracts.."
     };
 
+    private static final Set<String> NON_EXACT_MATH_FUNCTIONS = Set.of(
+            "exp", "expm1", "log", "log10", "log1p", "pow", "cbrt", "hypot",
+            "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh");
+
+    /** Clock factories that read the computer clock: {@code system}, {@code systemUTC}... */
+    private static final Set<String> COMPUTER_CLOCK_FACTORIES = Set.of(
+            "system", "systemUTC", "systemDefaultZone", "tickMillis", "tickSeconds", "tickMinutes");
+
+    /**
+     * A call or a method reference ({@code UUID::randomUUID}) that draws a number with no seed or
+     * reads the computer clock. Seeded generators ({@code new Random(seed)}) and a clock given by
+     * the caller ({@code Instant.now(clock)}) stay allowed. Checked by
+     * {@link DeterminismRulesTest}.
+     */
+    static final DescribedPredicate<JavaAccess<?>> UNSEEDED_RANDOM_OR_COMPUTER_CLOCK =
+            DescribedPredicate.describe("unseeded random or the computer clock",
+                    ArchitectureTest::isUnseededRandomOrComputerClock);
+
+    /**
+     * A call or a method reference ({@code Math::sin}) to a function of {@link Math} whose result
+     * may differ in the last bit from one JVM to another: the Javadoc of {@code Math} allows
+     * 1 ulp of error for them. Exact functions ({@code sqrt}, {@code abs}, {@code floor}...) are
+     * not listed. Checked by {@link DeterminismRulesTest}.
+     */
+    static final DescribedPredicate<JavaAccess<?>> NON_EXACT_MATH_FUNCTION =
+            DescribedPredicate.describe("a non-exact function of Math, use StrictMath",
+                    access -> access.getTargetOwner().isEquivalentTo(Math.class)
+                            && NON_EXACT_MATH_FUNCTIONS.contains(access.getName()));
+
+    private static boolean isUnseededRandomOrComputerClock(JavaAccess<?> access) {
+        JavaClass owner = access.getTargetOwner();
+        String name = access.getName();
+        List<JavaClass> parameters = access.getTarget() instanceof CodeUnitAccessTarget target
+                ? target.getRawParameterTypes()
+                : List.of();
+        boolean isConstructor = name.equals(JavaConstructor.CONSTRUCTOR_NAME);
+        boolean unseededRandom =
+                (owner.isEquivalentTo(UUID.class) && name.equals("randomUUID"))
+                || ((owner.isEquivalentTo(Math.class) || owner.isEquivalentTo(StrictMath.class))
+                        && name.equals("random"))
+                || (owner.isEquivalentTo(ThreadLocalRandom.class) && name.equals("current"))
+                || (owner.isEquivalentTo(RandomGenerator.class)
+                        && (name.equals("getDefault") || name.equals("of")))
+                || (isConstructor && parameters.isEmpty()
+                        && owner.isAssignableTo(RandomGenerator.class))
+                || (owner.isEquivalentTo(Collections.class) && name.equals("shuffle")
+                        && parameters.size() == 1);
+        boolean computerClock =
+                (owner.isEquivalentTo(System.class)
+                        && (name.equals("currentTimeMillis") || name.equals("nanoTime")))
+                || (owner.getPackageName().equals("java.time") && name.equals("now")
+                        && !isOneClock(parameters))
+                || (owner.isEquivalentTo(Clock.class) && COMPUTER_CLOCK_FACTORIES.contains(name));
+        return unseededRandom || computerClock;
+    }
+
+    private static boolean isOneClock(List<JavaClass> parameters) {
+        return parameters.size() == 1 && parameters.get(0).isEquivalentTo(Clock.class);
+    }
+
     @ArchTest
     static final ArchTests domain = ArchTests.in(DomainRules.class);
 
@@ -78,15 +142,6 @@ class ArchitectureTest {
 
     /** The engine (domain and simulation) runs alone: no adapter, framework or thread. */
     static final class EngineRules {
-
-        private static final Set<String> NON_EXACT_MATH_FUNCTIONS = Set.of(
-                "exp", "expm1", "log", "log10", "log1p", "pow", "cbrt", "hypot",
-                "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh");
-
-        private static final DescribedPredicate<JavaMethodCall> NON_EXACT_MATH_FUNCTION =
-                DescribedPredicate.describe("a non-exact function of Math, use StrictMath",
-                        call -> call.getTargetOwner().isEquivalentTo(Math.class)
-                                && NON_EXACT_MATH_FUNCTIONS.contains(call.getName()));
 
         @ArchTest
         static final ArchRule simulation_does_not_depend_on_adapters =
@@ -121,15 +176,7 @@ class ArchitectureTest {
         @ArchTest
         static final ArchRule engine_uses_no_unseeded_random_or_computer_clock =
                 noClasses().that().resideInAnyPackage(DOMAIN, SIMULATION)
-                        .should().callMethod(UUID.class, "randomUUID")
-                        .orShould().callConstructor(Random.class)
-                        .orShould().callMethod(Math.class, "random")
-                        .orShould().callMethod(ThreadLocalRandom.class, "current")
-                        .orShould().callMethod(System.class, "currentTimeMillis")
-                        .orShould().callMethod(System.class, "nanoTime")
-                        .orShould().callMethod(Instant.class, "now")
-                        .orShould().callMethod(Clock.class, "systemUTC")
-                        .orShould().callMethod(Clock.class, "systemDefaultZone");
+                        .should().accessTargetWhere(UNSEEDED_RANDOM_OR_COMPUTER_CLOCK);
 
         /**
          * Same result on every JVM (#206): these functions of {@link Math} may use an
@@ -140,7 +187,7 @@ class ArchitectureTest {
         @ArchTest
         static final ArchRule engine_uses_strict_math_for_non_exact_functions =
                 noClasses().that().resideInAnyPackage(DOMAIN, SIMULATION)
-                        .should().callMethodWhere(NON_EXACT_MATH_FUNCTION);
+                        .should().accessTargetWhere(NON_EXACT_MATH_FUNCTION);
     }
 
     /**

@@ -24,6 +24,7 @@ import java.util.Optional;
 import java.util.Random;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 class CarrierOperationsTest {
 
@@ -61,5 +62,35 @@ class CarrierOperationsTest {
 
         assertThat(world.agentCount()).isEqualTo(2);
         assertThat(dronesSeen).isNotEmpty().containsOnly(1);
+    }
+
+    @Test
+    void headingOf_eachDrone_isTheHeadingTheDroneCarrierKeepsForIt() {
+        // The true heading of a drone (#179): drawn on board, kept while it dives, then turned
+        // by the search. The sensors read it; a drone always points somewhere.
+        List<WorldFactory.OnBoardDrone> onBoard = WorldFactory.createDronesOnBoard(
+                List.of(new DroneGroup(TestDrones.scoringDetectionDrone(), 2)), DROP_POINT,
+                new Random(42L));
+        DropAndRecoveryPlan plan = DropAndRecoveryPlan.of(onBoard.stream()
+                .map(drone -> drone.agent().specification()).toList(), CARRIER, MISSION);
+        World world = new World(MISSION.searchArea(), MISSION.seabedDepthMeters());
+        CarrierOperations operations = new CarrierOperations(plan, onBoard, DROP_POINT,
+                CARRIER.recoveryStations(), new PlannedAscent(), world);
+        List<SimulationEvent> events = new ArrayList<>();
+
+        // At 300 s drone 1 searches (from 220 s) and drone 2 dives (from 240 s).
+        for (int second = 0; second < 300; second++) {
+            operations.beforeMove(world, second, 1.0, events);
+            operations.move(world, (drone, seen) -> new Vector3D(0, 0, 1), 1.0);
+            operations.afterMove(world, second + 1, events);
+        }
+        Agent searching = onBoard.get(0).agent();
+        Agent diving = onBoard.get(1).agent();
+
+        Vector3D searchVelocity = searching.velocity();
+        assertThat(operations.headingOf(searching))
+                .isCloseTo(Math.atan2(searchVelocity.z(), searchVelocity.x()), within(1e-12));
+        assertThat(diving.velocity().x()).isZero();
+        assertThat(operations.headingOf(diving)).isEqualTo(onBoard.get(1).headingRadians());
     }
 }

@@ -41,6 +41,13 @@ interface DroneOperations {
     /** True when the search sensor of {@code agent} works now. */
     boolean canDetect(Agent agent);
 
+    /**
+     * The true heading of {@code agent}, in radians from East toward North (ADR-0007): where its
+     * nose and its sensors point. A drone always points somewhere, even when it does not move
+     * on the horizontal plane (#179).
+     */
+    double headingOf(Agent agent);
+
     /** {@code agent} was lost for good and already left the world. */
     void droneLost(Agent agent);
 

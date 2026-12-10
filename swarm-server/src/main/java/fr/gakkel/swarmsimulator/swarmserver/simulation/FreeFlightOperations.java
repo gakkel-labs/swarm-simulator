@@ -9,9 +9,12 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.UUID;
 
 /**
  * The drones of the live demo, and of a mission run without drone carrier: every drone is in the
@@ -20,6 +23,12 @@ import java.util.OptionalDouble;
  * master do not change (ADR-0014).
  */
 final class FreeFlightOperations implements DroneOperations {
+
+    /** Below this horizontal speed, a free drone keeps the heading it had. */
+    private static final double NO_HORIZONTAL_SPEED = 1e-9;
+
+    // A free drone points where it goes, and keeps its last heading when it stops going sideways.
+    private final Map<UUID, Double> headings = new HashMap<>();
 
     @Override
     public void beforeMove(World world, double nowSeconds, double stepSeconds,
@@ -52,6 +61,9 @@ final class FreeFlightOperations implements DroneOperations {
             newVelocity = Simulation.constrainVelocityToWalls(newPosition, newVelocity, world);
             newPosition = world.clamp(newPosition);
             agent.update(newPosition, newVelocity);
+            if (Math.hypot(newVelocity.x(), newVelocity.z()) > NO_HORIZONTAL_SPEED) {
+                headings.put(agent.id(), Math.atan2(newVelocity.z(), newVelocity.x()));
+            }
         }
     }
 
@@ -65,9 +77,19 @@ final class FreeFlightOperations implements DroneOperations {
         return true;
     }
 
+    // East for a drone that never moved sideways: the demo has no drawn heading.
+    @Override
+    public double headingOf(Agent agent) {
+        Vector3D velocity = agent.velocity();
+        if (Math.hypot(velocity.x(), velocity.z()) > NO_HORIZONTAL_SPEED) {
+            return Math.atan2(velocity.z(), velocity.x());
+        }
+        return headings.getOrDefault(agent.id(), 0.0);
+    }
+
     @Override
     public void droneLost(Agent agent) {
-        // Nothing to remember: the world already lost the drone.
+        headings.remove(agent.id());
     }
 
     @Override

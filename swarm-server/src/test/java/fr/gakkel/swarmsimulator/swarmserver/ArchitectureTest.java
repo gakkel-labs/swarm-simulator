@@ -3,6 +3,8 @@ package fr.gakkel.swarmsimulator.swarmserver;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
+import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaMethodCall;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
@@ -13,6 +15,7 @@ import fr.gakkel.swarmsimulator.swarmserver.simulation.SimulationLoop;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -76,6 +79,15 @@ class ArchitectureTest {
     /** The engine (domain and simulation) runs alone: no adapter, framework or thread. */
     static final class EngineRules {
 
+        private static final Set<String> NON_EXACT_MATH_FUNCTIONS = Set.of(
+                "exp", "expm1", "log", "log10", "log1p", "pow", "cbrt", "hypot",
+                "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh");
+
+        private static final DescribedPredicate<JavaMethodCall> NON_EXACT_MATH_FUNCTION =
+                DescribedPredicate.describe("a non-exact function of Math, use StrictMath",
+                        call -> call.getTargetOwner().isEquivalentTo(Math.class)
+                                && NON_EXACT_MATH_FUNCTIONS.contains(call.getName()));
+
         @ArchTest
         static final ArchRule simulation_does_not_depend_on_adapters =
                 noClasses().that().resideInAPackage(SIMULATION)
@@ -122,6 +134,17 @@ class ArchitectureTest {
                         .orShould().callMethod(Instant.class, "now")
                         .orShould().callMethod(Clock.class, "systemUTC")
                         .orShould().callMethod(Clock.class, "systemDefaultZone");
+
+        /**
+         * Same result on every JVM (#206): these functions of {@link Math} may use an
+         * instruction of the processor and differ in the last bit from one machine to another.
+         * {@link StrictMath} always runs the same algorithm (fdlibm). {@code Math.sqrt} and the
+         * basic operations are exact, so they stay allowed.
+         */
+        @ArchTest
+        static final ArchRule engine_uses_strict_math_for_non_exact_functions =
+                noClasses().that().resideInAnyPackage(DOMAIN, SIMULATION)
+                        .should().callMethodWhere(NON_EXACT_MATH_FUNCTION);
     }
 
     /**

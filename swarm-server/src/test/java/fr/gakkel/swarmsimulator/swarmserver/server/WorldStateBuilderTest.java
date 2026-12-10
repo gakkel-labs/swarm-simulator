@@ -123,7 +123,7 @@ class WorldStateBuilderTest {
     @Test
     void build_withPredator_predatorMappedToProto() {
         // predator at server(10, -20, 5) → NED proto(x=5, y=10, z=20)
-        world.setPredator(new Predator(new Vector3D(10, -20, 5), Vector3D.ZERO));
+        world.setPredator(TestDrones.predatorAt(new Vector3D(10, -20, 5)));
 
         WorldState state = builder.build();
 

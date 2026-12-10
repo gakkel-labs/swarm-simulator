@@ -11,10 +11,6 @@ public final class Predator {
     // One volatile value instead of two: see Motion.
     private volatile Motion motion;
 
-    public Predator(Vector3D position, Vector3D velocity) {
-        this(UUID.randomUUID(), position, velocity, PredatorConfig.defaults());
-    }
-
     public Predator(UUID id, Vector3D position, Vector3D velocity, PredatorConfig config) {
         this.id = Objects.requireNonNull(id, "id");
         this.config = Objects.requireNonNull(config, "config");

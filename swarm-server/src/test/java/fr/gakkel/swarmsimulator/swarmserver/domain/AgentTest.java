@@ -13,28 +13,24 @@ class AgentTest {
     private static final Vector3D SOME_VEL = new Vector3D(0.1, 0.2, 0.3);
 
     @Test
-    void create_setsSpecificationAndInitialPosition_velocityIsZero() {
-        // Arrange & Act
-        var agent = Agent.create(TestDrones.DEMO_DETECTION_DRONE, SOME_POS);
+    void constructor_keepsTheGivenIdSpecificationPositionAndVelocity() {
+        // Arrange
+        var id = new UUID(0L, 1L);
+
+        // Act
+        var agent = new Agent(id, TestDrones.DEMO_DETECTION_DRONE, SOME_POS, SOME_VEL);
 
         // Assert
+        assertEquals(id, agent.id());
         assertEquals(TestDrones.DEMO_DETECTION_DRONE, agent.specification());
         assertEquals(SOME_POS, agent.position());
-        assertEquals(Vector3D.ZERO, agent.velocity());
-    }
-
-    @Test
-    void create_eachCallGeneratesUniqueId() {
-        var a1 = Agent.create(TestDrones.DEMO_DETECTION_DRONE, ORIGIN);
-        var a2 = Agent.create(TestDrones.DEMO_DETECTION_DRONE, ORIGIN);
-
-        assertNotEquals(a1.id(), a2.id());
+        assertEquals(SOME_VEL, agent.velocity());
     }
 
     @Test
     void update_changesPositionAndVelocity() {
         // Arrange
-        var agent = Agent.create(TestDrones.DEMO_DETECTION_DRONE, ORIGIN);
+        var agent = TestDrones.droneAt(ORIGIN);
 
         // Act
         agent.update(SOME_POS, SOME_VEL);
@@ -55,8 +51,8 @@ class AgentTest {
 
     @Test
     void equals_differentId_returnsFalse() {
-        var a1 = Agent.create(TestDrones.DEMO_DETECTION_DRONE, ORIGIN);
-        var a2 = Agent.create(TestDrones.DEMO_DETECTION_DRONE, ORIGIN);
+        var a1 = TestDrones.droneAt(ORIGIN);
+        var a2 = TestDrones.droneAt(ORIGIN);
 
         assertNotEquals(a1, a2);
     }
@@ -78,7 +74,7 @@ class AgentTest {
 
     @Test
     void type_detectionDrone_comesFromTheSpecification() {
-        var agent = Agent.create(TestDrones.DEMO_DETECTION_DRONE, ORIGIN);
+        var agent = TestDrones.droneAt(ORIGIN);
 
         assertEquals(AgentType.EXPLORER, agent.type());
     }
@@ -92,14 +88,14 @@ class AgentTest {
 
     @Test
     void update_nullPosition_throwsNullPointerException() {
-        var agent = Agent.create(TestDrones.DEMO_DETECTION_DRONE, ORIGIN);
+        var agent = TestDrones.droneAt(ORIGIN);
 
         assertThrows(NullPointerException.class, () -> agent.update(null, Vector3D.ZERO));
     }
 
     @Test
     void update_nullVelocity_throwsNullPointerException() {
-        var agent = Agent.create(TestDrones.DEMO_DETECTION_DRONE, ORIGIN);
+        var agent = TestDrones.droneAt(ORIGIN);
 
         assertThrows(NullPointerException.class, () -> agent.update(ORIGIN, null));
     }
@@ -109,7 +105,7 @@ class AgentTest {
     void update_motionGivesPositionAndVelocityOfTheSameStep() {
         // Another thread (the broadcaster) must never read a position from one step and a
         // velocity from another: both are kept in one Motion value.
-        var agent = Agent.create(TestDrones.DEMO_DETECTION_DRONE, ORIGIN);
+        var agent = TestDrones.droneAt(ORIGIN);
 
         agent.update(SOME_POS, SOME_VEL);
         Motion motion = agent.motion();

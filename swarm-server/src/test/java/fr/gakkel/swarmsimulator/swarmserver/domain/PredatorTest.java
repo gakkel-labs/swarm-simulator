@@ -18,8 +18,8 @@ class PredatorTest {
 
     @Test
     void predatorUpdate_movesTowardNearestAgent() {
-        var predator = new Predator(new Vector3D(10, -50, 25), Vector3D.ZERO);
-        var agent = Agent.create(TestDrones.DEMO_DETECTION_DRONE, new Vector3D(20, -50, 25));
+        var predator = TestDrones.predatorAt(new Vector3D(10, -50, 25));
+        var agent = TestDrones.droneAt(new Vector3D(20, -50, 25));
         world.addAgent(agent);
 
         predator.update(world, 1.0);
@@ -32,7 +32,7 @@ class PredatorTest {
     @Test
     void predatorUpdate_noAgents_doesNotMove() {
         var initial = new Vector3D(10, -50, 25);
-        var predator = new Predator(initial, Vector3D.ZERO);
+        var predator = TestDrones.predatorAt(initial);
 
         predator.update(world, 1.0);
 
@@ -41,9 +41,9 @@ class PredatorTest {
 
     @Test
     void predatorTryEat_whenInEatRadius_removesAgentFromWorld() {
-        var predator = new Predator(new Vector3D(10, -50, 25), Vector3D.ZERO);
+        var predator = TestDrones.predatorAt(new Vector3D(10, -50, 25));
         double eatRadius = PredatorConfig.defaults().eatRadius();
-        var agent = Agent.create(TestDrones.DEMO_DETECTION_DRONE, new Vector3D(10 + eatRadius * 0.5, -50, 25));
+        var agent = TestDrones.droneAt(new Vector3D(10 + eatRadius * 0.5, -50, 25));
         world.addAgent(agent);
 
         Agent eaten = predator.tryEat(world);
@@ -54,9 +54,9 @@ class PredatorTest {
 
     @Test
     void predatorTryEat_whenOutsideEatRadius_returnsNull() {
-        var predator = new Predator(new Vector3D(10, -50, 25), Vector3D.ZERO);
+        var predator = TestDrones.predatorAt(new Vector3D(10, -50, 25));
         double eatRadius = PredatorConfig.defaults().eatRadius();
-        var agent = Agent.create(TestDrones.DEMO_DETECTION_DRONE, new Vector3D(10 + eatRadius * 2, -50, 25));
+        var agent = TestDrones.droneAt(new Vector3D(10 + eatRadius * 2, -50, 25));
         world.addAgent(agent);
 
         Agent eaten = predator.tryEat(world);
@@ -69,7 +69,7 @@ class PredatorTest {
     void predatorUpdate_movesAtTheConfiguredSpeed() {
         var predator = new Predator(UUID.randomUUID(), new Vector3D(10, -50, 25), Vector3D.ZERO,
                 new PredatorConfig(2.0, 1.5));
-        world.addAgent(Agent.create(TestDrones.DEMO_DETECTION_DRONE, new Vector3D(40, -50, 25)));
+        world.addAgent(TestDrones.droneAt(new Vector3D(40, -50, 25)));
 
         predator.update(world, 1.0);
 
@@ -81,7 +81,7 @@ class PredatorTest {
     void predatorTryEat_usesTheConfiguredEatRadius() {
         var predator = new Predator(UUID.randomUUID(), new Vector3D(10, -50, 25), Vector3D.ZERO,
                 new PredatorConfig(3.0, 5.0));
-        world.addAgent(Agent.create(TestDrones.DEMO_DETECTION_DRONE, new Vector3D(14, -50, 25)));
+        world.addAgent(TestDrones.droneAt(new Vector3D(14, -50, 25)));
 
         Agent eaten = predator.tryEat(world);
 
@@ -90,8 +90,8 @@ class PredatorTest {
 
     @Test
     void predatorUpdate_motionGivesPositionAndVelocityOfTheSameStep() {
-        var predator = new Predator(new Vector3D(10, -50, 25), Vector3D.ZERO);
-        world.addAgent(Agent.create(TestDrones.DEMO_DETECTION_DRONE, new Vector3D(20, -50, 25)));
+        var predator = TestDrones.predatorAt(new Vector3D(10, -50, 25));
+        world.addAgent(TestDrones.droneAt(new Vector3D(20, -50, 25)));
 
         predator.update(world, 1.0);
         Motion motion = predator.motion();
@@ -107,10 +107,12 @@ class PredatorTest {
     }
 
     @Test
-    void predator_eachPredatorHasItsOwnId() {
-        var first = new Predator(new Vector3D(10, -50, 25), Vector3D.ZERO);
-        var second = new Predator(new Vector3D(10, -50, 25), Vector3D.ZERO);
+    void predator_keepsTheIdItIsGiven() {
+        var id = new UUID(0L, 7L);
 
-        assertNotEquals(first.id(), second.id());
+        var predator = new Predator(id, new Vector3D(10, -50, 25), Vector3D.ZERO,
+                PredatorConfig.defaults());
+
+        assertEquals(id, predator.id());
     }
 }

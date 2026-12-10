@@ -21,10 +21,6 @@ public final class Agent {
         this.motion = new Motion(position, velocity);
     }
 
-    public static Agent create(DroneSpecification specification, Vector3D position) {
-        return new Agent(UUID.randomUUID(), specification, position, Vector3D.ZERO);
-    }
-
     public UUID id() {
         return id;
     }

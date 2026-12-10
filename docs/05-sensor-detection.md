@@ -65,11 +65,21 @@ The domain service `SensorDetection` gives the chance of the sensor at the end o
 step. The engine draws it with a random stream kept for detection, from the scenario seed: the same
 seed finds or misses the wreck at the same time (ADR-0010).
 
+### The drone always points somewhere
+
+A real drone always knows its heading, from its compass or its inertial unit, even when it stops
+or dives. The engine keeps this true heading for each drone: in a scoring, the drone carrier
+draws it on board and the search turns it within the turn rate; in the demo, a drone points
+where it goes and keeps its last heading when it stops. The sensors read this heading. The
+engine never guesses it from the move. Later, the estimated position of a drone (dead
+reckoning, #209) will start from this true heading.
+
 ### Side-scan sonar: one pass, one draw
 
 The beam is a line across the drone. The wreck has a chance in the step where the drone's move
 takes this line over it. The chance is read on the curve, at the wreck's distance to the side. A
-drone that turns on the spot does not count: no seabed went under it.
+drone that turns on the spot does not count: no seabed went under it. A drone pushed back by a
+wall still counts: its beam went over the wreck, backwards.
 
 ### Forward imaging sonar: one look, one chance
 
@@ -116,7 +126,8 @@ For both sonars, a wreck further below the drone than the sensor range is not se
 | Lateral range curve | `domain/DetectionCurve` |
 | Shape of each sensor, chance at the end of a step | `domain/SensorDetection` |
 | One chance per look | `domain/SensorLook` |
-| Drone heading, taken from its move | `domain/DronePose` |
+| True heading of each drone | `simulation/DroneOperations.headingOf` |
+| Position and heading at one moment | `domain/DronePose` |
 | Draw with the detection stream | `simulation/Simulation` (`checkTargetDetection`) |
 
 See also [ADR-0011](adr/0011-model-assumptions-and-scale.md) (scale and sensors) and the

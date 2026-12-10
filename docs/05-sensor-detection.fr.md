@@ -66,11 +66,21 @@ Le service de domaine `SensorDetection` calcule la chance du capteur à la fin d
 simulation. Le moteur la tire avec un flux de hasard réservé à la détection, issu de la graine du
 scénario : la même graine trouve ou rate l'épave au même moment (ADR-0010).
 
+### Le drone pointe toujours quelque part
+
+Un vrai drone connaît toujours son cap, par son compas ou sa centrale inertielle, même arrêté ou
+en plongée. Le moteur garde ce vrai cap pour chaque drone. En scoring, le porte-drones le tire à
+bord, puis la recherche le fait tourner dans la limite de la vitesse de virage. En démo, un drone
+pointe là où il va, et garde son dernier cap quand il s'arrête. Les capteurs lisent ce cap. Le
+moteur ne le devine jamais à partir du déplacement. Plus tard, la position estimée d'un drone
+(navigation à l'estime, #209) partira de ce vrai cap.
+
 ### Sonar latéral : un passage, un tirage
 
 Le faisceau est une ligne en travers du drone. L'épave a une chance dans le pas où le déplacement
 du drone fait passer cette ligne sur elle. La chance se lit sur la courbe, à la distance de
-l'épave sur le côté. Un drone qui tourne sur place ne compte pas : aucun fond n'est passé sous lui.
+l'épave sur le côté. Un drone qui tourne sur place ne compte pas : aucun fond n'est passé sous lui. Un drone repoussé
+par un mur compte quand même : son faisceau est passé sur l'épave, à reculons.
 
 ### Sonar frontal imageur : un regard, une chance
 
@@ -117,7 +127,8 @@ Pour les deux sonars, une épave plus bas sous le drone que la portée du capteu
 | Courbe de portée latérale | `domain/DetectionCurve` |
 | Forme de chaque capteur, chance à la fin d'un pas | `domain/SensorDetection` |
 | Une chance par regard | `domain/SensorLook` |
-| Cap du drone, pris sur son déplacement | `domain/DronePose` |
+| Vrai cap de chaque drone | `simulation/DroneOperations.headingOf` |
+| Position et cap à un instant | `domain/DronePose` |
 | Tirage avec le flux de détection | `simulation/Simulation` (`checkTargetDetection`) |
 
 Voir aussi l'[ADR-0011](adr/0011-model-assumptions-and-scale.fr.md) (échelle et capteurs) et le

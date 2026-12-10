@@ -158,6 +158,27 @@ class ScoringSettingsTest {
     }
 
     @Test
+    void oldScoringCatalogVariable_throwsNamingTheOneCatalogKey() {
+        // A catalog set for the scoring alone must not be ignored without a word (#204).
+        Map<String, String> env = requiredKeys();
+        env.put("SWARM_SCORING_DRONE_CATALOG", "C:/gakkel/my-drones.json");
+
+        assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("SWARM_SCORING_DRONE_CATALOG")
+                .hasMessageContaining("SWARM_DRONE_CATALOG / swarm.drone-catalog");
+    }
+
+    @Test
+    void oldScoringCatalogProperty_throwsNamingTheOneCatalogKey() {
+        Properties props = new Properties();
+        props.setProperty("swarm.scoring.drone-catalog", "C:/gakkel/my-drones.json");
+
+        assertThatThrownBy(() -> ScoringSettings.load(requiredKeys(), props))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("swarm.scoring.drone-catalog");
+    }
+
+    @Test
     void defaults_threeHundredSimulationsWithTheOneCatalogAndNoWreck() {
         ScoringSettings settings = load(requiredKeys());
 

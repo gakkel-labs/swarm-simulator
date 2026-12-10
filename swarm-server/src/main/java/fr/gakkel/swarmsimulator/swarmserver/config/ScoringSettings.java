@@ -4,6 +4,7 @@ import fr.gakkel.swarmsimulator.swarmserver.config.Settings.RequestedDrones;
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneGroup;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
@@ -42,9 +43,6 @@ public record ScoringSettings(
 
     /** How many simulations a scoring runs when none is set (the milestone of Step 2). */
     public static final int DEFAULT_SIMULATION_COUNT = 300;
-
-    /** The drone catalog of a scoring when none is set: the values of ADR-0011 and ADR-0014. */
-    public static final String DEFAULT_DRONE_CATALOG = "classpath:drone-catalog-scoring.json";
 
     private static final double SECONDS_PER_HOUR = 3600.0;
     private static final double MAX_LIMIT_TIME_HOURS = 365 * 24.0;
@@ -89,8 +87,10 @@ public record ScoringSettings(
                 "SWARM_SCORING_FLEET / swarm.scoring.fleet");
         int simulationCount = Settings.intValue(env, props, "SWARM_SCORING_SIMULATION_COUNT",
                 "swarm.scoring.simulation-count", DEFAULT_SIMULATION_COUNT);
-        String droneCatalog = Settings.raw(env, props, "SWARM_SCORING_DRONE_CATALOG",
-                "swarm.scoring.drone-catalog").orElse(DEFAULT_DRONE_CATALOG);
+        refuseRemovedScoringCatalogKey(env, props);
+        // The same catalog as the demo (#204).
+        String droneCatalog = Settings.raw(env, props, "SWARM_DRONE_CATALOG",
+                "swarm.drone-catalog").orElse(Settings.DEFAULT_DRONE_CATALOG);
         Optional<Vector3D> wreckPosition = Settings.raw(env, props, "SWARM_SCORING_WRECK",
                 "swarm.scoring.wreck").map(value -> parseWreck(value, seabedDepth));
         return new ScoringSettings(mission, droneCarrier, fleet,
@@ -106,15 +106,35 @@ public record ScoringSettings(
      *         fleet names a drone model missing from {@code catalog}
      * @throws fr.gakkel.swarmsimulator.swarmserver.domain.UnknownDroneCarrierModelException when
      *         the drone carrier is missing from {@code catalog}
-     * @throws IllegalArgumentException when the drone carrier cannot carry the whole fleet
+     * @throws IllegalArgumentException when the drone carrier cannot carry the whole fleet, or
+     *         when the fleet names a model made for the live demo only
      */
     public FleetConfiguration fleetConfiguration(DroneCatalog catalog) {
         List<DroneGroup> groups = new ArrayList<>();
         for (RequestedDrones requested : requestedFleet) {
-            groups.add(new DroneGroup(catalog.specification(requested.model()), requested.count()));
+            DroneSpecification specification = catalog.specification(requested.model());
+            if (specification.demoOnly()) {
+                // A score of a demo drone would say nothing about a real drone (#204).
+                throw new IllegalArgumentException("drone model '" + requested.model()
+                        + "' is for the live demo only: a scoring needs real drone models");
+            }
+            groups.add(new DroneGroup(specification, requested.count()));
         }
         return new FleetConfiguration(groups, new SearchPatternSettings.Boids(boids))
                 .withDroneCarrier(catalog.droneCarrier(droneCarrierModel));
+    }
+
+    /**
+     * The scoring had its own catalog key before #204. A key left in a file must not be ignored
+     * without a word: the scoring would not use the catalog asked for.
+     */
+    private static void refuseRemovedScoringCatalogKey(Map<String, String> env, Properties props) {
+        if (Settings.raw(env, props, "SWARM_SCORING_DRONE_CATALOG", "swarm.scoring.drone-catalog")
+                .isPresent()) {
+            throw new IllegalArgumentException("SWARM_SCORING_DRONE_CATALOG / "
+                    + "swarm.scoring.drone-catalog was removed: the demo and the scoring read one "
+                    + "catalog, set with SWARM_DRONE_CATALOG / swarm.drone-catalog (#204)");
+        }
     }
 
     private static String required(Map<String, String> env, Properties props, String envKey,

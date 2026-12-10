@@ -16,7 +16,7 @@ import java.util.function.Function;
  */
 public final class DroneCatalog {
 
-    // LinkedHashMaps keep the order of the catalog: the first drone model is the default one.
+    // LinkedHashMaps keep the order of the catalog, for the lists of models in the messages.
     private final Map<String, DroneSpecification> specificationsByModel;
     private final Map<String, DroneCarrierSpecification> droneCarriersByModel;
 
@@ -48,11 +48,6 @@ public final class DroneCatalog {
             throw new UnknownDroneModelException(model, models());
         }
         return specification;
-    }
-
-    /** The model used when the configuration names none: the first one of the catalog. */
-    public DroneSpecification defaultSpecification() {
-        return specificationsByModel.values().iterator().next();
     }
 
     /** The names of every drone model, in the order of the catalog. */

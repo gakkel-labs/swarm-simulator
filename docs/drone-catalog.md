@@ -16,44 +16,64 @@ A **fleet configuration** picks models from the catalog by name, with a count fo
 can mix several models, for example 6 drones with a side-scan sonar and 4 faster drones.
 
 ```
-drone-catalog-demo.json ──read by──> JsonDroneCatalogRepository (adapter)
+drone-catalog.json ───────read by──> JsonDroneCatalogRepository (adapter)
                                               │
                                               ▼
                                   DroneCatalog (domain)
                                   model name -> DroneSpecification
                                               │  unknown model => clear refusal
                                               ▼
-SWARM_FLEET="side-scan-drone:6,fast-drone:4" ──> FleetConfiguration
-                                                  [ DroneGroup(specification, 6),
-                                                    DroneGroup(specification, 4) ]
+SWARM_FLEET="demo-side-scan-drone:6,demo-hovering-drone:4" ──> FleetConfiguration
+                                                               [ DroneGroup(specification, 6),
+                                                                 DroneGroup(specification, 4) ]
 ```
 
 The domain only knows the `DroneCatalogRepository` interface (a *port*). Today a JSON file is
 read; at Step 3, when the operator edits the catalog from the control station, a database adapter
 can take its place without changing the domain or the engine.
 
-## The two catalogs of the server
+## The catalog of the server
 
-| File | Values | Used by |
+The server has **one catalog**, `swarm-server/src/main/resources/drone-catalog.json`, for the
+live demo and for the scoring (#204). One model name means one drone: the drones of the live demo
+have names of their own, which start with `demo-`.
+
+| Model | Values | Used by |
 |---|---|---|
-| `swarm-server/src/main/resources/drone-catalog-demo.json` | the live demo: 5 m/s, a sensor range of 10 m (no nadir, a detection chance of 1), for both `side-scan-drone` and `hovering-drone` | the server by default. Since #179 a demo drone must pass beside the wreck, within 10 m in height, to see it |
-| `swarm-server/src/main/resources/drone-catalog-scoring.json` | `side-scan-drone` (ADR-0011 and ADR-0014): a torpedo, 1.5 m/s, side-scan sonar 50 m per side, 16 h, dive 1.0 m/s, ascent 1.5 m/s. `hovering-drone` (#196): a small drone with 4 thrusters that turns on the spot, 1.0 m/s, forward imaging sonar 120 m, 6 h, 1,000 m. And the drone carrier `swarm-carrier` | the simulations of a scoring (profile `scoring`, #177), then the optimizer |
+| `side-scan-drone` | ADR-0011 and ADR-0014: a torpedo, 1.5 m/s, side-scan sonar 50 m per side, 16 h, dive 1.0 m/s, ascent 1.5 m/s | the simulations of a scoring (profile `scoring`, #177), then the optimizer |
+| `hovering-drone` | #196: a small drone with 4 thrusters that turns on the spot, 1.0 m/s, forward imaging sonar 120 m, 6 h, 1,000 m | the same |
+| `demo-side-scan-drone` | the live demo: 5 m/s, a side-scan sonar range of 10 m (no nadir, a detection chance of 1) | the live demo by default. Since #179 a demo drone must pass beside the wreck, within 10 m in height, to see it |
+| `demo-hovering-drone` | the live demo: 5 m/s, a forward imaging sonar range of 10 m | the live demo, when `SWARM_FLEET` names it |
+| `swarm-carrier` (drone carrier) | 20 drones, 1 launch station, 1 recovery station | a scoring |
 
-Both files use **the same model names**: a fleet configuration is written the same way in both
-profiles.
+Why not scale the real models down for the demo? The live demo shows 20 drones in a search area of
+100 x 50 m. A real drone at 1.5 m/s with a 50 m sonar would see the whole area at once. Scaling
+speeds and ranges inside the demo profile would hide physics in a profile; demo models with their
+own names keep the engine the same for both, and say plainly that the demo drone is not the
+scored drone. They are marked `"demoOnly": true`, so a scoring refuses them. Matching the demo
+to the real scale belongs to [ADR-0011](adr/0011-model-assumptions-and-scale.md).
 
 ## Choosing the catalog and the fleet
 
 | Variable | Property | Default |
 |---|---|---|
-| `SWARM_DRONE_CATALOG` | `swarm.drone-catalog` | `classpath:drone-catalog-demo.json` |
-| `SWARM_FLEET` | `swarm.fleet` | unset: `SWARM_AGENT_COUNT` drones of the first model of the catalog |
+| `SWARM_DRONE_CATALOG` | `swarm.drone-catalog` | `classpath:drone-catalog.json` |
+| `SWARM_FLEET` | `swarm.fleet` | unset: `SWARM_AGENT_COUNT` drones of the model `demo-side-scan-drone` |
 
+- The live demo and the scoring read the catalog set by `SWARM_DRONE_CATALOG`: changing it for
+  one changes it for the other. The old key `SWARM_SCORING_DRONE_CATALOG` stops a scoring with a
+  message that names the new one.
 - `classpath:name.json` reads a file inside the jar. Any other value is a **file path**: copy a
-  catalog, add a model, and point `SWARM_DRONE_CATALOG` to it. No rebuild.
-- `SWARM_FLEET` is `model:count,model:count`, for example `side-scan-drone:6,fast-drone:4`.
+  catalog, add a model, and point `SWARM_DRONE_CATALOG` to it. No rebuild. Without
+  `SWARM_FLEET`, the live demo needs the model `demo-side-scan-drone` in that catalog; a scoring
+  needs the drone carrier it names.
+- A scoring refuses a model marked `"demoOnly": true`, and names it: the score of a demo drone
+  would say nothing about a real drone. The live demo can use every model.
+- `SWARM_FLEET` is `model:count,model:count`, for example
+  `demo-side-scan-drone:6,demo-hovering-drone:4`.
 - A model missing from the catalog stops the start with a clear message:
-  `Unknown drone model 'x'. Known models: side-scan-drone`.
+  `Unknown drone model 'x'. Known models: side-scan-drone, hovering-drone, demo-side-scan-drone,
+  demo-hovering-drone`.
 - A wrong value in the catalog also stops the start, and the message names the file, the model
   and the field, for example
   `drone-catalog.json: drone 'fast-drone': missing number 'movement.cruiseSpeedMetersPerSecond'`.
@@ -120,6 +140,7 @@ zero speed, a probability between 0 and 1, a nadir smaller than the sonar range.
 |---|---|
 | `model` | The name of the model, unique in the catalog |
 | `role` | Only `detection-drone` for now (drone carriers have their own list; specialised drones: #35) |
+| `demoOnly` | Optional, `false` when absent. `true` for a model made for the live demo only: a scoring refuses it (#204) |
 | `movement.cruiseSpeedMetersPerSecond` | Speed while searching, also the top speed of the drone |
 | `movement.maxTurnRateDegreesPerSecond` | How fast the drone can turn: it depends on the model (a torpedo turns slowly, a drone with 4 thrusters almost on the spot) |
 | `movement.diveSpeedMetersPerSecond` | How fast the drone goes down from the surface to its working altitude |
@@ -170,8 +191,8 @@ turn rate is enough to turn on the spot. The idea is kept for later (#120).
 
 ### Drone carriers
 
-The list `droneCarriers` is optional: the catalog of the live demo has none. A scoring names its
-drone carrier with `SWARM_SCORING_DRONE_CARRIER`, and stops if the fleet has more drones than the
+The list `droneCarriers` is optional: a catalog for the live demo alone needs none. A scoring
+names its drone carrier with `SWARM_SCORING_DRONE_CARRIER`, and stops if the fleet has more drones than the
 drone carrier holds.
 
 | Field | Meaning |

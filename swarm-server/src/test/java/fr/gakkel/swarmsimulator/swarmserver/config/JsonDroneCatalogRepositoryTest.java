@@ -457,55 +457,90 @@ class JsonDroneCatalogRepositoryTest {
         }
     }
 
-    @Test
-    void load_demoCatalogOfTheServer_keepsTheValuesOfTheLiveDemo() {
-        JsonDroneCatalogRepository repository =
-                JsonDroneCatalogRepository.fromLocation(Settings.DEFAULT_DRONE_CATALOG);
+    @Nested
+    class DemoOnly {
 
-        DroneSpecification first = repository.load().defaultSpecification();
+        private String sideScanDroneWith(String demoOnlyLine) {
+            return SIDE_SCAN_DRONE.replace("\"model\": \"side-scan-drone\",",
+                    "\"model\": \"side-scan-drone\", " + demoOnlyLine);
+        }
 
-        // 5 m/s and 10 m: the speed and detection radius of the demo before #176.
-        assertThat(first.cruiseSpeedMetersPerSecond()).isEqualTo(5.0);
-        assertThat(first.searchSensor().maxRangeMeters()).isEqualTo(10.0);
+        @Test
+        void load_demoOnlyTrue_marksTheModelForTheLiveDemoOnly() {
+            JsonDroneCatalogRepository repository =
+                    repositoryOf(catalogOf(sideScanDroneWith("\"demoOnly\": true,")));
+
+            DroneSpecification specification = repository.load().specification("side-scan-drone");
+
+            assertThat(specification.demoOnly()).isTrue();
+        }
+
+        @Test
+        void load_noDemoOnly_isARealModel() {
+            // The field is optional: a catalog written before #204 stays valid.
+            JsonDroneCatalogRepository repository = repositoryOf(catalogOf(SIDE_SCAN_DRONE));
+
+            DroneSpecification specification = repository.load().specification("side-scan-drone");
+
+            assertThat(specification.demoOnly()).isFalse();
+        }
+
+        @Test
+        void load_demoOnlyNotABoolean_throwsNamingTheDroneAndTheField() {
+            JsonDroneCatalogRepository repository =
+                    repositoryOf(catalogOf(sideScanDroneWith("\"demoOnly\": \"yes\",")));
+
+            assertThatThrownBy(repository::load)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("'side-scan-drone'")
+                    .hasMessageContaining("demoOnly");
+        }
     }
 
-    @Test
-    void load_demoCatalogOfTheServer_givesTheHoveringDroneTheDemoSpeedAndRadius() {
-        JsonDroneCatalogRepository repository =
-                JsonDroneCatalogRepository.fromLocation(Settings.DEFAULT_DRONE_CATALOG);
+    @Nested
+    class OneCatalogOfTheServer {
 
-        DroneSpecification hovering = repository.load().specification("hovering-drone");
+        private static final String ONE_CATALOG = "classpath:drone-catalog.json";
 
-        // The demo keeps one look for every model: 5 m/s and a 10 m detection radius.
-        assertThat(hovering.cruiseSpeedMetersPerSecond()).isEqualTo(5.0);
-        assertThat(hovering.searchSensor()).isInstanceOf(SearchSensor.ForwardImagingSonar.class);
-        assertThat(hovering.searchSensor().maxRangeMeters()).isEqualTo(10.0);
-    }
+        @Test
+        void load_holdsTheModelsOfTheAdrsAndTheDroneCarrier() {
+            DroneCatalog catalog = JsonDroneCatalogRepository.fromLocation(ONE_CATALOG).load();
 
-    @Test
-    void load_scoringCatalogOfTheServer_holdsTheValuesOfTheAdr() {
-        JsonDroneCatalogRepository repository =
-                JsonDroneCatalogRepository.fromLocation("classpath:drone-catalog-scoring.json");
+            assertThat(catalog.specification("side-scan-drone"))
+                    .isEqualTo(TestDrones.scoringDetectionDrone());
+            assertThat(catalog.specification("hovering-drone"))
+                    .isEqualTo(TestDrones.scoringHoveringDrone());
+            assertThat(catalog.droneCarrier("swarm-carrier"))
+                    .isEqualTo(new DroneCarrierSpecification("swarm-carrier", 20, 1, 1));
+        }
 
-        DroneCatalog catalog = repository.load();
+        @Test
+        void load_holdsTheDemoModelsUnderTheirOwnNames() {
+            DroneCatalog catalog = JsonDroneCatalogRepository.fromLocation(ONE_CATALOG).load();
 
-        assertThat(catalog.specification("side-scan-drone"))
-                .isEqualTo(TestDrones.scoringDetectionDrone());
-        assertThat(catalog.specification("hovering-drone"))
-                .isEqualTo(TestDrones.scoringHoveringDrone());
-        assertThat(catalog.droneCarrier("swarm-carrier"))
-                .isEqualTo(new DroneCarrierSpecification("swarm-carrier", 20, 1, 1));
-    }
+            // One name means one thing (#204): the demo drones keep the look of the live demo,
+            // 5 m/s and a 10 m detection reach, under names of their own.
+            // The live demo starts with Settings.DEMO_DRONE_MODEL: the catalog must hold it.
+            DroneSpecification sideScan = catalog.specification(Settings.DEMO_DRONE_MODEL);
+            DroneSpecification hovering = catalog.specification("demo-hovering-drone");
+            assertThat(sideScan.cruiseSpeedMetersPerSecond()).isEqualTo(5.0);
+            assertThat(sideScan.searchSensor()).isInstanceOf(SearchSensor.SideScanSonar.class);
+            assertThat(sideScan.searchSensor().maxRangeMeters()).isEqualTo(10.0);
+            assertThat(hovering.cruiseSpeedMetersPerSecond()).isEqualTo(5.0);
+            assertThat(hovering.searchSensor())
+                    .isInstanceOf(SearchSensor.ForwardImagingSonar.class);
+            assertThat(hovering.searchSensor().maxRangeMeters()).isEqualTo(10.0);
+        }
 
-    @Test
-    void load_demoAndScoringCatalogs_useTheSameModelNames() {
-        // A fleet configuration is written the same way in both profiles (#177).
-        DroneCatalog demo =
-                JsonDroneCatalogRepository.fromLocation(Settings.DEFAULT_DRONE_CATALOG).load();
-        DroneCatalog scoring = JsonDroneCatalogRepository
-                .fromLocation("classpath:drone-catalog-scoring.json").load();
+        @Test
+        void load_marksOnlyTheDemoModelsAsDemoOnly() {
+            DroneCatalog catalog = JsonDroneCatalogRepository.fromLocation(ONE_CATALOG).load();
 
-        assertThat(demo.models()).isEqualTo(scoring.models());
+            assertThat(catalog.specification("demo-side-scan-drone").demoOnly()).isTrue();
+            assertThat(catalog.specification("demo-hovering-drone").demoOnly()).isTrue();
+            assertThat(catalog.specification("side-scan-drone").demoOnly()).isFalse();
+            assertThat(catalog.specification("hovering-drone").demoOnly()).isFalse();
+        }
     }
 
     private static String catalogOf(String drones) {

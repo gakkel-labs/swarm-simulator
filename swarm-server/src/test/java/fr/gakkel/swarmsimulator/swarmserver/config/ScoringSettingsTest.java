@@ -2,11 +2,13 @@ package fr.gakkel.swarmsimulator.swarmserver.config;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LossRiskLevel;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
+import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
 import fr.gakkel.swarmsimulator.swarmserver.domain.UnknownDroneCarrierModelException;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import org.junit.jupiter.api.Nested;
@@ -112,7 +114,7 @@ class ScoringSettingsTest {
         @Test
         void fleetConfiguration_takesTheDroneCarrierFromTheCatalog() {
             DroneCatalog catalog = JsonDroneCatalogRepository
-                    .fromLocation(ScoringSettings.DEFAULT_DRONE_CATALOG).load();
+                    .fromLocation(Settings.DEFAULT_DRONE_CATALOG).load();
 
             FleetConfiguration fleet = load(requiredKeys()).fleetConfiguration(catalog);
 
@@ -126,7 +128,7 @@ class ScoringSettingsTest {
             Map<String, String> env = requiredKeys();
             env.put("SWARM_SCORING_DRONE_CARRIER", "mystery-ship");
             DroneCatalog catalog = JsonDroneCatalogRepository
-                    .fromLocation(ScoringSettings.DEFAULT_DRONE_CATALOG).load();
+                    .fromLocation(Settings.DEFAULT_DRONE_CATALOG).load();
 
             assertThatThrownBy(() -> load(env).fleetConfiguration(catalog))
                     .isInstanceOf(UnknownDroneCarrierModelException.class)
@@ -139,21 +141,69 @@ class ScoringSettingsTest {
             Map<String, String> env = requiredKeys();
             env.put("SWARM_SCORING_FLEET", "side-scan-drone:21");
             DroneCatalog catalog = JsonDroneCatalogRepository
-                    .fromLocation(ScoringSettings.DEFAULT_DRONE_CATALOG).load();
+                    .fromLocation(Settings.DEFAULT_DRONE_CATALOG).load();
 
             assertThatThrownBy(() -> load(env).fleetConfiguration(catalog))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("'swarm-carrier' carries 20 drones");
         }
+
+        @Test
+        void fleetConfiguration_demoOnlyModel_throwsNamingTheModel() {
+            // A score of a demo drone would say nothing about a real drone (#204).
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_FLEET", "side-scan-drone:4,demo-side-scan-drone:4");
+            DroneSpecification demoDrone = TestDrones.builder(TestDrones.DEMO_DETECTION_DRONE)
+                    .model("demo-side-scan-drone").demoOnly(true).build();
+            DroneCatalog catalog = new DroneCatalog(
+                    List.of(TestDrones.scoringDetectionDrone(), demoDrone),
+                    List.of(new DroneCarrierSpecification("swarm-carrier", 20, 1, 1)));
+
+            assertThatThrownBy(() -> load(env).fleetConfiguration(catalog))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("'demo-side-scan-drone'")
+                    .hasMessageContaining("live demo only");
+        }
     }
 
     @Test
-    void defaults_threeHundredSimulationsWithTheScoringCatalogAndNoWreck() {
+    void load_catalogFileSet_isTheSameKeyAsTheDemo() {
+        Map<String, String> env = requiredKeys();
+        env.put("SWARM_DRONE_CATALOG", "C:/gakkel/my-drones.json");
+
+        ScoringSettings settings = load(env);
+
+        assertThat(settings.droneCatalogLocation()).isEqualTo("C:/gakkel/my-drones.json");
+    }
+
+    @Test
+    void oldScoringCatalogVariable_throwsNamingTheOneCatalogKey() {
+        // A catalog set for the scoring alone must not be ignored without a word (#204).
+        Map<String, String> env = requiredKeys();
+        env.put("SWARM_SCORING_DRONE_CATALOG", "C:/gakkel/my-drones.json");
+
+        assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("SWARM_SCORING_DRONE_CATALOG")
+                .hasMessageContaining("SWARM_DRONE_CATALOG / swarm.drone-catalog");
+    }
+
+    @Test
+    void oldScoringCatalogProperty_throwsNamingTheOneCatalogKey() {
+        Properties props = new Properties();
+        props.setProperty("swarm.scoring.drone-catalog", "C:/gakkel/my-drones.json");
+
+        assertThatThrownBy(() -> ScoringSettings.load(requiredKeys(), props))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("swarm.scoring.drone-catalog");
+    }
+
+    @Test
+    void defaults_threeHundredSimulationsWithTheOneCatalogAndNoWreck() {
         ScoringSettings settings = load(requiredKeys());
 
         assertThat(settings.simulationCount()).isEqualTo(300);
-        assertThat(settings.droneCatalogLocation())
-                .isEqualTo("classpath:drone-catalog-scoring.json");
+        // The demo and the scoring read the same catalog (#204).
+        assertThat(settings.droneCatalogLocation()).isEqualTo("classpath:drone-catalog.json");
         assertThat(settings.wreckPosition()).isEmpty();
         assertThat(settings.seed()).isEqualTo(42L);
     }

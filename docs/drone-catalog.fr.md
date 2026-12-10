@@ -18,45 +18,65 @@ nombre pour chacun. Un essaim peut mélanger plusieurs modèles, par exemple 6 d
 latéral et 4 drones plus rapides.
 
 ```
-drone-catalog-demo.json ──lu par──> JsonDroneCatalogRepository (adaptateur)
+drone-catalog.json ───────lu par──> JsonDroneCatalogRepository (adaptateur)
                                               │
                                               ▼
                                   DroneCatalog (domaine)
                                   nom du modèle -> DroneSpecification
                                               │  modèle inconnu => refus clair
                                               ▼
-SWARM_FLEET="side-scan-drone:6,fast-drone:4" ──> FleetConfiguration
-                                                  [ DroneGroup(fiche, 6),
-                                                    DroneGroup(fiche, 4) ]
+SWARM_FLEET="demo-side-scan-drone:6,demo-hovering-drone:4" ──> FleetConfiguration
+                                                               [ DroneGroup(fiche, 6),
+                                                                 DroneGroup(fiche, 4) ]
 ```
 
 Le domaine ne connaît que l'interface `DroneCatalogRepository` (un *port*). Aujourd'hui on lit un
 fichier JSON ; à l'étape 3, quand l'opérateur modifiera le catalogue depuis le poste de contrôle,
 un adaptateur base de données pourra prendre sa place sans changer le domaine ni le moteur.
 
-## Les deux catalogues du serveur
+## Le catalogue du serveur
 
-| Fichier | Valeurs | Utilisé par |
+Le serveur a **un seul catalogue**, `swarm-server/src/main/resources/drone-catalog.json`, pour la
+démo en direct et pour le scoring (#204). Un nom de modèle désigne un seul drone : les drones de la
+démo en direct ont leurs propres noms, qui commencent par `demo-`.
+
+| Modèle | Valeurs | Utilisé par |
 |---|---|---|
-| `swarm-server/src/main/resources/drone-catalog-demo.json` | la démo en direct : 5 m/s, une portée de capteur de 10 m (sans nadir, une chance de détection de 1), pour `side-scan-drone` comme pour `hovering-drone` | le serveur par défaut. Depuis #179, un drone de la démo doit passer à côté de l'épave, à moins de 10 m en hauteur, pour la voir |
-| `swarm-server/src/main/resources/drone-catalog-scoring.json` | `side-scan-drone` (ADR-0011 et ADR-0014) : une torpille, 1,5 m/s, sonar latéral 50 m de chaque côté, 16 h, plongée 1,0 m/s, remontée 1,5 m/s. `hovering-drone` (#196) : un petit drone à 4 propulseurs qui tourne sur place, 1,0 m/s, sonar frontal imageur 120 m, 6 h, 1 000 m. Et le porte-drones `swarm-carrier` | les simulations d'un scoring (profil `scoring`, #177), puis l'optimiseur |
+| `side-scan-drone` | ADR-0011 et ADR-0014 : une torpille, 1,5 m/s, sonar latéral 50 m de chaque côté, 16 h, plongée 1,0 m/s, remontée 1,5 m/s | les simulations d'un scoring (profil `scoring`, #177), puis l'optimiseur |
+| `hovering-drone` | #196 : un petit drone à 4 propulseurs qui tourne sur place, 1,0 m/s, sonar frontal imageur 120 m, 6 h, 1 000 m | idem |
+| `demo-side-scan-drone` | la démo en direct : 5 m/s, une portée de sonar latéral de 10 m (sans nadir, une chance de détection de 1) | la démo en direct par défaut. Depuis #179, un drone de la démo doit passer à côté de l'épave, à moins de 10 m en hauteur, pour la voir |
+| `demo-hovering-drone` | la démo en direct : 5 m/s, une portée de sonar frontal imageur de 10 m | la démo en direct, quand `SWARM_FLEET` le nomme |
+| `swarm-carrier` (porte-drones) | 20 drones, 1 poste de mise à l'eau, 1 poste de récupération | un scoring |
 
-Les deux fichiers utilisent **les mêmes noms de modèles** : une configuration de flotte s'écrit de
-la même façon dans les deux profils.
+Pourquoi ne pas réduire les vrais modèles pour la démo ? La démo montre 20 drones dans une zone de
+recherche de 100 x 50 m. Un vrai drone à 1,5 m/s avec un sonar de 50 m verrait toute la zone d'un
+coup. Réduire les vitesses et les portées dans le profil de démo cacherait de la physique dans un
+profil. Des modèles de démo avec leurs propres noms gardent le même moteur pour les deux, et disent
+clairement que le drone de la démo n'est pas le drone noté. Ils sont marqués
+`"demoOnly": true`, donc un scoring les refuse. Ramener la démo à l'échelle réelle
+relève de l'[ADR-0011](adr/0011-model-assumptions-and-scale.fr.md).
 
 ## Choisir le catalogue et la flotte
 
 | Variable | Propriété | Défaut |
 |---|---|---|
-| `SWARM_DRONE_CATALOG` | `swarm.drone-catalog` | `classpath:drone-catalog-demo.json` |
-| `SWARM_FLEET` | `swarm.fleet` | vide : `SWARM_AGENT_COUNT` drones du premier modèle du catalogue |
+| `SWARM_DRONE_CATALOG` | `swarm.drone-catalog` | `classpath:drone-catalog.json` |
+| `SWARM_FLEET` | `swarm.fleet` | vide : `SWARM_AGENT_COUNT` drones du modèle `demo-side-scan-drone` |
 
+- La démo en direct et le scoring lisent le catalogue donné par `SWARM_DRONE_CATALOG` : le
+  changer pour l'un le change pour l'autre. L'ancienne clé `SWARM_SCORING_DRONE_CATALOG` arrête un
+  scoring avec un message qui nomme la nouvelle.
 - `classpath:nom.json` lit un fichier dans le jar. Toute autre valeur est un **chemin de
   fichier** : copier un catalogue, ajouter un modèle, et y faire pointer `SWARM_DRONE_CATALOG`.
-  Sans recompiler.
-- `SWARM_FLEET` s'écrit `modèle:nombre,modèle:nombre`, par exemple `side-scan-drone:6,fast-drone:4`.
+  Sans recompiler. Sans `SWARM_FLEET`, la démo en direct a besoin du modèle
+  `demo-side-scan-drone` dans ce catalogue ; un scoring a besoin du porte-drones qu'il nomme.
+- Un scoring refuse un modèle marqué `"demoOnly": true`, et le nomme : le score d'un drone de
+  démo ne dirait rien d'un vrai drone. La démo en direct peut utiliser tous les modèles.
+- `SWARM_FLEET` s'écrit `modèle:nombre,modèle:nombre`, par exemple
+  `demo-side-scan-drone:6,demo-hovering-drone:4`.
 - Un modèle absent du catalogue arrête le démarrage avec un message clair :
-  `Unknown drone model 'x'. Known models: side-scan-drone`.
+  `Unknown drone model 'x'. Known models: side-scan-drone, hovering-drone, demo-side-scan-drone,
+  demo-hovering-drone`.
 - Une valeur fausse dans le catalogue arrête aussi le démarrage, et le message nomme le fichier,
   le modèle et le champ, par exemple
   `drone-catalog.json: drone 'fast-drone': missing number 'movement.cruiseSpeedMetersPerSecond'`.
@@ -124,6 +144,7 @@ du sonar...
 |---|---|
 | `model` | Le nom du modèle, unique dans le catalogue |
 | `role` | Seulement `detection-drone` pour l'instant (les porte-drones ont leur propre liste ; drones spécialisés : #35) |
+| `demoOnly` | Facultatif, `false` s'il est absent. `true` pour un modèle fait pour la seule démo en direct : un scoring le refuse (#204) |
 | `movement.cruiseSpeedMetersPerSecond` | Vitesse pendant la recherche, aussi la vitesse max du drone |
 | `movement.maxTurnRateDegreesPerSecond` | Vitesse de virage max : elle dépend du modèle (une torpille tourne lentement, un drone à 4 propulseurs presque sur place) |
 | `movement.diveSpeedMetersPerSecond` | Vitesse de plongée, de la surface jusqu'à l'altitude de travail |
@@ -175,8 +196,8 @@ gardée pour plus tard (#120).
 
 ### Porte-drones
 
-La liste `droneCarriers` est facultative : le catalogue de la démo en direct n'en a pas. Un
-scoring nomme son porte-drones avec `SWARM_SCORING_DRONE_CARRIER`, et s'arrête si la flotte a
+La liste `droneCarriers` est facultative : un catalogue pour la seule démo en direct n'en a pas
+besoin. Un scoring nomme son porte-drones avec `SWARM_SCORING_DRONE_CARRIER`, et s'arrête si la flotte a
 plus de drones que le porte-drones n'en contient.
 
 | Champ | Sens |

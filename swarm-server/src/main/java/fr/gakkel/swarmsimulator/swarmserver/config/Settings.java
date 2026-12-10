@@ -66,12 +66,18 @@ public record Settings(
     // truth, also used by WorldFactory.createDefaultWorld) and are referenced below.
     public static final int DEFAULT_PORT = 50051;
 
-    /** The drone catalog read when none is set: the demo values, inside the jar. */
-    public static final String DEFAULT_DRONE_CATALOG = "classpath:drone-catalog-demo.json";
+    /**
+     * The drone catalog read when none is set, inside the jar. The demo and the scoring read the
+     * same one (#204): one model name means one drone.
+     */
+    public static final String DEFAULT_DRONE_CATALOG = "classpath:drone-catalog.json";
+
+    /** The drone model of the live demo when {@code swarm.fleet} names none. */
+    public static final String DEMO_DRONE_MODEL = "demo-side-scan-drone";
 
     private static final String PROPERTIES_RESOURCE = "application.properties";
     private static final String FLEET_FORMAT = "model:count,model:count (for example "
-            + "side-scan-drone:6,fast-drone:4)";
+            + "demo-side-scan-drone:6,demo-hovering-drone:4)";
 
     public Settings {
         // The search area checks its own sizes, but agent count has no other
@@ -90,7 +96,7 @@ public record Settings(
     /**
      * The fleet configuration of the live simulation, flocking with Boids (the only search
      * pattern for now). With {@code swarm.fleet} set, its models and counts; without it,
-     * {@code swarm.agent-count} drones of the first model of the catalog, as before #176.
+     * {@code swarm.agent-count} drones of {@link #DEMO_DRONE_MODEL} (#204).
      *
      * @throws fr.gakkel.swarmsimulator.swarmserver.domain.UnknownDroneModelException when
      *         {@code swarm.fleet} names a model missing from {@code catalog}
@@ -98,8 +104,8 @@ public record Settings(
     public FleetConfiguration fleetConfiguration(DroneCatalog catalog) {
         SearchPatternSettings searchPattern = new SearchPatternSettings.Boids(boids);
         if (requestedFleet.isEmpty()) {
-            return FleetConfiguration.ofOneModel(catalog.defaultSpecification(), agentCount,
-                    searchPattern);
+            return FleetConfiguration.ofOneModel(catalog.specification(DEMO_DRONE_MODEL),
+                    agentCount, searchPattern);
         }
         List<DroneGroup> groups = new ArrayList<>();
         for (RequestedDrones requested : requestedFleet) {
@@ -166,7 +172,7 @@ public record Settings(
 
         LOG.info("Settings - port={} | agents={} | fleet={} | drone catalog={} | demo search area={} | demo seabed={} m "
                         + "| seed={} | loss risk={} | demo predator={}", port, agentCount,
-                requestedFleet.isEmpty() ? "default model" : requestedFleet, droneCatalogLocation,
+                requestedFleet.isEmpty() ? DEMO_DRONE_MODEL : requestedFleet, droneCatalogLocation,
                 demoSearchArea, demoSeabedDepth, seed, lossRisk,
                 predatorEnabled ? "on" : "off");
 

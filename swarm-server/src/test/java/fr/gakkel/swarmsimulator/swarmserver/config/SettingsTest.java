@@ -66,14 +66,27 @@ class SettingsTest {
     private static final DroneCatalog CATALOG = new DroneCatalog(List.of(SIDE_SCAN, FAST));
 
     @Test
-    void fleetConfiguration_noFleetSet_usesTheFirstCatalogModelTimesTheAgentCount() {
+    void fleetConfiguration_noFleetSet_usesTheDemoModelTimesTheAgentCount() {
         // Without swarm.fleet the live demo keeps working as before: SWARM_AGENT_COUNT drones.
+        // The demo model is named, not taken from its place in the catalog (#204).
+        DroneSpecification demoSideScan =
+                TestDrones.detectionDrone(Settings.DEMO_DRONE_MODEL, 5.0, 10.0);
+        DroneCatalog catalog = new DroneCatalog(List.of(SIDE_SCAN, FAST, demoSideScan));
         Settings settings = load(Map.of(), props("swarm.agent-count", "8"));
 
-        FleetConfiguration fleet = settings.fleetConfiguration(CATALOG);
+        FleetConfiguration fleet = settings.fleetConfiguration(catalog);
 
-        assertThat(fleet).isEqualTo(FleetConfiguration.ofOneModel(SIDE_SCAN, 8,
+        assertThat(fleet).isEqualTo(FleetConfiguration.ofOneModel(demoSideScan, 8,
                 new SearchPatternSettings.Boids(settings.boids())));
+    }
+
+    @Test
+    void fleetConfiguration_noFleetSetAndNoDemoModel_throwsNamingTheDemoModel() {
+        Settings settings = load(Map.of(), new Properties());
+
+        assertThatThrownBy(() -> settings.fleetConfiguration(CATALOG))
+                .isInstanceOf(UnknownDroneModelException.class)
+                .hasMessageContaining("'" + Settings.DEMO_DRONE_MODEL + "'");
     }
 
     @Test
@@ -136,10 +149,10 @@ class SettingsTest {
     }
 
     @Test
-    void load_noCatalogSet_usesTheDemoCatalogOfTheJar() {
+    void load_noCatalogSet_usesTheOneCatalogOfTheJar() {
         Settings settings = load(Map.of(), new Properties());
 
-        assertThat(settings.droneCatalogLocation()).isEqualTo("classpath:drone-catalog-demo.json");
+        assertThat(settings.droneCatalogLocation()).isEqualTo("classpath:drone-catalog.json");
     }
 
     @Test

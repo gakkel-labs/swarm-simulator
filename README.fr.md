@@ -235,9 +235,9 @@ SWARM_SEED=12345 SWARM_AGENT_COUNT=40 mvn -pl swarm-server exec:java -Dexec.main
 | Variable | Propriété | Défaut | Rôle |
 |----------|-----------|--------|------|
 | `SWARM_PORT` | `swarm.port` | `50051` | Port d'écoute gRPC |
-| `SWARM_AGENT_COUNT` | `swarm.agent-count` | `20` | Nombre de drones dans l'essaim, si `SWARM_FLEET` n'est pas donné |
-| `SWARM_FLEET` | `swarm.fleet` | (vide) | Modèles de drones et leur nombre, par exemple `side-scan-drone:6,fast-drone:4` |
-| `SWARM_DRONE_CATALOG` | `swarm.drone-catalog` | `classpath:drone-catalog-demo.json` | Le [catalogue de drones](docs/drone-catalog.fr.md) : un chemin de fichier, ou `classpath:` pour un fichier du jar |
+| `SWARM_AGENT_COUNT` | `swarm.agent-count` | `20` | Nombre de drones `demo-side-scan-drone` dans l'essaim, si `SWARM_FLEET` n'est pas donné |
+| `SWARM_FLEET` | `swarm.fleet` | (vide) | Modèles de drones et leur nombre, par exemple `demo-side-scan-drone:6,demo-hovering-drone:4` |
+| `SWARM_DRONE_CATALOG` | `swarm.drone-catalog` | `classpath:drone-catalog.json` | Le [catalogue de drones](docs/drone-catalog.fr.md), le même pour la démo en direct et le scoring : un chemin de fichier, ou `classpath:` pour un fichier du jar |
 | `SWARM_DEMO_SEARCH_AREA_WIDTH` | `swarm.demo.search-area.width` | `100` | Démo en direct : taille de la zone de recherche vers l'Est (m) |
 | `SWARM_DEMO_SEARCH_AREA_LENGTH` | `swarm.demo.search-area.length` | `50` | Démo en direct : taille de la zone de recherche vers le Nord (m) |
 | `SWARM_DEMO_SEABED_DEPTH` | `swarm.demo.seabed.depth` | `100` | Démo en direct : profondeur du fond plat (m) |
@@ -282,7 +282,6 @@ n'a choisies serait trompeur. S'il en manque une, le scoring s'arrête et donne 
 | `SWARM_SCORING_DRONE_CARRIER` | `swarm.scoring.drone-carrier` | **obligatoire** | Le porte-drones de la flotte, par son nom dans le catalogue de drones, par exemple `swarm-carrier` |
 | `SWARM_SCORING_FLEET` | `swarm.scoring.fleet` | **obligatoire** | Modèles de drones et nombre de chacun, par exemple `side-scan-drone:10` ; le porte-drones doit tous les contenir |
 | `SWARM_SCORING_SIMULATION_COUNT` | `swarm.scoring.simulation-count` | `300` | Nombre de simulations |
-| `SWARM_SCORING_DRONE_CATALOG` | `swarm.scoring.drone-catalog` | `classpath:drone-catalog-scoring.json` | Le catalogue de drones avec les valeurs des ADR-0011 et ADR-0014 |
 | `SWARM_SCORING_WRECK` | `swarm.scoring.wreck` | (pas d'épave) | Où l'épave repose sur le fond : `est,nord` en mètres depuis le coin sud-ouest |
 
 La graine, le risque de perte et les poids Boids utilisent les mêmes clés que la démo en direct.

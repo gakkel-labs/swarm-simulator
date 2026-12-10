@@ -137,6 +137,9 @@ class ArchitectureTest {
     static final ArchTests engine = ArchTests.in(EngineRules.class);
 
     @ArchTest
+    static final ArchTests scoring = ArchTests.in(ScoringRules.class);
+
+    @ArchTest
     static final ArchTests adapters = ArchTests.in(AdapterRules.class);
 
     @ArchTest
@@ -201,6 +204,24 @@ class ArchitectureTest {
         @ArchTest
         static final ArchRule engine_uses_strict_math_for_non_exact_functions =
                 noClasses().that().resideInAnyPackage(DOMAIN, SIMULATION)
+                        .should().accessTargetWhere(NON_EXACT_MATH_FUNCTION);
+    }
+
+    /**
+     * The scoring turns the 300 runs into the score of a fleet configuration, so it must give the
+     * same score for the same seed on every machine (#206). It may read the computer clock: only
+     * to show the progress and the computation time, never in a score.
+     */
+    static final class ScoringRules {
+
+        @ArchTest
+        static final ArchRule scoring_uses_no_unseeded_random =
+                noClasses().that().resideInAPackage(SCORING)
+                        .should().accessTargetWhere(UNSEEDED_RANDOM);
+
+        @ArchTest
+        static final ArchRule scoring_uses_strict_math_for_non_exact_functions =
+                noClasses().that().resideInAPackage(SCORING)
                         .should().accessTargetWhere(NON_EXACT_MATH_FUNCTION);
     }
 

@@ -457,57 +457,6 @@ class JsonDroneCatalogRepositoryTest {
         }
     }
 
-    @Test
-    void load_demoCatalogOfTheServer_keepsTheValuesOfTheLiveDemo() {
-        JsonDroneCatalogRepository repository =
-                JsonDroneCatalogRepository.fromLocation(Settings.DEFAULT_DRONE_CATALOG);
-
-        DroneSpecification first = repository.load().defaultSpecification();
-
-        // 5 m/s and 10 m: the speed and detection radius of the demo before #176.
-        assertThat(first.cruiseSpeedMetersPerSecond()).isEqualTo(5.0);
-        assertThat(first.searchSensor().maxRangeMeters()).isEqualTo(10.0);
-    }
-
-    @Test
-    void load_demoCatalogOfTheServer_givesTheHoveringDroneTheDemoSpeedAndRadius() {
-        JsonDroneCatalogRepository repository =
-                JsonDroneCatalogRepository.fromLocation(Settings.DEFAULT_DRONE_CATALOG);
-
-        DroneSpecification hovering = repository.load().specification("hovering-drone");
-
-        // The demo keeps one look for every model: 5 m/s and a 10 m detection radius.
-        assertThat(hovering.cruiseSpeedMetersPerSecond()).isEqualTo(5.0);
-        assertThat(hovering.searchSensor()).isInstanceOf(SearchSensor.ForwardImagingSonar.class);
-        assertThat(hovering.searchSensor().maxRangeMeters()).isEqualTo(10.0);
-    }
-
-    @Test
-    void load_scoringCatalogOfTheServer_holdsTheValuesOfTheAdr() {
-        JsonDroneCatalogRepository repository =
-                JsonDroneCatalogRepository.fromLocation("classpath:drone-catalog-scoring.json");
-
-        DroneCatalog catalog = repository.load();
-
-        assertThat(catalog.specification("side-scan-drone"))
-                .isEqualTo(TestDrones.scoringDetectionDrone());
-        assertThat(catalog.specification("hovering-drone"))
-                .isEqualTo(TestDrones.scoringHoveringDrone());
-        assertThat(catalog.droneCarrier("swarm-carrier"))
-                .isEqualTo(new DroneCarrierSpecification("swarm-carrier", 20, 1, 1));
-    }
-
-    @Test
-    void load_demoAndScoringCatalogs_useTheSameModelNames() {
-        // A fleet configuration is written the same way in both profiles (#177).
-        DroneCatalog demo =
-                JsonDroneCatalogRepository.fromLocation(Settings.DEFAULT_DRONE_CATALOG).load();
-        DroneCatalog scoring = JsonDroneCatalogRepository
-                .fromLocation("classpath:drone-catalog-scoring.json").load();
-
-        assertThat(demo.models()).isEqualTo(scoring.models());
-    }
-
     @Nested
     class OneCatalogOfTheServer {
 

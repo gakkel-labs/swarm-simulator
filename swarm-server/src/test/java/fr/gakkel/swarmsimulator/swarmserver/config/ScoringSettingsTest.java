@@ -112,7 +112,7 @@ class ScoringSettingsTest {
         @Test
         void fleetConfiguration_takesTheDroneCarrierFromTheCatalog() {
             DroneCatalog catalog = JsonDroneCatalogRepository
-                    .fromLocation(ScoringSettings.DEFAULT_DRONE_CATALOG).load();
+                    .fromLocation(Settings.DEFAULT_DRONE_CATALOG).load();
 
             FleetConfiguration fleet = load(requiredKeys()).fleetConfiguration(catalog);
 
@@ -126,7 +126,7 @@ class ScoringSettingsTest {
             Map<String, String> env = requiredKeys();
             env.put("SWARM_SCORING_DRONE_CARRIER", "mystery-ship");
             DroneCatalog catalog = JsonDroneCatalogRepository
-                    .fromLocation(ScoringSettings.DEFAULT_DRONE_CATALOG).load();
+                    .fromLocation(Settings.DEFAULT_DRONE_CATALOG).load();
 
             assertThatThrownBy(() -> load(env).fleetConfiguration(catalog))
                     .isInstanceOf(UnknownDroneCarrierModelException.class)
@@ -139,7 +139,7 @@ class ScoringSettingsTest {
             Map<String, String> env = requiredKeys();
             env.put("SWARM_SCORING_FLEET", "side-scan-drone:21");
             DroneCatalog catalog = JsonDroneCatalogRepository
-                    .fromLocation(ScoringSettings.DEFAULT_DRONE_CATALOG).load();
+                    .fromLocation(Settings.DEFAULT_DRONE_CATALOG).load();
 
             assertThatThrownBy(() -> load(env).fleetConfiguration(catalog))
                     .isInstanceOf(IllegalArgumentException.class)

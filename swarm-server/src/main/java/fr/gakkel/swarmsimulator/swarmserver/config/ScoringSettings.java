@@ -43,9 +43,6 @@ public record ScoringSettings(
     /** How many simulations a scoring runs when none is set (the milestone of Step 2). */
     public static final int DEFAULT_SIMULATION_COUNT = 300;
 
-    /** The drone catalog of a scoring when none is set: the values of ADR-0011 and ADR-0014. */
-    public static final String DEFAULT_DRONE_CATALOG = "classpath:drone-catalog-scoring.json";
-
     private static final double SECONDS_PER_HOUR = 3600.0;
     private static final double MAX_LIMIT_TIME_HOURS = 365 * 24.0;
 
@@ -89,8 +86,9 @@ public record ScoringSettings(
                 "SWARM_SCORING_FLEET / swarm.scoring.fleet");
         int simulationCount = Settings.intValue(env, props, "SWARM_SCORING_SIMULATION_COUNT",
                 "swarm.scoring.simulation-count", DEFAULT_SIMULATION_COUNT);
-        String droneCatalog = Settings.raw(env, props, "SWARM_SCORING_DRONE_CATALOG",
-                "swarm.scoring.drone-catalog").orElse(DEFAULT_DRONE_CATALOG);
+        // The same catalog as the demo (#204).
+        String droneCatalog = Settings.raw(env, props, "SWARM_DRONE_CATALOG",
+                "swarm.drone-catalog").orElse(Settings.DEFAULT_DRONE_CATALOG);
         Optional<Vector3D> wreckPosition = Settings.raw(env, props, "SWARM_SCORING_WRECK",
                 "swarm.scoring.wreck").map(value -> parseWreck(value, seabedDepth));
         return new ScoringSettings(mission, droneCarrier, fleet,

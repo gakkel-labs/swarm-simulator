@@ -50,8 +50,8 @@ Why not scale the real models down for the demo? The live demo shows 20 drones i
 100 x 50 m. A real drone at 1.5 m/s with a 50 m sonar would see the whole area at once. Scaling
 speeds and ranges inside the demo profile would hide physics in a profile; demo models with their
 own names keep the engine the same for both, and say plainly that the demo drone is not the
-scored drone. They are marked `"demoOnly": true`, so a scoring refuses them. Matching the demo to the real scale belongs to
-[ADR-0011](adr/0011-model-assumptions-and-scale.md).
+scored drone. They are marked `"demoOnly": true`, so a scoring refuses them. Matching the demo
+to the real scale belongs to [ADR-0011](adr/0011-model-assumptions-and-scale.md).
 
 ## Choosing the catalog and the fleet
 

@@ -2,11 +2,13 @@ package fr.gakkel.swarmsimulator.swarmserver.config;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LossRiskLevel;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
+import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
 import fr.gakkel.swarmsimulator.swarmserver.domain.UnknownDroneCarrierModelException;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import org.junit.jupiter.api.Nested;
@@ -151,8 +153,11 @@ class ScoringSettingsTest {
             // A score of a demo drone would say nothing about a real drone (#204).
             Map<String, String> env = requiredKeys();
             env.put("SWARM_SCORING_FLEET", "side-scan-drone:4,demo-side-scan-drone:4");
-            DroneCatalog catalog = JsonDroneCatalogRepository
-                    .fromLocation(Settings.DEFAULT_DRONE_CATALOG).load();
+            DroneSpecification demoDrone = TestDrones.builder(TestDrones.DEMO_DETECTION_DRONE)
+                    .model("demo-side-scan-drone").demoOnly(true).build();
+            DroneCatalog catalog = new DroneCatalog(
+                    List.of(TestDrones.scoringDetectionDrone(), demoDrone),
+                    List.of(new DroneCarrierSpecification("swarm-carrier", 20, 1, 1)));
 
             assertThatThrownBy(() -> load(env).fleetConfiguration(catalog))
                     .isInstanceOf(IllegalArgumentException.class)

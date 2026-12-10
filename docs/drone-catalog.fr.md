@@ -52,7 +52,8 @@ Pourquoi ne pas réduire les vrais modèles pour la démo ? La démo montre 20 d
 recherche de 100 x 50 m. Un vrai drone à 1,5 m/s avec un sonar de 50 m verrait toute la zone d'un
 coup. Réduire les vitesses et les portées dans le profil de démo cacherait de la physique dans un
 profil. Des modèles de démo avec leurs propres noms gardent le même moteur pour les deux, et disent
-clairement que le drone de la démo n'est pas le drone noté. Ramener la démo à l'échelle réelle
+clairement que le drone de la démo n'est pas le drone noté. Ils sont marqués
+`"demoOnly": true`, donc un scoring les refuse. Ramener la démo à l'échelle réelle
 relève de l'[ADR-0011](adr/0011-model-assumptions-and-scale.fr.md).
 
 ## Choisir le catalogue et la flotte
@@ -69,8 +70,8 @@ relève de l'[ADR-0011](adr/0011-model-assumptions-and-scale.fr.md).
   fichier** : copier un catalogue, ajouter un modèle, et y faire pointer `SWARM_DRONE_CATALOG`.
   Sans recompiler. Sans `SWARM_FLEET`, la démo en direct a besoin du modèle
   `demo-side-scan-drone` dans ce catalogue ; un scoring a besoin du porte-drones qu'il nomme.
-- Un scoring peut utiliser un modèle `demo-`, pour un essai rapide. Son score ne dit alors rien
-  d'un vrai drone : noter les modèles des ADR.
+- Un scoring refuse un modèle marqué `"demoOnly": true`, et le nomme : le score d'un drone de
+  démo ne dirait rien d'un vrai drone. La démo en direct peut utiliser tous les modèles.
 - `SWARM_FLEET` s'écrit `modèle:nombre,modèle:nombre`, par exemple
   `demo-side-scan-drone:6,demo-hovering-drone:4`.
 - Un modèle absent du catalogue arrête le démarrage avec un message clair :
@@ -143,6 +144,7 @@ du sonar...
 |---|---|
 | `model` | Le nom du modèle, unique dans le catalogue |
 | `role` | Seulement `detection-drone` pour l'instant (les porte-drones ont leur propre liste ; drones spécialisés : #35) |
+| `demoOnly` | Facultatif, `false` s'il est absent. `true` pour un modèle fait pour la seule démo en direct : un scoring le refuse (#204) |
 | `movement.cruiseSpeedMetersPerSecond` | Vitesse pendant la recherche, aussi la vitesse max du drone |
 | `movement.maxTurnRateDegreesPerSecond` | Vitesse de virage max : elle dépend du modèle (une torpille tourne lentement, un drone à 4 propulseurs presque sur place) |
 | `movement.diveSpeedMetersPerSecond` | Vitesse de plongée, de la surface jusqu'à l'altitude de travail |

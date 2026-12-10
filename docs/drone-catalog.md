@@ -50,7 +50,7 @@ Why not scale the real models down for the demo? The live demo shows 20 drones i
 100 x 50 m. A real drone at 1.5 m/s with a 50 m sonar would see the whole area at once. Scaling
 speeds and ranges inside the demo profile would hide physics in a profile; demo models with their
 own names keep the engine the same for both, and say plainly that the demo drone is not the
-scored drone. Matching the demo to the real scale belongs to
+scored drone. They are marked `"demoOnly": true`, so a scoring refuses them. Matching the demo to the real scale belongs to
 [ADR-0011](adr/0011-model-assumptions-and-scale.md).
 
 ## Choosing the catalog and the fleet
@@ -67,9 +67,10 @@ scored drone. Matching the demo to the real scale belongs to
   catalog, add a model, and point `SWARM_DRONE_CATALOG` to it. No rebuild. Without
   `SWARM_FLEET`, the live demo needs the model `demo-side-scan-drone` in that catalog; a scoring
   needs the drone carrier it names.
-- A scoring can use a `demo-` model, for a quick try. Its score then says nothing about a real
-  drone: score the models of the ADRs.
-- `SWARM_FLEET` is `model:count,model:count`, for example `demo-side-scan-drone:6,demo-hovering-drone:4`.
+- A scoring refuses a model marked `"demoOnly": true`, and names it: the score of a demo drone
+  would say nothing about a real drone. The live demo can use every model.
+- `SWARM_FLEET` is `model:count,model:count`, for example
+  `demo-side-scan-drone:6,demo-hovering-drone:4`.
 - A model missing from the catalog stops the start with a clear message:
   `Unknown drone model 'x'. Known models: side-scan-drone, hovering-drone, demo-side-scan-drone,
   demo-hovering-drone`.
@@ -139,6 +140,7 @@ zero speed, a probability between 0 and 1, a nadir smaller than the sonar range.
 |---|---|
 | `model` | The name of the model, unique in the catalog |
 | `role` | Only `detection-drone` for now (drone carriers have their own list; specialised drones: #35) |
+| `demoOnly` | Optional, `false` when absent. `true` for a model made for the live demo only: a scoring refuses it (#204) |
 | `movement.cruiseSpeedMetersPerSecond` | Speed while searching, also the top speed of the drone |
 | `movement.maxTurnRateDegreesPerSecond` | How fast the drone can turn: it depends on the model (a torpedo turns slowly, a drone with 4 thrusters almost on the spot) |
 | `movement.diveSpeedMetersPerSecond` | How fast the drone goes down from the surface to its working altitude |

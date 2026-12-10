@@ -15,5 +15,4 @@ class DronePoseTest {
         assertThat(pose.leftDirection().x()).isCloseTo(0.0, within(1e-12));
         assertThat(pose.leftDirection().z()).isEqualTo(1.0);
     }
-
 }

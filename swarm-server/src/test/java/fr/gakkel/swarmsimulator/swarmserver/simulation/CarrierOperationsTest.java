@@ -64,10 +64,14 @@ class CarrierOperationsTest {
         assertThat(dronesSeen).isNotEmpty().containsOnly(1);
     }
 
-    @Test
-    void headingOf_eachDrone_isTheHeadingTheDroneCarrierKeepsForIt() {
-        // The true heading of a drone (#179): drawn on board, kept while it dives, then turned
-        // by the search. The sensors read it; a drone always points somewhere.
+    // At 300 s drone 1 searches (from 220 s) and drone 2 dives (from 240 s).
+    private static final int SECONDS_UNTIL_ONE_SEARCHES_AND_ONE_DIVES = 300;
+
+    private record TwoDrones(CarrierOperations operations, Agent searching,
+                             WorldFactory.OnBoardDrone diving) {
+    }
+
+    private static TwoDrones runTwoDronesUntilOneSearchesAndOneDives() {
         List<WorldFactory.OnBoardDrone> onBoard = WorldFactory.createDronesOnBoard(
                 List.of(new DroneGroup(TestDrones.scoringDetectionDrone(), 2)), DROP_POINT,
                 new Random(42L));
@@ -77,20 +81,32 @@ class CarrierOperationsTest {
         CarrierOperations operations = new CarrierOperations(plan, onBoard, DROP_POINT,
                 CARRIER.recoveryStations(), new PlannedAscent(), world);
         List<SimulationEvent> events = new ArrayList<>();
-
-        // At 300 s drone 1 searches (from 220 s) and drone 2 dives (from 240 s).
-        for (int second = 0; second < 300; second++) {
+        for (int second = 0; second < SECONDS_UNTIL_ONE_SEARCHES_AND_ONE_DIVES; second++) {
             operations.beforeMove(world, second, 1.0, events);
             operations.move(world, (drone, seen) -> new Vector3D(0, 0, 1), 1.0);
             operations.afterMove(world, second + 1, events);
         }
-        Agent searching = onBoard.get(0).agent();
-        Agent diving = onBoard.get(1).agent();
+        return new TwoDrones(operations, onBoard.get(0).agent(), onBoard.get(1));
+    }
 
-        Vector3D searchVelocity = searching.velocity();
-        assertThat(operations.headingOf(searching))
-                .isCloseTo(Math.atan2(searchVelocity.z(), searchVelocity.x()), within(1e-12));
-        assertThat(diving.velocity().x()).isZero();
-        assertThat(operations.headingOf(diving)).isEqualTo(onBoard.get(1).headingRadians());
+    @Test
+    void headingOf_searchingDrone_isTheHeadingItFliesAlong() {
+        // The true heading of a drone (#179): the search turns it within the turn rate.
+        TwoDrones drones = runTwoDronesUntilOneSearchesAndOneDives();
+
+        double heading = drones.operations().headingOf(drones.searching());
+
+        Vector3D velocity = drones.searching().velocity();
+        assertThat(heading).isCloseTo(Math.atan2(velocity.z(), velocity.x()), within(1e-12));
+    }
+
+    @Test
+    void headingOf_divingDrone_keepsTheHeadingDrawnOnBoard() {
+        // A drone that dives straight down still points somewhere: where it was put on board.
+        TwoDrones drones = runTwoDronesUntilOneSearchesAndOneDives();
+
+        double heading = drones.operations().headingOf(drones.diving().agent());
+
+        assertThat(heading).isEqualTo(drones.diving().headingRadians());
     }
 }

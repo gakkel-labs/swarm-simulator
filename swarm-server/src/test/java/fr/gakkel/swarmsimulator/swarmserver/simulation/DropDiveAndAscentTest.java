@@ -95,7 +95,7 @@ class DropDiveAndAscentTest {
         Agent drone = withoutWreck.world().agents().getFirst();
         Vector3D start = drone.position();
         withoutWreck.step(STEP);
-        DronePose end = new DronePose(drone.position(), Math.atan2(drone.velocity().z(), drone.velocity().x()));
+        DronePose end = poseFlyingAlong(drone);
         Vector3D toTheLeft = end.leftDirection().scale(25.0);
         Vector3D justBehind = end.headingDirection().scale(-0.001);
         Vector3D underTheDrone = new Vector3D(drone.position().x(), -115, drone.position().z());
@@ -446,5 +446,11 @@ class DropDiveAndAscentTest {
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("has no time to search");
         }
+    }
+
+    // A searching drone flies along its heading: its velocity gives it.
+    private static DronePose poseFlyingAlong(Agent drone) {
+        Vector3D velocity = drone.velocity();
+        return new DronePose(drone.position(), Math.atan2(velocity.z(), velocity.x()));
     }
 }

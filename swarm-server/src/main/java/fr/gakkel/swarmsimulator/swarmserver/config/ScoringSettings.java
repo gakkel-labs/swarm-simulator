@@ -86,14 +86,8 @@ public record ScoringSettings(
                 "SWARM_SCORING_FLEET / swarm.scoring.fleet");
         int simulationCount = Settings.intValue(env, props, "SWARM_SCORING_SIMULATION_COUNT",
                 "swarm.scoring.simulation-count", DEFAULT_SIMULATION_COUNT);
-        // The same catalog as the demo (#204). The old scoring key must not be ignored without a
-        // word: the scoring would not use the catalog asked for.
-        if (Settings.raw(env, props, "SWARM_SCORING_DRONE_CATALOG", "swarm.scoring.drone-catalog")
-                .isPresent()) {
-            throw new IllegalArgumentException("SWARM_SCORING_DRONE_CATALOG / "
-                    + "swarm.scoring.drone-catalog was removed: the demo and the scoring read one "
-                    + "catalog, set with SWARM_DRONE_CATALOG / swarm.drone-catalog (#204)");
-        }
+        // The same catalog as the demo (#204).
+        refuseRemovedScoringCatalogKey(env, props);
         String droneCatalog = Settings.raw(env, props, "SWARM_DRONE_CATALOG",
                 "swarm.drone-catalog").orElse(Settings.DEFAULT_DRONE_CATALOG);
         Optional<Vector3D> wreckPosition = Settings.raw(env, props, "SWARM_SCORING_WRECK",
@@ -120,6 +114,19 @@ public record ScoringSettings(
         }
         return new FleetConfiguration(groups, new SearchPatternSettings.Boids(boids))
                 .withDroneCarrier(catalog.droneCarrier(droneCarrierModel));
+    }
+
+    /**
+     * The scoring had its own catalog key before #204. A key left in a file must not be ignored
+     * without a word: the scoring would not use the catalog asked for.
+     */
+    private static void refuseRemovedScoringCatalogKey(Map<String, String> env, Properties props) {
+        if (Settings.raw(env, props, "SWARM_SCORING_DRONE_CATALOG", "swarm.scoring.drone-catalog")
+                .isPresent()) {
+            throw new IllegalArgumentException("SWARM_SCORING_DRONE_CATALOG / "
+                    + "swarm.scoring.drone-catalog was removed: the demo and the scoring read one "
+                    + "catalog, set with SWARM_DRONE_CATALOG / swarm.drone-catalog (#204)");
+        }
     }
 
     private static String required(Map<String, String> env, Properties props, String envKey,

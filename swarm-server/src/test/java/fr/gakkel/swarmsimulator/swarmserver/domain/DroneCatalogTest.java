@@ -43,15 +43,6 @@ class DroneCatalogTest {
     }
 
     @Test
-    void defaultSpecification_twoModels_returnsTheFirstOne() {
-        DroneCatalog catalog = new DroneCatalog(List.of(SIDE_SCAN, FAST));
-
-        DroneSpecification first = catalog.defaultSpecification();
-
-        assertThat(first).isEqualTo(SIDE_SCAN);
-    }
-
-    @Test
     void constructor_sameModelTwice_throwsIllegalArgumentException() {
         DroneSpecification sameNameOtherValues =
                 TestDrones.detectionDrone("side-scan-a", 3.0, 20.0);

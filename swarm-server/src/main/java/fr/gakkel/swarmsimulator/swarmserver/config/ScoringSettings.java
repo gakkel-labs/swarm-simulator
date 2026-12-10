@@ -4,6 +4,7 @@ import fr.gakkel.swarmsimulator.swarmserver.config.Settings.RequestedDrones;
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneGroup;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
@@ -110,7 +111,13 @@ public record ScoringSettings(
     public FleetConfiguration fleetConfiguration(DroneCatalog catalog) {
         List<DroneGroup> groups = new ArrayList<>();
         for (RequestedDrones requested : requestedFleet) {
-            groups.add(new DroneGroup(catalog.specification(requested.model()), requested.count()));
+            DroneSpecification specification = catalog.specification(requested.model());
+            if (specification.demoOnly()) {
+                // A score of a demo drone would say nothing about a real drone (#204).
+                throw new IllegalArgumentException("drone model '" + requested.model()
+                        + "' is for the live demo only: a scoring needs real drone models");
+            }
+            groups.add(new DroneGroup(specification, requested.count()));
         }
         return new FleetConfiguration(groups, new SearchPatternSettings.Boids(boids))
                 .withDroneCarrier(catalog.droneCarrier(droneCarrierModel));

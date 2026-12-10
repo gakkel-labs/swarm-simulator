@@ -369,10 +369,10 @@ The contract is intentionally minimal so future iterations slot in without break
 | Future need                           | Likely extension                                                                |
 | ------------------------------------- | ------------------------------------------------------------------------------- |
 | Predator                                | ✅ **Done** — `repeated PredatorState predators = 4` on `WorldState`. The predator chases the drones; Unity draws it as a shark (detailed view) or a red sphere (simple view), see `PredatorRenderer.cs`. |
-| Drone carrier and specialised drones  | Existing `AgentType` enum already covers `CARRIER` / `SPECIALIST`               |
+| Drone carrier and specialised drones (Step 3.6) | Existing `AgentType` enum already covers `CARRIER` / `SPECIALIST`               |
 | Commands to the fleet (Step 6)        | **New** service, separate RPC — keep the observer read-only                     |
 | Fleet configurations and scores (Step 2–3) | New messages or a new service; the observer stays as it is                 |
-| Replay (Step 3)                       | Same `WorldState` frames, read from a file instead of the live loop             |
+| Replay (Step 4)                       | Same `WorldState` frames, read from a file instead of the live loop             |
 | Per-agent telemetry (battery, health) | New `optional` fields on `AgentState` (proto3 `optional` is wire-compatible)    |
 
 When in doubt: **add fields, never repurpose them**. Bump the package to `v2` only for true breaking changes.

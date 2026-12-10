@@ -148,12 +148,22 @@ class ScoringSettingsTest {
     }
 
     @Test
-    void defaults_threeHundredSimulationsWithTheScoringCatalogAndNoWreck() {
+    void load_catalogFileSet_isTheSameKeyAsTheDemo() {
+        Map<String, String> env = requiredKeys();
+        env.put("SWARM_DRONE_CATALOG", "C:/gakkel/my-drones.json");
+
+        ScoringSettings settings = load(env);
+
+        assertThat(settings.droneCatalogLocation()).isEqualTo("C:/gakkel/my-drones.json");
+    }
+
+    @Test
+    void defaults_threeHundredSimulationsWithTheOneCatalogAndNoWreck() {
         ScoringSettings settings = load(requiredKeys());
 
         assertThat(settings.simulationCount()).isEqualTo(300);
-        assertThat(settings.droneCatalogLocation())
-                .isEqualTo("classpath:drone-catalog-scoring.json");
+        // The demo and the scoring read the same catalog (#204).
+        assertThat(settings.droneCatalogLocation()).isEqualTo("classpath:drone-catalog.json");
         assertThat(settings.wreckPosition()).isEmpty();
         assertThat(settings.seed()).isEqualTo(42L);
     }

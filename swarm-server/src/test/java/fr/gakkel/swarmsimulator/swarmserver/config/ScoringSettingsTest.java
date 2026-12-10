@@ -145,6 +145,20 @@ class ScoringSettingsTest {
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("'swarm-carrier' carries 20 drones");
         }
+
+        @Test
+        void fleetConfiguration_demoOnlyModel_throwsNamingTheModel() {
+            // A score of a demo drone would say nothing about a real drone (#204).
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_FLEET", "side-scan-drone:4,demo-side-scan-drone:4");
+            DroneCatalog catalog = JsonDroneCatalogRepository
+                    .fromLocation(Settings.DEFAULT_DRONE_CATALOG).load();
+
+            assertThatThrownBy(() -> load(env).fleetConfiguration(catalog))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("'demo-side-scan-drone'")
+                    .hasMessageContaining("live demo only");
+        }
     }
 
     @Test

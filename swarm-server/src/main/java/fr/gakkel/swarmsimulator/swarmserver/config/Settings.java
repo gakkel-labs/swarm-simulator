@@ -77,7 +77,7 @@ public record Settings(
 
     private static final String PROPERTIES_RESOURCE = "application.properties";
     private static final String FLEET_FORMAT = "model:count,model:count (for example "
-            + "side-scan-drone:6,fast-drone:4)";
+            + "demo-side-scan-drone:6,demo-hovering-drone:4)";
 
     public Settings {
         // The search area checks its own sizes, but agent count has no other

@@ -69,8 +69,8 @@ class SettingsTest {
     void fleetConfiguration_noFleetSet_usesTheDemoModelTimesTheAgentCount() {
         // Without swarm.fleet the live demo keeps working as before: SWARM_AGENT_COUNT drones.
         // The demo model is named, not taken from its place in the catalog (#204).
-        DroneSpecification demoSideScan = TestDrones.detectionDrone("demo-side-scan-drone", 5.0,
-                10.0);
+        DroneSpecification demoSideScan =
+                TestDrones.detectionDrone(Settings.DEMO_DRONE_MODEL, 5.0, 10.0);
         DroneCatalog catalog = new DroneCatalog(List.of(SIDE_SCAN, FAST, demoSideScan));
         Settings settings = load(Map.of(), props("swarm.agent-count", "8"));
 
@@ -86,7 +86,7 @@ class SettingsTest {
 
         assertThatThrownBy(() -> settings.fleetConfiguration(CATALOG))
                 .isInstanceOf(UnknownDroneModelException.class)
-                .hasMessageContaining("'demo-side-scan-drone'");
+                .hasMessageContaining("'" + Settings.DEMO_DRONE_MODEL + "'");
     }
 
     @Test

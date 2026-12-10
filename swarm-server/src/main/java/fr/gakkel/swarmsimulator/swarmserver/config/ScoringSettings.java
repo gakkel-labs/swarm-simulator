@@ -86,8 +86,8 @@ public record ScoringSettings(
                 "SWARM_SCORING_FLEET / swarm.scoring.fleet");
         int simulationCount = Settings.intValue(env, props, "SWARM_SCORING_SIMULATION_COUNT",
                 "swarm.scoring.simulation-count", DEFAULT_SIMULATION_COUNT);
-        // The same catalog as the demo (#204).
         refuseRemovedScoringCatalogKey(env, props);
+        // The same catalog as the demo (#204).
         String droneCatalog = Settings.raw(env, props, "SWARM_DRONE_CATALOG",
                 "swarm.drone-catalog").orElse(Settings.DEFAULT_DRONE_CATALOG);
         Optional<Vector3D> wreckPosition = Settings.raw(env, props, "SWARM_SCORING_WRECK",

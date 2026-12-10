@@ -480,7 +480,8 @@ class JsonDroneCatalogRepositoryTest {
 
             // One name means one thing (#204): the demo drones keep the look of the live demo,
             // 5 m/s and a 10 m detection reach, under names of their own.
-            DroneSpecification sideScan = catalog.specification("demo-side-scan-drone");
+            // The live demo starts with Settings.DEMO_DRONE_MODEL: the catalog must hold it.
+            DroneSpecification sideScan = catalog.specification(Settings.DEMO_DRONE_MODEL);
             DroneSpecification hovering = catalog.specification("demo-hovering-drone");
             assertThat(sideScan.cruiseSpeedMetersPerSecond()).isEqualTo(5.0);
             assertThat(sideScan.searchSensor()).isInstanceOf(SearchSensor.SideScanSonar.class);

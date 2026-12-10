@@ -702,6 +702,23 @@ class SimulationTest {
             }
 
             @Test
+            void stoppedHoveringDrone_seesTheWreckInFrontOfIt() {
+                // A drone always points somewhere: a 4-thruster drone that stands still, facing
+                // East, sees the wreck 30 m ahead in its fan.
+                Simulation withHit = new Simulation(world, STAND_STILL, new Random(1L),
+                        LossRiskLevel.NONE, new Random(0L), drawingAlways(0.0), true,
+                        EndConditions.never(), new FreeFlightOperations());
+                Target target = new Target(TARGET_POSITION, withHit.clock());
+                world.setTarget(target);
+                world.addAgent(new Agent(UUID.randomUUID(), TestDrones.scoringHoveringDrone(),
+                        TARGET_POSITION.add(new Vector3D(-30, 0, 0)), Vector3D.ZERO));
+
+                withHit.step(1.0);
+
+                assertTrue(target.isFound());
+            }
+
+            @Test
             void newTarget_startsNewLooks() {
                 // Live demo: the operator places a new wreck where a drone already looks.
                 int[] drawCount = {0};
@@ -1196,7 +1213,7 @@ class SimulationTest {
             withoutWreck.step(1.0);
             for (int index = 0; index < drones.size(); index++) {
                 Agent drone = drones.get(index);
-                DronePose end = DronePose.of(drone.position(), drone.velocity());
+                DronePose end = new DronePose(drone.position(), Math.atan2(drone.velocity().z(), drone.velocity().x()));
                 Vector3D justBehind = drone.position()
                         .subtract(end.headingDirection().scale(0.001));
                 double chance = SensorDetection.chance(

@@ -406,13 +406,7 @@ public final class Simulation {
         sensorLooks.keySet().retainAll(agents.stream().map(Agent::id).collect(Collectors.toSet()));
         for (Agent agent : agents) {
             Vector3D startPosition = positionsBeforeMove.getOrDefault(agent.id(), agent.position());
-            Optional<DronePose> endPose =
-                    DronePose.afterStep(startPosition, agent.position(), agent.velocity());
-            if (endPose.isEmpty()) {
-                sensorLooks.remove(agent.id());
-                continue;
-            }
-            DronePose end = endPose.get();
+            DronePose end = new DronePose(agent.position(), operations.headingOf(agent));
             SearchSensor sensor = agent.specification().searchSensor();
             double chanceNow = SensorDetection.chance(sensor, startPosition, end, target.position());
             if (chanceNow == 0.0) {

@@ -95,7 +95,7 @@ class DropDiveAndAscentTest {
         Agent drone = withoutWreck.world().agents().getFirst();
         Vector3D start = drone.position();
         withoutWreck.step(STEP);
-        DronePose end = DronePose.of(drone.position(), drone.velocity());
+        DronePose end = new DronePose(drone.position(), Math.atan2(drone.velocity().z(), drone.velocity().x()));
         Vector3D toTheLeft = end.leftDirection().scale(25.0);
         Vector3D justBehind = end.headingDirection().scale(-0.001);
         Vector3D underTheDrone = new Vector3D(drone.position().x(), -115, drone.position().z());

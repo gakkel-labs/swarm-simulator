@@ -113,6 +113,16 @@ class SensorDetectionTest {
         }
 
         @Test
+        void chance_droneThatMovesBackwards_stillCrossesTheWreck() {
+            // Pushed back by a wall, the drone goes East while it points West: its beam still
+            // went over the wreck.
+            double chance = SensorDetection.chance(
+                    sonar, at(0.0, 0.0), poseAt(2.0, 0.0, WEST), wreckAt(1.0, 25.0));
+
+            assertThat(chance).isEqualTo(0.9);
+        }
+
+        @Test
         void chance_droneThatOnlyTurns_isZero() {
             // A turn on the spot sweeps the beam over the wreck, but no strip of seabed went
             // under the drone: the beam must cross the wreck by a move of the drone.

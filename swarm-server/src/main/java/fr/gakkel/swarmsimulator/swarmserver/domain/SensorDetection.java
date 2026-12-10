@@ -66,13 +66,14 @@ public final class SensorDetection {
     }
 
     // Both ends of the step are measured along the end heading: only a move of the drone, not a
-    // turn, takes the beam across the wreck.
+    // turn, takes the beam across the wreck. The move may go backwards (pushed back by a wall):
+    // the beam still went over the wreck.
     private static double sideScanChance(SearchSensor.SideScanSonar sonar, Vector3D startPosition,
                                          DronePose end, Vector3D wreck) {
         DronePose start = new DronePose(startPosition, end.headingRadians());
         boolean aheadAtStart = alongTrackMeters(start, wreck) > 0;
-        boolean reachedAtEnd = alongTrackMeters(end, wreck) <= 0;
-        if (!(aheadAtStart && reachedAtEnd)) {
+        boolean aheadAtEnd = alongTrackMeters(end, wreck) > 0;
+        if (aheadAtStart == aheadAtEnd) {
             return 0.0;
         }
         double sideMeters = Math.abs(acrossTrackMeters(end, wreck));

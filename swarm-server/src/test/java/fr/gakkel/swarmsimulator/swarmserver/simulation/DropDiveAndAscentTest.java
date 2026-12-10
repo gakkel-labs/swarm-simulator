@@ -89,7 +89,7 @@ class DropDiveAndAscentTest {
         Simulation withoutWreck = create(Scenario.withoutWreck(42L));
         stepUntil(withoutWreck, EARLY_SEARCH_SECONDS);
         Agent drone = withoutWreck.world().agents().getFirst();
-        DronePose start = DronePose.of(drone.position(), drone.velocity());
+        Vector3D start = drone.position();
         withoutWreck.step(STEP);
         DronePose end = DronePose.of(drone.position(), drone.velocity());
         Vector3D toTheLeft = end.leftDirection().scale(25.0);

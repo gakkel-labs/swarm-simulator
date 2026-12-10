@@ -38,7 +38,7 @@ un adaptateur base de données pourra prendre sa place sans changer le domaine n
 
 | Fichier | Valeurs | Utilisé par |
 |---|---|---|
-| `swarm-server/src/main/resources/drone-catalog-demo.json` | la démo en direct : 5 m/s, une portée de capteur de 10 m (sans nadir, une chance de détection de 1), pour `side-scan-drone` comme pour `hovering-drone` | le serveur par défaut : la démo Unity reste la même qu'avant |
+| `swarm-server/src/main/resources/drone-catalog-demo.json` | la démo en direct : 5 m/s, une portée de capteur de 10 m (sans nadir, une chance de détection de 1), pour `side-scan-drone` comme pour `hovering-drone` | le serveur par défaut. Depuis #179, un drone de la démo doit passer à côté de l'épave, à moins de 10 m en hauteur, pour la voir |
 | `swarm-server/src/main/resources/drone-catalog-scoring.json` | `side-scan-drone` (ADR-0011 et ADR-0014) : une torpille, 1,5 m/s, sonar latéral 50 m de chaque côté, 16 h, plongée 1,0 m/s, remontée 1,5 m/s. `hovering-drone` (#196) : un petit drone à 4 propulseurs qui tourne sur place, 1,0 m/s, sonar frontal imageur 120 m, 6 h, 1 000 m. Et le porte-drones `swarm-carrier` | les simulations d'un scoring (profil `scoring`, #177), puis l'optimiseur |
 
 Les deux fichiers utilisent **les mêmes noms de modèles** : une configuration de flotte s'écrit de
@@ -234,10 +234,12 @@ elles vont plus vite et tiennent 16 h au lieu de 6 h.
 
 Depuis #179, le moteur utilise la vraie forme de chaque capteur. Le sonar latéral voit deux
 bandes de 35 m (de 15 à 50 m de chaque côté) et rien dans le trou du nadir. Le sonar frontal
-imageur voit un éventail de 130° devant le drone, jusqu'à 120 m, et rien derrière. Chaque capteur
-donne à l'épave une chance par regard, tirée de sa courbe de détection : une chance quand le
-faisceau du sonar latéral passe sur l'épave, une chance quand l'épave entre dans l'éventail. Le
-tirage vient de la graine du scénario. Une épave peut maintenant être manquée, comme en mer.
+imageur voit un éventail de 130° devant le drone, jusqu'à 120 m, et rien derrière. Une épave plus
+bas que la portée du capteur sous le drone n'est pas vue. Chaque capteur donne à l'épave une chance
+par regard, tirée de sa courbe de détection : une chance quand le faisceau du sonar latéral passe
+sur l'épave, et une chance tant que l'épave reste dans l'éventail (la meilleure chance de ce
+regard). Le tirage vient de la graine du scénario. Une épave peut maintenant être manquée, comme
+en mer.
 
 Voir l'[ADR-0014](adr/0014-drop-dive-ascent-and-recovery.fr.md).
 
@@ -245,9 +247,8 @@ Voir l'[ADR-0014](adr/0014-drop-dive-ascent-and-recovery.fr.md).
 
 La démo en direct utilise la vitesse de croisière (la vitesse max de chaque drone) et le capteur
 de recherche : sa forme, le trou du nadir, l'ouverture et la courbe de détection (#179). Un
-scoring utilise aussi les
-vitesses de plongée et de remontée, la vitesse de virage max, l'altitude de travail, la
-profondeur max, l'autonomie et sa réserve d'énergie, les temps de mise à l'eau et de
-récupération, et la capacité et les postes du porte-drones (ADR-0014). Les autres valeurs sont
+scoring utilise aussi les vitesses de plongée et de remontée, la vitesse de virage max,
+l'altitude de travail, la profondeur max, l'autonomie et sa réserve d'énergie, les temps de mise à
+l'eau et de récupération, et la capacité et les postes du porte-drones (ADR-0014). Les autres valeurs sont
 prêtes pour les issues suivantes : suivi du fond, faux contacts (#189), voisins par le modem
 acoustique, sonar frontal (ADR-0011).

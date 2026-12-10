@@ -1,20 +1,21 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain;
 
 /**
- * The chance that a drone's search sensor detects the wreck during one step (#179, ADR-0011).
+ * The chance that a drone's search sensor sees the wreck at the end of one step (#179,
+ * ADR-0011).
  *
  * <p>A domain service: the rule needs the sensor, the drone and the wreck together, so it fits in
- * none of them alone. Distances are taken on the horizontal plane, as on the swath drawings of
- * ADR-0011: the seabed is flat in Step 2.
- *
- * <p>Each sensor gives one chance per look, not one per step, so the result does not depend on
- * the length of a step:
+ * none of them alone. Distances to the side and ahead are taken on the horizontal plane, as on the
+ * swath drawings of ADR-0011: the seabed is flat in Step 2. The wreck must also be within the
+ * sensor range in height: a drone high in the water column sees nothing on the seabed.
  *
  * <ul>
- *   <li>side-scan sonar: the beam is a line across the drone; the wreck gets a chance in the step
- *       where this line crosses it, from the band of the catalog (nadir gap, range, curve);
- *   <li>forward imaging sonar: a fan in front of the drone; the wreck gets a chance in the step
- *       where it comes into the fan, by a move or a turn of the drone.
+ *   <li>side-scan sonar: the beam is a line across the drone. The wreck has a chance in the step
+ *       where the drone's move takes this line over it, from the band of the catalog (nadir gap,
+ *       range, curve). A turn on the spot is not a pass: no seabed went under the drone;
+ *   <li>forward imaging sonar: a fan in front of the drone. The wreck has a chance in every step
+ *       it is in the fan, from the curve at its distance. {@link SensorLook} turns these steps
+ *       into one chance per look.
  * </ul>
  */
 public final class SensorDetection {
@@ -26,21 +27,28 @@ public final class SensorDetection {
     }
 
     /**
-     * The chance that the sensor detects the wreck during the step from {@code start} to
-     * {@code end}: 0 when the wreck got no new look in this step.
+     * The chance that the sensor sees the wreck when the drone moved from {@code startPosition}
+     * to {@code end} in this step: 0 when the wreck is out of its sight.
      */
     public static double chance(
-            SearchSensor sensor, DronePose start, DronePose end, Vector3D wreckPosition) {
+            SearchSensor sensor, Vector3D startPosition, DronePose end, Vector3D wreckPosition) {
+        double heightGapMeters = Math.abs(wreckPosition.y() - end.position().y());
+        if (heightGapMeters > sensor.maxRangeMeters()) {
+            return 0.0;
+        }
         return switch (sensor) {
             case SearchSensor.SideScanSonar sideScan ->
-                    sideScanChance(sideScan, start, end, wreckPosition);
+                    sideScanChance(sideScan, startPosition, end, wreckPosition);
             case SearchSensor.ForwardImagingSonar forward ->
-                    forwardImagingChance(forward, start, end, wreckPosition);
+                    forwardImagingChance(forward, end, wreckPosition);
         };
     }
 
-    private static double sideScanChance(
-            SearchSensor.SideScanSonar sonar, DronePose start, DronePose end, Vector3D wreck) {
+    // Both ends of the step are measured along the end heading: only a move of the drone, not a
+    // turn, takes the beam across the wreck.
+    private static double sideScanChance(SearchSensor.SideScanSonar sonar, Vector3D startPosition,
+                                         DronePose end, Vector3D wreck) {
+        DronePose start = new DronePose(startPosition, end.headingRadians());
         boolean aheadAtStart = alongTrackMeters(start, wreck) > 0;
         boolean reachedAtEnd = alongTrackMeters(end, wreck) <= 0;
         if (!(aheadAtStart && reachedAtEnd)) {
@@ -51,21 +59,17 @@ public final class SensorDetection {
                 sideMeters, sonar.nadirHalfWidthMeters(), sonar.rangePerSideMeters());
     }
 
-    private static double forwardImagingChance(
-            SearchSensor.ForwardImagingSonar sonar, DronePose start, DronePose end, Vector3D wreck) {
-        if (isInFan(sonar, start, wreck) || !isInFan(sonar, end, wreck)) {
+    private static double forwardImagingChance(SearchSensor.ForwardImagingSonar sonar,
+                                               DronePose end, Vector3D wreck) {
+        double distanceMeters = horizontalOffset(end, wreck).magnitude();
+        if (distanceMeters > sonar.rangeMeters() || !isInFan(sonar, end, wreck, distanceMeters)) {
             return 0.0;
         }
-        return sonar.detectionCurve().chanceAt(
-                horizontalDistanceMeters(end, wreck), 0.0, sonar.rangeMeters());
+        return sonar.detectionCurve().chanceAt(distanceMeters, 0.0, sonar.rangeMeters());
     }
 
-    private static boolean isInFan(
-            SearchSensor.ForwardImagingSonar sonar, DronePose pose, Vector3D wreck) {
-        double distanceMeters = horizontalDistanceMeters(pose, wreck);
-        if (distanceMeters > sonar.rangeMeters()) {
-            return false;
-        }
+    private static boolean isInFan(SearchSensor.ForwardImagingSonar sonar, DronePose pose,
+                                   Vector3D wreck, double distanceMeters) {
         if (distanceMeters == 0.0) {
             return true;
         }
@@ -89,9 +93,5 @@ public final class SensorDetection {
     private static Vector3D horizontalOffset(DronePose pose, Vector3D wreck) {
         Vector3D offset = wreck.subtract(pose.position());
         return new Vector3D(offset.x(), 0, offset.z());
-    }
-
-    private static double horizontalDistanceMeters(DronePose pose, Vector3D wreck) {
-        return horizontalOffset(pose, wreck).magnitude();
     }
 }

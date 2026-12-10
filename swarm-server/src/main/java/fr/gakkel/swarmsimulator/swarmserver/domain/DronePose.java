@@ -15,7 +15,11 @@ public record DronePose(Vector3D position, double headingRadians) {
         Objects.requireNonNull(position, "position");
     }
 
-    /** The pose of a drone that points where it goes: the heading of its horizontal velocity. */
+    /**
+     * The pose of a drone that points where it goes: the heading of its horizontal velocity. A
+     * drone with no horizontal speed (diving, or stopped) gets a heading of 0, East: it points
+     * nowhere in particular. In the search phase a drone always moves at its cruise speed.
+     */
     public static DronePose of(Vector3D position, Vector3D velocity) {
         return new DronePose(position, Math.atan2(velocity.z(), velocity.x()));
     }

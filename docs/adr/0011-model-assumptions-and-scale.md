@@ -10,8 +10,9 @@ Partly superseded by [ADR-0014](0014-drop-dive-ascent-and-recovery.md): dive and
 Note (2026-12-10): the engine now detects the wreck with the shape of each search sensor (#179).
 The side-scan band, nadir gap and detection curve come from the drone catalog. The chance is
 drawn once per pass of the beam over the wreck, from its own stream of the scenario seed. The
-forward imaging sonar of the small 4-thruster drone (#196) uses a fan in front of the drone, with one draw
-when the wreck comes into it. Coverage is computed in #133. False contacts come in #189.
+forward imaging sonar of the small 4-thruster drone (#196) sees a fan in front of the drone. While
+the wreck stays in the fan, the sensor has one chance in all: the best chance of this look, drawn
+step by step. Coverage is computed in #133. False contacts come in #189.
 
 ## Context
 Step 2 scores fleet configurations by their mission success probability (#82). Before we score

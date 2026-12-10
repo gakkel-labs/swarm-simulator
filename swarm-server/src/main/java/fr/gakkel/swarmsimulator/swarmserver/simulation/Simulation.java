@@ -17,6 +17,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.Scenario;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SensorDetection;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SensorLook;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationClock;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.DroneLost;
@@ -84,6 +85,8 @@ public final class Simulation {
     private final SimulationClock clock = new SimulationClock();
     private final List<PendingRespawn> pendingRespawns = new ArrayList<>();
     private final List<UUID> lostDroneIds = new ArrayList<>();
+    // The drones whose search sensor is looking at the wreck now (SensorLook), by drone id.
+    private final Map<UUID, SensorLook> sensorLooks = new HashMap<>();
     private RunEnded runEnd;
     private OptionalDouble estimatedMissionEnd = OptionalDouble.empty();
 
@@ -307,7 +310,8 @@ public final class Simulation {
         }
         List<SimulationEvent> events = new ArrayList<>();
         operations.beforeMove(world, clock.elapsedSeconds(), stepSeconds, events);
-        Map<UUID, DronePose> posesBeforeMove = posesIfTheWreckIsStillToFind();
+        Target target = world.target();
+        Map<UUID, Vector3D> positionsBeforeMove = positionsIfStillToFind(target);
         operations.move(world, searchPattern, stepSeconds);
         clock.advance(stepSeconds);
         operations.afterMove(world, clock.elapsedSeconds(), events);
@@ -315,8 +319,9 @@ public final class Simulation {
         huntWithPredator(stepSeconds, events);
         // Only the drones still in the world, and whose sensor works: a drone lost in this step,
         // or still diving, cannot report the target.
-        checkTargetDetection(world.agents().stream().filter(operations::canDetect).toList(),
-                posesBeforeMove, events);
+        checkTargetDetection(target,
+                world.agents().stream().filter(operations::canDetect).toList(),
+                positionsBeforeMove, events);
         respawnDronesWhoseDelayIsOver(events);
         checkEndConditions(events);
         return List.copyOf(events);
@@ -367,37 +372,43 @@ public final class Simulation {
         }
     }
 
-    // Where each drone is and where it points before it moves: the sensor needs both ends of the
-    // step. Nothing to keep when there is no wreck left to find, as in the golden master run.
-    private Map<UUID, DronePose> posesIfTheWreckIsStillToFind() {
-        Target target = world.target();
+    // Where each drone is before it moves: the side-scan beam needs both ends of the step.
+    // Nothing to keep when there is no wreck left to find, as in the golden master run.
+    private Map<UUID, Vector3D> positionsIfStillToFind(Target target) {
         if (target == null || target.isFound()) {
             return Map.of();
         }
-        Map<UUID, DronePose> poses = new HashMap<>();
+        Map<UUID, Vector3D> positions = new HashMap<>();
         for (Agent agent : world.agents()) {
-            poses.put(agent.id(), DronePose.of(agent.position(), agent.velocity()));
+            positions.put(agent.id(), agent.position());
         }
-        return poses;
+        return positions;
     }
 
-    // The search sensor of each drone gets one chance per look at the wreck (SensorDetection).
-    // A chance below 1 is drawn from the detection stream, one draw per chance, in the sorted
-    // order of the world (ADR-0010): the same seed finds or misses the wreck at the same time.
-    // A drone that entered the world in this step has no pose before the move: no look yet.
-    private void checkTargetDetection(List<Agent> agents, Map<UUID, DronePose> posesBeforeMove,
+    // The search sensor of each drone has a chance to see the wreck in this step
+    // (SensorDetection), and each look of a sensor gives one chance in all (SensorLook). Every
+    // positive chance is drawn from the detection stream, one draw per drone, in the sorted order
+    // of the world (ADR-0010): the same seed finds or misses the wreck at the same time. A drone
+    // that entered the world in this step has no start position: its beam has not moved yet.
+    private void checkTargetDetection(Target target, List<Agent> agents,
+                                      Map<UUID, Vector3D> positionsBeforeMove,
                                       List<SimulationEvent> events) {
-        Target target = world.target();
         if (target == null || target.isFound()) return;
+        // A drone that stopped searching (lost, coming up) ends its look.
+        sensorLooks.keySet().retainAll(agents.stream().map(Agent::id).toList());
         for (Agent agent : agents) {
-            DronePose start = posesBeforeMove.get(agent.id());
-            if (start == null) {
+            Vector3D startPosition = positionsBeforeMove.getOrDefault(agent.id(), agent.position());
+            DronePose end = DronePose.of(agent.position(), agent.velocity());
+            double chanceNow = SensorDetection.chance(
+                    agent.specification().searchSensor(), startPosition, end, target.position());
+            if (chanceNow == 0.0) {
+                sensorLooks.remove(agent.id());
                 continue;
             }
-            DronePose end = DronePose.of(agent.position(), agent.velocity());
-            double chance = SensorDetection.chance(
-                    agent.specification().searchSensor(), start, end, target.position());
-            if (chance > 0 && detectionRandom.nextDouble() < chance) {
+            SensorLook look = sensorLooks.getOrDefault(agent.id(), SensorLook.NONE);
+            double chanceToDraw = look.chanceToDrawNow(chanceNow);
+            sensorLooks.put(agent.id(), look.seeing(chanceNow));
+            if (chanceToDraw > 0 && detectionRandom.nextDouble() < chanceToDraw) {
                 target.markFound(agent.id().toString());
                 events.add(new TargetDetected(agent.id(), clock.elapsedSeconds()));
                 break;

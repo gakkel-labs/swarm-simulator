@@ -671,6 +671,35 @@ class SimulationTest {
             void drawOverTheChance_missesTheTarget() {
                 assertFalse(runOnePassWithDraw(0.91).isFound(), "a missed wreck, as at sea");
             }
+
+            @Test
+            void wreckStayingInTheFan_isDrawnOnceForTheWholeLook() {
+                // A small 4-thruster drone creeping toward a wreck 30 m ahead: the wreck stays in
+                // the flat part of its fan for 10 steps, which make one look and one draw.
+                int[] drawCount = {0};
+                Random countingMisses = new Random() {
+                    @Override
+                    public double nextDouble() {
+                        drawCount[0]++;
+                        return 0.95;
+                    }
+                };
+                Simulation withCount = new Simulation(world, STAND_STILL, new Random(1L),
+                        LossRiskLevel.NONE, new Random(0L), countingMisses, true,
+                        EndConditions.never(), new FreeFlightOperations());
+                Target target = new Target(TARGET_POSITION, withCount.clock());
+                world.setTarget(target);
+                DroneSpecification hoveringDrone = TestDrones.scoringHoveringDrone();
+                world.addAgent(new Agent(UUID.randomUUID(), hoveringDrone,
+                        TARGET_POSITION.add(new Vector3D(-30, 0, 0)), new Vector3D(0.5, 0, 0)));
+
+                for (int step = 0; step < 10; step++) {
+                    withCount.step(1.0);
+                }
+
+                assertFalse(target.isFound());
+                assertEquals(1, drawCount[0]);
+            }
         }
     }
 
@@ -1137,9 +1166,7 @@ class SimulationTest {
         private static Vector3D onTheFirstMoveOfADrone() {
             Simulation withoutWreck = createMissionRun(Scenario.withoutWreck(42L), 60);
             List<Agent> drones = withoutWreck.world().agents();
-            List<DronePose> starts = drones.stream()
-                    .map(drone -> DronePose.of(drone.position(), drone.velocity()))
-                    .toList();
+            List<Vector3D> starts = drones.stream().map(Agent::position).toList();
             withoutWreck.step(1.0);
             for (int index = 0; index < drones.size(); index++) {
                 Agent drone = drones.get(index);

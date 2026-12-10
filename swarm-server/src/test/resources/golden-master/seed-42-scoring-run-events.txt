@@ -1,0 +1,5 @@
+DroneLaunched[droneId=ba419d35-0dfe-4af7-aee7-bbe10c45c028, atSeconds=120.0]
+DroneLaunched[droneId=46ee9d82-b52c-456d-aa61-6abe17610c9a, atSeconds=240.0]
+DroneLaunched[droneId=5e688e99-61b3-4c88-8697-6cf7b0bfbe20, atSeconds=360.0]
+TargetDetected[droneId=5e688e99-61b3-4c88-8697-6cf7b0bfbe20, atSeconds=505.0]
+RunEnded[reason=TARGET_DETECTED, atSeconds=505.0]

@@ -25,6 +25,10 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -340,6 +344,43 @@ class DropDiveAndAscentTest {
         SimulationResult second = create(wreck).runToEnd(STEP);
 
         assertThat(first).isEqualTo(second);
+    }
+
+    @Nested
+    class GoldenMaster {
+
+        /**
+         * Golden master of a scoring run with a wreck (#179): every event of the run with seed 42,
+         * one per line. The first drone's beam passes over this wreck at 260 s with a chance of
+         * about 0.51 and misses it; a later pass finds it. The file pins the moves, the shape of
+         * the sensor and the draws of the detection stream. If a line changes, find why before
+         * updating the file.
+         */
+        private static final String SEED_42_SCORING_RUN =
+                "/golden-master/seed-42-scoring-run-events.txt";
+        private static final Vector3D MISSED_THEN_FOUND_WRECK = new Vector3D(940, -115, 1040);
+
+        @Test
+        void create_seed42WithAWreck_givesTheRecordedEvents() {
+            Scenario wreck = Scenario.withWreckAt(MISSED_THEN_FOUND_WRECK, 42L);
+
+            SimulationResult result = create(wreck).runToEnd(STEP);
+
+            // A list, not a hash: a failure shows which event changed.
+            List<String> events = result.events().stream().map(Object::toString).toList();
+            assertThat(events).containsExactlyElementsOf(readLines(SEED_42_SCORING_RUN));
+        }
+
+        private static List<String> readLines(String resource) {
+            try (InputStream input = DropDiveAndAscentTest.class.getResourceAsStream(resource)) {
+                if (input == null) {
+                    throw new IllegalStateException("missing resource " + resource);
+                }
+                return new String(input.readAllBytes(), StandardCharsets.UTF_8).lines().toList();
+            } catch (IOException exception) {
+                throw new UncheckedIOException(exception);
+            }
+        }
     }
 
     @Nested

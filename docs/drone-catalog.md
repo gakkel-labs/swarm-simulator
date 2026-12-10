@@ -16,16 +16,16 @@ A **fleet configuration** picks models from the catalog by name, with a count fo
 can mix several models, for example 6 drones with a side-scan sonar and 4 faster drones.
 
 ```
-drone-catalog.json ──read by──> JsonDroneCatalogRepository (adapter)
+drone-catalog.json ───────read by──> JsonDroneCatalogRepository (adapter)
                                               │
                                               ▼
                                   DroneCatalog (domain)
                                   model name -> DroneSpecification
                                               │  unknown model => clear refusal
                                               ▼
-SWARM_FLEET="side-scan-drone:6,fast-drone:4" ──> FleetConfiguration
-                                                  [ DroneGroup(specification, 6),
-                                                    DroneGroup(specification, 4) ]
+SWARM_FLEET="demo-side-scan-drone:6,demo-hovering-drone:4" ──> FleetConfiguration
+                                                               [ DroneGroup(specification, 6),
+                                                                 DroneGroup(specification, 4) ]
 ```
 
 The domain only knows the `DroneCatalogRepository` interface (a *port*). Today a JSON file is
@@ -60,14 +60,19 @@ scored drone. Matching the demo to the real scale belongs to
 | `SWARM_DRONE_CATALOG` | `swarm.drone-catalog` | `classpath:drone-catalog.json` |
 | `SWARM_FLEET` | `swarm.fleet` | unset: `SWARM_AGENT_COUNT` drones of the model `demo-side-scan-drone` |
 
-- The live demo and the scoring read the catalog set by `SWARM_DRONE_CATALOG`. The old key
-  `SWARM_SCORING_DRONE_CATALOG` stops a scoring with a message that names the new one.
-
+- The live demo and the scoring read the catalog set by `SWARM_DRONE_CATALOG`: changing it for
+  one changes it for the other. The old key `SWARM_SCORING_DRONE_CATALOG` stops a scoring with a
+  message that names the new one.
 - `classpath:name.json` reads a file inside the jar. Any other value is a **file path**: copy a
-  catalog, add a model, and point `SWARM_DRONE_CATALOG` to it. No rebuild.
-- `SWARM_FLEET` is `model:count,model:count`, for example `side-scan-drone:6,fast-drone:4`.
+  catalog, add a model, and point `SWARM_DRONE_CATALOG` to it. No rebuild. Without
+  `SWARM_FLEET`, the live demo needs the model `demo-side-scan-drone` in that catalog; a scoring
+  needs the drone carrier it names.
+- A scoring can use a `demo-` model, for a quick try. Its score then says nothing about a real
+  drone: score the models of the ADRs.
+- `SWARM_FLEET` is `model:count,model:count`, for example `demo-side-scan-drone:6,demo-hovering-drone:4`.
 - A model missing from the catalog stops the start with a clear message:
-  `Unknown drone model 'x'. Known models: side-scan-drone`.
+  `Unknown drone model 'x'. Known models: side-scan-drone, hovering-drone, demo-side-scan-drone,
+  demo-hovering-drone`.
 - A wrong value in the catalog also stops the start, and the message names the file, the model
   and the field, for example
   `drone-catalog.json: drone 'fast-drone': missing number 'movement.cruiseSpeedMetersPerSecond'`.
@@ -184,8 +189,8 @@ turn rate is enough to turn on the spot. The idea is kept for later (#120).
 
 ### Drone carriers
 
-The list `droneCarriers` is optional: a catalog for the live demo alone needs none. A scoring names its
-drone carrier with `SWARM_SCORING_DRONE_CARRIER`, and stops if the fleet has more drones than the
+The list `droneCarriers` is optional: a catalog for the live demo alone needs none. A scoring
+names its drone carrier with `SWARM_SCORING_DRONE_CARRIER`, and stops if the fleet has more drones than the
 drone carrier holds.
 
 | Field | Meaning |

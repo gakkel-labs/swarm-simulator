@@ -236,7 +236,7 @@ SWARM_SEED=12345 SWARM_AGENT_COUNT=40 mvn -pl swarm-server exec:java -Dexec.main
 |----------|-----------|--------|------|
 | `SWARM_PORT` | `swarm.port` | `50051` | Port d'écoute gRPC |
 | `SWARM_AGENT_COUNT` | `swarm.agent-count` | `20` | Nombre de drones `demo-side-scan-drone` dans l'essaim, si `SWARM_FLEET` n'est pas donné |
-| `SWARM_FLEET` | `swarm.fleet` | (vide) | Modèles de drones et leur nombre, par exemple `side-scan-drone:6,fast-drone:4` |
+| `SWARM_FLEET` | `swarm.fleet` | (vide) | Modèles de drones et leur nombre, par exemple `demo-side-scan-drone:6,demo-hovering-drone:4` |
 | `SWARM_DRONE_CATALOG` | `swarm.drone-catalog` | `classpath:drone-catalog.json` | Le [catalogue de drones](docs/drone-catalog.fr.md), le même pour la démo en direct et le scoring : un chemin de fichier, ou `classpath:` pour un fichier du jar |
 | `SWARM_DEMO_SEARCH_AREA_WIDTH` | `swarm.demo.search-area.width` | `100` | Démo en direct : taille de la zone de recherche vers l'Est (m) |
 | `SWARM_DEMO_SEARCH_AREA_LENGTH` | `swarm.demo.search-area.length` | `50` | Démo en direct : taille de la zone de recherche vers le Nord (m) |

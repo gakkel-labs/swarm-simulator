@@ -54,8 +54,8 @@ final class FreeFlightOperations implements DroneOperations {
                     agent.specification().cruiseSpeedMetersPerSecond());
             Vector3D newPosition = agent.position().add(newVelocity.scale(stepSeconds));
             // The drone points where it flies, before a wall or an obstacle stops it.
-            if (Math.hypot(newVelocity.x(), newVelocity.z()) > NO_HORIZONTAL_SPEED) {
-                headings.put(agent.id(), Math.atan2(newVelocity.z(), newVelocity.x()));
+            if (StrictMath.hypot(newVelocity.x(), newVelocity.z()) > NO_HORIZONTAL_SPEED) {
+                headings.put(agent.id(), StrictMath.atan2(newVelocity.z(), newVelocity.x()));
             }
             for (Obstacle obstacle : world.obstacles()) {
                 Simulation.ObstacleCollision collision =
@@ -89,8 +89,8 @@ final class FreeFlightOperations implements DroneOperations {
         }
         // A drone not moved yet: its velocity, or East (the demo draws no heading).
         Vector3D velocity = agent.velocity();
-        if (Math.hypot(velocity.x(), velocity.z()) > NO_HORIZONTAL_SPEED) {
-            return Math.atan2(velocity.z(), velocity.x());
+        if (StrictMath.hypot(velocity.x(), velocity.z()) > NO_HORIZONTAL_SPEED) {
+            return StrictMath.atan2(velocity.z(), velocity.x());
         }
         return 0.0;
     }

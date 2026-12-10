@@ -28,7 +28,7 @@ public enum LossRiskLevel {
     LossRiskLevel(double lossProbabilityPerDay) {
         this.lossProbabilityPerDay = lossProbabilityPerDay;
         // log1p(-p) = ln(1 - p), precise even when p is tiny.
-        this.lossRatePerSecond = -Math.log1p(-lossProbabilityPerDay) / SECONDS_PER_DAY;
+        this.lossRatePerSecond = -StrictMath.log1p(-lossProbabilityPerDay) / SECONDS_PER_DAY;
     }
 
     /** The chance of losing one drone during 24 h of diving, between 0 and 1. */
@@ -47,7 +47,7 @@ public enum LossRiskLevel {
             throw new IllegalArgumentException(
                     "duration must be zero or positive, got " + seconds);
         }
-        return -Math.expm1(-lossRatePerSecond * seconds);
+        return -StrictMath.expm1(-lossRatePerSecond * seconds);
     }
 
     /** Reads a level from a setting value such as {@code medium}; case and spaces are ignored. */

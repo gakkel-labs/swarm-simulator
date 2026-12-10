@@ -98,7 +98,7 @@ public final class BoidsRules {
             if (distance < MIN_SEPARATION_DISTANCE || gap >= avoidanceRadius) continue;
 
             double normalizedGap = Math.max(gap, 0) / avoidanceRadius;
-            double strength = Math.exp(-OBSTACLE_FALLOFF * normalizedGap);
+            double strength = StrictMath.exp(-OBSTACLE_FALLOFF * normalizedGap);
             total = total.add(delta.scale(strength / distance));  // delta/distance is the unit direction
         }
         return total;

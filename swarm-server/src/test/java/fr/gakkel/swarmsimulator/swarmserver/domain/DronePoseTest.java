@@ -20,4 +20,13 @@ class DronePoseTest {
 
         assertThat(pose.headingRadians()).isCloseTo(Math.PI, within(1e-12));
     }
+
+    @Test
+    void directions_droneHeadingEast_pointEastAndNorth() {
+        DronePose pose = new DronePose(Vector3D.ZERO, 0.0);
+
+        assertThat(pose.headingDirection()).isEqualTo(new Vector3D(1.0, 0.0, 0.0));
+        assertThat(pose.leftDirection().x()).isCloseTo(0.0, within(1e-12));
+        assertThat(pose.leftDirection().z()).isEqualTo(1.0);
+    }
 }

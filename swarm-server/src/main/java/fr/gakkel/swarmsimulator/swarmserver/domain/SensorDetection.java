@@ -77,19 +77,21 @@ public final class SensorDetection {
 
     /** How far ahead of the drone the wreck is, along its heading (negative: behind). */
     private static double alongTrackMeters(DronePose pose, Vector3D wreck) {
-        double toEast = wreck.x() - pose.position().x();
-        double toNorth = wreck.z() - pose.position().z();
-        return toEast * Math.cos(pose.headingRadians()) + toNorth * Math.sin(pose.headingRadians());
+        return horizontalOffset(pose, wreck).dot(pose.headingDirection());
     }
 
     /** How far to the side of the drone's track the wreck is (left positive, right negative). */
     private static double acrossTrackMeters(DronePose pose, Vector3D wreck) {
-        double toEast = wreck.x() - pose.position().x();
-        double toNorth = wreck.z() - pose.position().z();
-        return toNorth * Math.cos(pose.headingRadians()) - toEast * Math.sin(pose.headingRadians());
+        return horizontalOffset(pose, wreck).dot(pose.leftDirection());
+    }
+
+    /** From the drone to the wreck, on the horizontal plane: the seabed is flat in Step 2. */
+    private static Vector3D horizontalOffset(DronePose pose, Vector3D wreck) {
+        Vector3D offset = wreck.subtract(pose.position());
+        return new Vector3D(offset.x(), 0, offset.z());
     }
 
     private static double horizontalDistanceMeters(DronePose pose, Vector3D wreck) {
-        return Math.hypot(wreck.x() - pose.position().x(), wreck.z() - pose.position().z());
+        return horizontalOffset(pose, wreck).magnitude();
     }
 }

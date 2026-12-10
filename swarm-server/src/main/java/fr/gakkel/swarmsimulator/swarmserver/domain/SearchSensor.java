@@ -17,8 +17,8 @@ public sealed interface SearchSensor {
 
     /**
      * How far from the drone the sensor can detect something, in meters: one side of a side-scan
-     * sonar, the range of a forward imaging sonar. The engine still detects in a sphere of this
-     * radius; the real shape of each sensor comes with its own issue.
+     * sonar, the range of a forward imaging sonar. The shape of what each sensor sees, and the
+     * chance it detects the wreck there, are in {@link SensorDetection} (#179).
      */
     double maxRangeMeters();
 

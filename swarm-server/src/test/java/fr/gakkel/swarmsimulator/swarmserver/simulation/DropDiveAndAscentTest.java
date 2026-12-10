@@ -3,6 +3,7 @@ package fr.gakkel.swarmsimulator.swarmserver.simulation;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Agent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DronePose;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EndConditions;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
@@ -11,6 +12,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Scenario;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SensorDetection;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.AscentStarted;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.DroneLaunched;
@@ -72,6 +74,32 @@ class DropDiveAndAscentTest {
             events.addAll(simulation.step(STEP));
         }
         return events;
+    }
+
+    /** When the first drone has searched for 10 s: the second one is still on board. */
+    private static final double EARLY_SEARCH_SECONDS = LAUNCH_SECONDS + DIVE_SECONDS + 10.0;
+
+    /**
+     * A wreck on the seabed 25 m to the left of the first drone, in the flat part of its
+     * side-scan band (#179), that its beam crosses in the step that ends at
+     * {@link #EARLY_SEARCH_SECONDS} + 1 s. The same seed gives the same moves with or without a
+     * wreck, and the seed 42 draws a detection there.
+     */
+    private static Vector3D besideTheFirstDroneEarlyInItsSearch() {
+        Simulation withoutWreck = create(Scenario.withoutWreck(42L));
+        stepUntil(withoutWreck, EARLY_SEARCH_SECONDS);
+        Agent drone = withoutWreck.world().agents().getFirst();
+        DronePose start = DronePose.of(drone.position(), drone.velocity());
+        withoutWreck.step(STEP);
+        DronePose end = DronePose.of(drone.position(), drone.velocity());
+        Vector3D toTheLeft = end.leftDirection().scale(25.0);
+        Vector3D justBehind = end.headingDirection().scale(-0.001);
+        Vector3D underTheDrone = new Vector3D(drone.position().x(), -115, drone.position().z());
+        Vector3D wreck = underTheDrone.add(toTheLeft).add(justBehind);
+        assertThat(SensorDetection.chance(drone.specification().searchSensor(), start, end, wreck))
+                .as("the beam crosses the wreck in the flat part of the band")
+                .isEqualTo(0.9);
+        return wreck;
     }
 
     private static <T extends SimulationEvent> List<T> eventsOf(List<SimulationEvent> events,
@@ -173,10 +201,19 @@ class DropDiveAndAscentTest {
         }
 
         @Test
-        void wreckUnderTheDropPoint_isDetectedOnlyOnceADroneSearches() {
-            // On the way down the drone passes within the 50 m of its sonar, but the sonar only
-            // works at the working depth.
+        void wreckUnderTheDropPoint_isNeverSeen() {
+            // Right under the drone on the way down, then in the nadir gap or behind the beam:
+            // the sonar only works at the working depth, and it does not see under the drone.
             Scenario wreck = Scenario.withWreckAt(new Vector3D(1000, -115, 1000), 42L);
+
+            SimulationResult result = create(wreck).runToEnd(STEP);
+
+            assertThat(eventsOf(result.events(), TargetDetected.class)).isEmpty();
+        }
+
+        @Test
+        void wreckBesideTheSearchTrack_isDetectedOnlyOnceADroneSearches() {
+            Scenario wreck = Scenario.withWreckAt(besideTheFirstDroneEarlyInItsSearch(), 42L);
             Simulation simulation = create(wreck);
 
             SimulationResult result = simulation.runToEnd(STEP);
@@ -185,7 +222,7 @@ class DropDiveAndAscentTest {
             List<TargetDetected> detections = eventsOf(result.events(), TargetDetected.class);
             assertThat(detections).hasSize(1);
             assertThat(detections.getFirst().atSeconds())
-                    .isGreaterThanOrEqualTo(LAUNCH_SECONDS + DIVE_SECONDS);
+                    .isEqualTo(EARLY_SEARCH_SECONDS + STEP);
         }
     }
 
@@ -273,10 +310,10 @@ class DropDiveAndAscentTest {
 
         @Test
         void wreckDetected_theDronesInTheWaterComeUpAndTheOthersStayOnBoard() {
-            // Detected by the first drone as soon as it reaches its working depth, at 220 s:
-            // the second drone is still on board (in the water at 240 s), so only the first one
-            // comes up and is recovered.
-            Scenario wreck = Scenario.withWreckAt(new Vector3D(1000, -115, 1000), 42L);
+            // Detected by the first drone early in its search, at 231 s: the second drone is
+            // still on board (in the water at 240 s), so only the first one comes up and is
+            // recovered.
+            Scenario wreck = Scenario.withWreckAt(besideTheFirstDroneEarlyInItsSearch(), 42L);
 
             SimulationResult result = create(wreck).runToEnd(STEP);
 
@@ -290,6 +327,17 @@ class DropDiveAndAscentTest {
     void sameSeed_givesTheSameRun() {
         SimulationResult first = create(Scenario.withoutWreck(7L)).runToEnd(STEP);
         SimulationResult second = create(Scenario.withoutWreck(7L)).runToEnd(STEP);
+
+        assertThat(first).isEqualTo(second);
+    }
+
+    @Test
+    void sameSeedWithAWreck_givesTheSameDetectionDraws() {
+        // The detection chance is drawn from its own stream of the seed (#179).
+        Scenario wreck = Scenario.withWreckAt(besideTheFirstDroneEarlyInItsSearch(), 42L);
+
+        SimulationResult first = create(wreck).runToEnd(STEP);
+        SimulationResult second = create(wreck).runToEnd(STEP);
 
         assertThat(first).isEqualTo(second);
     }

@@ -16,7 +16,7 @@ A **fleet configuration** picks models from the catalog by name, with a count fo
 can mix several models, for example 6 drones with a side-scan sonar and 4 faster drones.
 
 ```
-drone-catalog-demo.json ──read by──> JsonDroneCatalogRepository (adapter)
+drone-catalog.json ──read by──> JsonDroneCatalogRepository (adapter)
                                               │
                                               ▼
                                   DroneCatalog (domain)
@@ -32,22 +32,36 @@ The domain only knows the `DroneCatalogRepository` interface (a *port*). Today a
 read; at Step 3, when the operator edits the catalog from the control station, a database adapter
 can take its place without changing the domain or the engine.
 
-## The two catalogs of the server
+## The catalog of the server
 
-| File | Values | Used by |
+The server has **one catalog**, `swarm-server/src/main/resources/drone-catalog.json`, for the
+live demo and for the scoring (#204). One model name means one drone: the drones of the live demo
+have names of their own, which start with `demo-`.
+
+| Model | Values | Used by |
 |---|---|---|
-| `swarm-server/src/main/resources/drone-catalog-demo.json` | the live demo: 5 m/s, a sensor range of 10 m (no nadir, a detection chance of 1), for both `side-scan-drone` and `hovering-drone` | the server by default. Since #179 a demo drone must pass beside the wreck, within 10 m in height, to see it |
-| `swarm-server/src/main/resources/drone-catalog-scoring.json` | `side-scan-drone` (ADR-0011 and ADR-0014): a torpedo, 1.5 m/s, side-scan sonar 50 m per side, 16 h, dive 1.0 m/s, ascent 1.5 m/s. `hovering-drone` (#196): a small drone with 4 thrusters that turns on the spot, 1.0 m/s, forward imaging sonar 120 m, 6 h, 1,000 m. And the drone carrier `swarm-carrier` | the simulations of a scoring (profile `scoring`, #177), then the optimizer |
+| `side-scan-drone` | ADR-0011 and ADR-0014: a torpedo, 1.5 m/s, side-scan sonar 50 m per side, 16 h, dive 1.0 m/s, ascent 1.5 m/s | the simulations of a scoring (profile `scoring`, #177), then the optimizer |
+| `hovering-drone` | #196: a small drone with 4 thrusters that turns on the spot, 1.0 m/s, forward imaging sonar 120 m, 6 h, 1,000 m | the same |
+| `demo-side-scan-drone` | the live demo: 5 m/s, a side-scan sonar range of 10 m (no nadir, a detection chance of 1) | the live demo by default. Since #179 a demo drone must pass beside the wreck, within 10 m in height, to see it |
+| `demo-hovering-drone` | the live demo: 5 m/s, a forward imaging sonar range of 10 m | the live demo, when `SWARM_FLEET` names it |
+| `swarm-carrier` (drone carrier) | 20 drones, 1 launch station, 1 recovery station | a scoring |
 
-Both files use **the same model names**: a fleet configuration is written the same way in both
-profiles.
+Why not scale the real models down for the demo? The live demo shows 20 drones in a search area of
+100 x 50 m. A real drone at 1.5 m/s with a 50 m sonar would see the whole area at once. Scaling
+speeds and ranges inside the demo profile would hide physics in a profile; demo models with their
+own names keep the engine the same for both, and say plainly that the demo drone is not the
+scored drone. Matching the demo to the real scale belongs to
+[ADR-0011](adr/0011-model-assumptions-and-scale.md).
 
 ## Choosing the catalog and the fleet
 
 | Variable | Property | Default |
 |---|---|---|
-| `SWARM_DRONE_CATALOG` | `swarm.drone-catalog` | `classpath:drone-catalog-demo.json` |
-| `SWARM_FLEET` | `swarm.fleet` | unset: `SWARM_AGENT_COUNT` drones of the first model of the catalog |
+| `SWARM_DRONE_CATALOG` | `swarm.drone-catalog` | `classpath:drone-catalog.json` |
+| `SWARM_FLEET` | `swarm.fleet` | unset: `SWARM_AGENT_COUNT` drones of the model `demo-side-scan-drone` |
+
+- The live demo and the scoring read the catalog set by `SWARM_DRONE_CATALOG`. The old key
+  `SWARM_SCORING_DRONE_CATALOG` stops a scoring with a message that names the new one.
 
 - `classpath:name.json` reads a file inside the jar. Any other value is a **file path**: copy a
   catalog, add a model, and point `SWARM_DRONE_CATALOG` to it. No rebuild.
@@ -170,7 +184,7 @@ turn rate is enough to turn on the spot. The idea is kept for later (#120).
 
 ### Drone carriers
 
-The list `droneCarriers` is optional: the catalog of the live demo has none. A scoring names its
+The list `droneCarriers` is optional: a catalog for the live demo alone needs none. A scoring names its
 drone carrier with `SWARM_SCORING_DRONE_CARRIER`, and stops if the fleet has more drones than the
 drone carrier holds.
 

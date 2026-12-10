@@ -96,7 +96,7 @@ public record Settings(
     /**
      * The fleet configuration of the live simulation, flocking with Boids (the only search
      * pattern for now). With {@code swarm.fleet} set, its models and counts; without it,
-     * {@code swarm.agent-count} drones of the first model of the catalog, as before #176.
+     * {@code swarm.agent-count} drones of {@link #DEMO_DRONE_MODEL} (#204).
      *
      * @throws fr.gakkel.swarmsimulator.swarmserver.domain.UnknownDroneModelException when
      *         {@code swarm.fleet} names a model missing from {@code catalog}

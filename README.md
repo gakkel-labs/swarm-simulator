@@ -230,9 +230,9 @@ SWARM_SEED=12345 SWARM_AGENT_COUNT=40 mvn -pl swarm-server exec:java -Dexec.main
 | Variable | Property | Default | Meaning |
 |----------|----------|---------|---------|
 | `SWARM_PORT` | `swarm.port` | `50051` | gRPC listen port |
-| `SWARM_AGENT_COUNT` | `swarm.agent-count` | `20` | Number of drones in the swarm, when `SWARM_FLEET` is not set |
+| `SWARM_AGENT_COUNT` | `swarm.agent-count` | `20` | Number of `demo-side-scan-drone` drones in the swarm, when `SWARM_FLEET` is not set |
 | `SWARM_FLEET` | `swarm.fleet` | (unset) | Drone models and counts, for example `side-scan-drone:6,fast-drone:4` |
-| `SWARM_DRONE_CATALOG` | `swarm.drone-catalog` | `classpath:drone-catalog-demo.json` | The [drone catalog](docs/drone-catalog.md): a file path, or `classpath:` for a file in the jar |
+| `SWARM_DRONE_CATALOG` | `swarm.drone-catalog` | `classpath:drone-catalog.json` | The [drone catalog](docs/drone-catalog.md), one for the live demo and the scoring: a file path, or `classpath:` for a file in the jar |
 | `SWARM_DEMO_SEARCH_AREA_WIDTH` | `swarm.demo.search-area.width` | `100` | Live demo: size of the search area towards the East (m) |
 | `SWARM_DEMO_SEARCH_AREA_LENGTH` | `swarm.demo.search-area.length` | `50` | Live demo: size of the search area towards the North (m) |
 | `SWARM_DEMO_SEABED_DEPTH` | `swarm.demo.seabed.depth` | `100` | Live demo: depth of the flat seabed (m) |
@@ -276,7 +276,6 @@ stops the scoring and names the key.
 | `SWARM_SCORING_DRONE_CARRIER` | `swarm.scoring.drone-carrier` | **required** | The drone carrier of the fleet, by its name in the drone catalog, for example `swarm-carrier` |
 | `SWARM_SCORING_FLEET` | `swarm.scoring.fleet` | **required** | Drone models and counts, for example `side-scan-drone:10`; the drone carrier must hold them all |
 | `SWARM_SCORING_SIMULATION_COUNT` | `swarm.scoring.simulation-count` | `300` | Number of simulations |
-| `SWARM_SCORING_DRONE_CATALOG` | `swarm.scoring.drone-catalog` | `classpath:drone-catalog-scoring.json` | The drone catalog with the values of ADR-0011 and ADR-0014 |
 | `SWARM_SCORING_WRECK` | `swarm.scoring.wreck` | (no wreck) | Where the wreck lies on the seabed: `east,north` in metres from the south-west corner |
 
 The seed, the loss risk and the Boids weights are the same keys as for the live demo. In each

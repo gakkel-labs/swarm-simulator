@@ -8,10 +8,16 @@ import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.junit.ArchTests;
 import com.tngtech.archunit.lang.ArchRule;
+import fr.gakkel.swarmsimulator.swarmserver.simulation.CohesionCsvExporter;
 import fr.gakkel.swarmsimulator.swarmserver.simulation.SimulationLoop;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Random;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Checks the dependency rule of the server (#174): the domain is plain Java at the center,
@@ -94,6 +100,28 @@ class ArchitectureTest {
                         .should().dependOnClassesThat().areAssignableTo(Executor.class)
                         .orShould().dependOnClassesThat()
                         .belongToAnyOf(Executors.class, Thread.class, CompletableFuture.class);
+
+        /**
+         * Same seed, same result (#80, #206): the engine draws its random numbers only from
+         * generators built from the seed, and reads time only from the simulation clock.
+         *
+         * <p>Known exceptions: {@link SimulationLoop} and {@link CohesionCsvExporter} stamp the
+         * cohesion CSV with the computer time for the live demo. They will move out of the
+         * engine in #186; then remove this exception.
+         */
+        @ArchTest
+        static final ArchRule engine_uses_no_unseeded_random_or_computer_clock =
+                noClasses().that().resideInAnyPackage(DOMAIN, SIMULATION)
+                        .and().doNotBelongToAnyOf(SimulationLoop.class, CohesionCsvExporter.class)
+                        .should().callMethod(UUID.class, "randomUUID")
+                        .orShould().callConstructor(Random.class)
+                        .orShould().callMethod(Math.class, "random")
+                        .orShould().callMethod(ThreadLocalRandom.class, "current")
+                        .orShould().callMethod(System.class, "currentTimeMillis")
+                        .orShould().callMethod(System.class, "nanoTime")
+                        .orShould().callMethod(Instant.class, "now")
+                        .orShould().callMethod(Clock.class, "systemUTC")
+                        .orShould().callMethod(Clock.class, "systemDefaultZone");
     }
 
     /**

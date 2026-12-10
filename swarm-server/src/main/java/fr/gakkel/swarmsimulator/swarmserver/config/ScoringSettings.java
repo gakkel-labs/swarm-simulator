@@ -86,7 +86,14 @@ public record ScoringSettings(
                 "SWARM_SCORING_FLEET / swarm.scoring.fleet");
         int simulationCount = Settings.intValue(env, props, "SWARM_SCORING_SIMULATION_COUNT",
                 "swarm.scoring.simulation-count", DEFAULT_SIMULATION_COUNT);
-        // The same catalog as the demo (#204).
+        // The same catalog as the demo (#204). The old scoring key must not be ignored without a
+        // word: the scoring would not use the catalog asked for.
+        if (Settings.raw(env, props, "SWARM_SCORING_DRONE_CATALOG", "swarm.scoring.drone-catalog")
+                .isPresent()) {
+            throw new IllegalArgumentException("SWARM_SCORING_DRONE_CATALOG / "
+                    + "swarm.scoring.drone-catalog was removed: the demo and the scoring read one "
+                    + "catalog, set with SWARM_DRONE_CATALOG / swarm.drone-catalog (#204)");
+        }
         String droneCatalog = Settings.raw(env, props, "SWARM_DRONE_CATALOG",
                 "swarm.drone-catalog").orElse(Settings.DEFAULT_DRONE_CATALOG);
         Optional<Vector3D> wreckPosition = Settings.raw(env, props, "SWARM_SCORING_WRECK",

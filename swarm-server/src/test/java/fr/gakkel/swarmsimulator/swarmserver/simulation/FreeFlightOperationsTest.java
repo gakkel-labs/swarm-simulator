@@ -52,6 +52,18 @@ class FreeFlightOperationsTest {
         }
 
         @Test
+        void headingOf_droneStoppedByAWall_keepsPointingWhereItWent() {
+            // The wall stops the East speed after the move: only a tiny North drift is left,
+            // but the drone went East and still points East.
+            Agent drone = droneWithVelocity(new Vector3D(1.0, 0, 0.001));
+            drone.update(new Vector3D(99.5, -50, 25), drone.velocity());
+
+            operations.move(world, STAND_STILL, 1.0);
+
+            assertThat(operations.headingOf(drone)).isCloseTo(0.0, within(0.01));
+        }
+
+        @Test
         void headingOf_droneThatNeverMovedSideways_pointsEast() {
             Agent drone = droneWithVelocity(Vector3D.ZERO);
 

@@ -52,6 +52,10 @@ final class FreeFlightOperations implements DroneOperations {
                     agent.velocity().add(steers.get(index).scale(stepSeconds)),
                     agent.specification().cruiseSpeedMetersPerSecond());
             Vector3D newPosition = agent.position().add(newVelocity.scale(stepSeconds));
+            // The drone points where it flies, before a wall or an obstacle stops it.
+            if (Math.hypot(newVelocity.x(), newVelocity.z()) > NO_HORIZONTAL_SPEED) {
+                headings.put(agent.id(), Math.atan2(newVelocity.z(), newVelocity.x()));
+            }
             for (Obstacle obstacle : world.obstacles()) {
                 Simulation.ObstacleCollision collision =
                         Simulation.resolveObstacleCollision(newPosition, newVelocity, obstacle);
@@ -61,10 +65,9 @@ final class FreeFlightOperations implements DroneOperations {
             newVelocity = Simulation.constrainVelocityToWalls(newPosition, newVelocity, world);
             newPosition = world.clamp(newPosition);
             agent.update(newPosition, newVelocity);
-            if (Math.hypot(newVelocity.x(), newVelocity.z()) > NO_HORIZONTAL_SPEED) {
-                headings.put(agent.id(), Math.atan2(newVelocity.z(), newVelocity.x()));
-            }
         }
+        // A drone eaten by the predator leaves the world without droneLost.
+        headings.keySet().retainAll(agents.stream().map(Agent::id).toList());
     }
 
     @Override
@@ -77,14 +80,18 @@ final class FreeFlightOperations implements DroneOperations {
         return true;
     }
 
-    // East for a drone that never moved sideways: the demo has no drawn heading.
     @Override
     public double headingOf(Agent agent) {
+        Double kept = headings.get(agent.id());
+        if (kept != null) {
+            return kept;
+        }
+        // A drone not moved yet: its velocity, or East (the demo draws no heading).
         Vector3D velocity = agent.velocity();
         if (Math.hypot(velocity.x(), velocity.z()) > NO_HORIZONTAL_SPEED) {
             return Math.atan2(velocity.z(), velocity.x());
         }
-        return headings.getOrDefault(agent.id(), 0.0);
+        return 0.0;
     }
 
     @Override

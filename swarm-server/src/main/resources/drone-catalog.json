@@ -69,6 +69,7 @@
     {
       "model": "demo-side-scan-drone",
       "role": "detection-drone",
+      "demoOnly": true,
       "movement": {
         "cruiseSpeedMetersPerSecond": 5,
         "maxTurnRateDegreesPerSecond": 10,
@@ -102,6 +103,7 @@
     {
       "model": "demo-hovering-drone",
       "role": "detection-drone",
+      "demoOnly": true,
       "movement": {
         "cruiseSpeedMetersPerSecond": 5,
         "maxTurnRateDegreesPerSecond": 30,

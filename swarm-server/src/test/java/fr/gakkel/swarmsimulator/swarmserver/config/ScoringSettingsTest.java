@@ -58,6 +58,57 @@ class ScoringSettingsTest {
     }
 
     @Nested
+    class CoverageThreshold {
+
+        @Test
+        void searchAreaTooLargeForTheCoverage_namesTheKeysToFix() {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_SEARCH_AREA_WIDTH", "200000");
+            env.put("SWARM_SCORING_SEARCH_AREA_LENGTH", "100000");
+
+            assertThatThrownBy(() -> load(env))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("SWARM_SCORING_SEARCH_AREA_WIDTH")
+                    .hasMessageContaining("SWARM_SCORING_SEARCH_AREA_LENGTH")
+                    .hasMessageContaining("too large");
+        }
+
+        @Test
+        void noThreshold_takesTheDefaultOf95Percent() {
+            assertThat(load(requiredKeys()).mission().coverageThresholdPercent()).isEqualTo(95.0);
+        }
+
+        @Test
+        void thresholdOfTheOperator_isTheOneOfTheMission() {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT", "80");
+
+            assertThat(load(env).mission().coverageThresholdPercent()).isEqualTo(80.0);
+        }
+
+        @Test
+        void thresholdInThePropertiesFile_isTheOneOfTheMission() {
+            Properties props = new Properties();
+            props.setProperty("swarm.scoring.coverage-threshold-percent", "90");
+
+            ScoringSettings settings = ScoringSettings.load(requiredKeys(), props);
+
+            assertThat(settings.mission().coverageThresholdPercent()).isEqualTo(90.0);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"0", "-1", "120", "NaN"})
+        void thresholdOutOfRange_throwsNamingTheKeyAndTheValue(String threshold) {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT", threshold);
+
+            assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT")
+                    .hasMessageContaining(threshold);
+        }
+    }
+
+    @Nested
     class DropPointLimitTimeAndDroneCarrier {
 
         @Test

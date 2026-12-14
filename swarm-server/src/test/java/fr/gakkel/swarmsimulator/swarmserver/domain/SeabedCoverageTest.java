@@ -1,0 +1,195 @@
+package fr.gakkel.swarmsimulator.swarmserver.domain;
+
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
+
+/**
+ * The share of the search area the search sensors swept at least once (#133). Axes (ADR-0007):
+ * x = East, z = North, y = up; a heading of 0 points East. The search area is cut into squares
+ * of 10 m, each one judged at its center.
+ */
+class SeabedCoverageTest {
+
+    private static final double EAST = 0.0;
+    private static final double WEST = Math.PI;
+    private static final double SEABED_DEPTH = 115.0;
+    private static final double WORKING_DEPTH = 100.0;
+    /** 100 x 200 m: 10 columns and 20 rows of 10 m cells. */
+    private static final SearchArea SEARCH_AREA = new SearchArea(100, 200);
+    /** ADR-0011: sees from 15 m to 50 m on each side, nothing under the drone. */
+    private static final SearchSensor SIDE_SCAN =
+            TestDrones.scoringDetectionDrone().searchSensor();
+    /** A fan of 130 degrees, up to 120 m in front of the drone. */
+    private static final SearchSensor FORWARD = TestDrones.scoringHoveringDrone().searchSensor();
+
+    private final SeabedCoverage coverage = new SeabedCoverage(SEARCH_AREA, SEABED_DEPTH);
+
+    private static Vector3D at(double east, double north) {
+        return new Vector3D(east, -WORKING_DEPTH, north);
+    }
+
+    private void sweep(SearchSensor sensor, Vector3D start, Vector3D end, double heading) {
+        coverage.sweep(sensor, start, new DronePose(end, heading));
+    }
+
+    @Test
+    void percent_nothingSweptYet_isZero() {
+        assertThat(coverage.percent()).isZero();
+    }
+
+    @Nested
+    class SideScanSonar {
+
+        @Test
+        void percent_oneStraightPass_countsTheBandOnEachSideButNotTheNadirGap() {
+            // The whole width at north = 100 m. The cell centers are 5, 15, 25... m to the side:
+            // 15, 25, 35 and 45 m are in the band, 5 m is in the nadir gap. So 4 rows out of 20
+            // on each side.
+            sweep(SIDE_SCAN, at(0, 100), at(100, 100), EAST);
+
+            assertThat(coverage.percent()).isCloseTo(40.0, within(1e-9));
+        }
+
+        @Test
+        void percent_sameLineTwice_countsTheSeabedOnce() {
+            sweep(SIDE_SCAN, at(0, 100), at(100, 100), EAST);
+            sweep(SIDE_SCAN, at(100, 100), at(0, 100), WEST);
+
+            assertThat(coverage.percent()).isCloseTo(40.0, within(1e-9));
+        }
+
+        @Test
+        void percent_passCutIntoSmallSteps_countsTheSameSeabed() {
+            for (int step = 0; step < 100; step++) {
+                sweep(SIDE_SCAN, at(step, 100), at(step + 1, 100), EAST);
+            }
+
+            assertThat(coverage.percent()).isCloseTo(40.0, within(1e-9));
+        }
+
+        @Test
+        void percent_neighbourLines_fillTheNadirGapOfTheLineBetweenThem() {
+            // Lines 50 m apart (ADR-0011, section 6). Each neighbour sees half of the gap of the
+            // middle line. Only the outer half of the gaps of the two end lines stays: 2 rows.
+            sweep(SIDE_SCAN, at(0, 50), at(100, 50), EAST);
+            sweep(SIDE_SCAN, at(0, 100), at(100, 100), EAST);
+            sweep(SIDE_SCAN, at(0, 150), at(100, 150), EAST);
+
+            assertThat(coverage.percent()).isCloseTo(90.0, within(1e-9));
+        }
+
+        @Test
+        void percent_turnOnTheSpot_countsNothing() {
+            sweep(SIDE_SCAN, at(50, 100), at(50, 100), Math.PI / 3);
+
+            assertThat(coverage.percent()).isZero();
+        }
+
+        @Test
+        void percent_passAlongTheEdge_ignoresTheSeabedOutsideTheSearchArea() {
+            // Only the north side of the beam is in the search area: 4 rows out of 20.
+            sweep(SIDE_SCAN, at(0, 0), at(100, 0), EAST);
+
+            assertThat(coverage.percent()).isCloseTo(20.0, within(1e-9));
+        }
+
+        @Test
+        void percent_droneTooHighToSeeTheSeabed_countsNothing() {
+            Vector3D start = new Vector3D(0, -20, 100);
+            Vector3D end = new Vector3D(100, -20, 100);
+
+            sweep(SIDE_SCAN, start, end, EAST);
+
+            assertThat(coverage.percent()).isZero();
+        }
+    }
+
+    @Nested
+    class ForwardImagingSonar {
+
+        @Test
+        void percent_droneThatHovers_countsTheSeabedInItsFan() {
+            // At the west edge, looking East: the fan has no gap, so the seabed right in front
+            // of the drone counts, and the seabed straight to its side does not.
+            sweep(FORWARD, at(0, 100), at(0, 100), EAST);
+
+            assertThat(coverage.percent()).isBetween(50.0, 75.0);
+        }
+
+        @Test
+        void percent_droneLookingOut_countsNothing() {
+            sweep(FORWARD, at(0, 100), at(0, 100), WEST);
+
+            assertThat(coverage.percent()).isZero();
+        }
+    }
+
+    /**
+     * The coverage only looks at the cells a sensor can reach, to go faster: whatever the
+     * heading, it must find the same cells as the detection rule asked for every cell.
+     */
+    @ParameterizedTest
+    @ValueSource(doubles = {0, 0.4, 1.1, 1.5707963267948966, 2.5, 3.9, 5.6})
+    void percent_anyHeading_matchesTheDetectionRuleOnEveryCell(double heading) {
+        for (SearchSensor sensor : List.of(SIDE_SCAN, FORWARD)) {
+            SeabedCoverage swept = new SeabedCoverage(SEARCH_AREA, SEABED_DEPTH);
+            Vector3D start = at(48, 97);
+            DronePose end = new DronePose(start.add(new Vector3D(
+                    30 * Math.cos(heading), 0, 30 * Math.sin(heading))), heading);
+
+            swept.sweep(sensor, start, end);
+
+            int expectedCells = 0;
+            for (double east = 5; east < 100; east += 10) {
+                for (double north = 5; north < 200; north += 10) {
+                    Vector3D center = new Vector3D(east, -SEABED_DEPTH, north);
+                    if (SensorDetection.chance(sensor, start, end, center) > 0) {
+                        expectedCells++;
+                    }
+                }
+            }
+            assertThat(expectedCells).isPositive();
+            assertThat(swept.percent()).isCloseTo(expectedCells / 2.0, within(1e-9));
+        }
+    }
+
+    @Nested
+    class Grid {
+
+        @Test
+        void percent_sizesNotAMultipleOfTheCell_canStillReachOneHundred() {
+            SeabedCoverage odd = new SeabedCoverage(new SearchArea(33, 47), SEABED_DEPTH);
+
+            odd.sweep(FORWARD, at(16, 0), new DronePose(at(16, 0), Math.PI / 2));
+            odd.sweep(FORWARD, at(16, 47), new DronePose(at(16, 47), -Math.PI / 2));
+
+            assertThat(odd.percent()).isEqualTo(100.0);
+        }
+
+        @Test
+        void constructor_searchAreaTooLargeForTheGrid_throwsIllegalArgumentException() {
+            SearchArea ocean = new SearchArea(1_000_000, 1_000_000);
+
+            assertThatThrownBy(() -> new SeabedCoverage(ocean, SEABED_DEPTH))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("1000000 x 1000000 m");
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"39.9, true", "40.0, true", "40.1, false"})
+    void hasReached_comparesWithTheThreshold(double thresholdPercent, boolean reached) {
+        sweep(SIDE_SCAN, at(0, 100), at(100, 100), EAST);
+
+        assertThat(coverage.hasReached(thresholdPercent)).isEqualTo(reached);
+    }
+}

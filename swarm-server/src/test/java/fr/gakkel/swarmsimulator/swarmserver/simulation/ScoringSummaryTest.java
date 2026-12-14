@@ -1,14 +1,18 @@
 package fr.gakkel.swarmsimulator.swarmserver.simulation;
 
+import fr.gakkel.swarmsimulator.swarmserver.domain.ResourcesUsed;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.DroneLost;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.EndReason;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.LossCause;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.RunEnded;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.UUID;
 
@@ -25,7 +29,8 @@ class ScoringSummaryTest {
         }
         RunEnded end = new RunEnded(reason, endSeconds);
         events.add(end);
-        return new SimulationResult(end, events);
+        return new SimulationResult(end, events, true, 0, OptionalDouble.empty(),
+                Optional.empty());
     }
 
     @Test
@@ -65,29 +70,37 @@ class ScoringSummaryTest {
 
         assertThat(summary.describe()).isEqualTo("wreck detected 1/4 (25.0 %) | not detected 3 "
                 + "(75.0 %) | mean detection time 1.0 h | drones lost 0.25 per simulation"
-                + " | mean mission time -");
+                + " | mean mission time - | mean coverage 0.0 % | drones launched -"
+                + " | - in the water");
     }
 
     @Test
-    void of_runsWithADroneCarrier_averageTheEstimatedEndOfTheMission() {
+    void of_runsWithADroneCarrier_averageTheMissionTimeTheCoverageAndTheResources() {
         // The mission ends with the last recovery, after the detection (ADR-0014).
         RunEnded detected = new RunEnded(EndReason.TARGET_DETECTED, 3600);
         RunEnded allBack = new RunEnded(EndReason.ALL_DRONES_BACK, 30000);
         List<SimulationResult> results = List.of(
-                new SimulationResult(detected, List.of(detected), OptionalDouble.of(7200)),
-                new SimulationResult(allBack, List.of(allBack), OptionalDouble.of(36000)));
+                new SimulationResult(detected, List.of(detected), true, 30,
+                        OptionalDouble.of(7200), Optional.of(new ResourcesUsed(2, 4.0))),
+                new SimulationResult(allBack, List.of(allBack), true, 50,
+                        OptionalDouble.of(36000), Optional.of(new ResourcesUsed(3, 24.0))));
 
         ScoringSummary summary = ScoringSummary.of(results);
 
         assertThat(summary.meanMissionTimeSeconds()).hasValue(21600.0);
-        assertThat(summary.describe()).endsWith("| mean mission time 6.0 h");
+        assertThat(summary.meanCoveragePercent()).hasValue(40.0);
+        assertThat(summary.meanDronesLaunched()).hasValue(2.5);
+        assertThat(summary.meanHoursInWater()).hasValue(14.0);
+        assertThat(summary.describe()).endsWith(
+                "| mean coverage 40.0 % | drones launched 2.5 | 14.0 h in the water");
+        assertThat(summary.describe()).contains("| mean mission time 6.0 h |");
     }
 
     @Test
     void of_configurationNotPossible_isNeverDetectedAndHasNoMissionTime() {
         ScoringSummary summary = ScoringSummary.of(List.of(
-                SimulationResult.configurationNotPossible(),
-                SimulationResult.configurationNotPossible()));
+                SimulationResult.configurationNotPossible(true),
+                SimulationResult.configurationNotPossible(true)));
 
         assertThat(summary.detectedCount()).isZero();
         assertThat(summary.meanMissionTimeSeconds()).isEmpty();
@@ -101,36 +114,64 @@ class ScoringSummaryTest {
         assertThat(summary.describe()).contains("mean detection time -");
     }
 
+    private static ScoringSummary summary(int simulationCount, int detectedCount,
+                                          OptionalDouble meanDetectionTimeSeconds,
+                                          double meanLostDrones,
+                                          OptionalDouble meanMissionTimeSeconds) {
+        return new ScoringSummary(simulationCount, detectedCount, meanDetectionTimeSeconds,
+                meanLostDrones, meanMissionTimeSeconds, OptionalDouble.of(50),
+                OptionalDouble.empty(), OptionalDouble.empty());
+    }
+
+    @Test
+    void of_configurationNotPossible_hasNoCoverageToAverage() {
+        ScoringSummary summary = ScoringSummary.of(
+                List.of(SimulationResult.configurationNotPossible(false)));
+
+        assertThat(summary.meanCoveragePercent()).isEmpty();
+        assertThat(summary.describe()).contains("| mean coverage - |");
+    }
+
     @Test
     void constructor_moreDetectionsThanSimulations_throwsIllegalArgumentException() {
-        assertThatThrownBy(() -> new ScoringSummary(4, 6, OptionalDouble.of(10), 0,
+        assertThatThrownBy(() -> summary(4, 6, OptionalDouble.of(10), 0,
                 OptionalDouble.empty()))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void constructor_noSimulation_throwsIllegalArgumentException() {
-        assertThatThrownBy(() -> new ScoringSummary(0, 0, OptionalDouble.empty(), 0,
+        assertThatThrownBy(() -> summary(0, 0, OptionalDouble.empty(), 0,
                 OptionalDouble.empty()))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void constructor_negativeLostDrones_throwsIllegalArgumentException() {
-        assertThatThrownBy(() -> new ScoringSummary(1, 0, OptionalDouble.empty(), -1,
+        assertThatThrownBy(() -> summary(1, 0, OptionalDouble.empty(), -1,
                 OptionalDouble.empty()))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    @ParameterizedTest
+    @ValueSource(doubles = {-5, 250, Double.NaN})
+    void constructor_impossibleCoverage_throwsIllegalArgumentException(double coveragePercent) {
+        assertThatThrownBy(() -> new ScoringSummary(1, 0, OptionalDouble.empty(), 0,
+                OptionalDouble.empty(), OptionalDouble.of(coveragePercent),
+                OptionalDouble.empty(), OptionalDouble.empty()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("coverage");
+    }
+
     @Test
     void constructor_noDetectionTimeObject_throwsNullPointerException() {
-        assertThatThrownBy(() -> new ScoringSummary(1, 0, null, 0, OptionalDouble.empty()))
+        assertThatThrownBy(() -> summary(1, 0, null, 0, OptionalDouble.empty()))
                 .isInstanceOf(NullPointerException.class);
     }
 
     @Test
     void constructor_noMissionTimeObject_throwsNullPointerException() {
-        assertThatThrownBy(() -> new ScoringSummary(1, 0, OptionalDouble.empty(), 0, null))
+        assertThatThrownBy(() -> summary(1, 0, OptionalDouble.empty(), 0, null))
                 .isInstanceOf(NullPointerException.class);
     }
 

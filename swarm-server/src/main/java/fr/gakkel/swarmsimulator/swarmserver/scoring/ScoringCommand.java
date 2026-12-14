@@ -42,13 +42,14 @@ public final class ScoringCommand {
         int threadCount = ParallelScoring.defaultThreadCount();
         LOG.info("Scoring - {} simulations | {} drones | drone carrier {} | search area {} ({} km2)"
                         + " | seabed {} m | drop point {} | step {} s | limit time {} h"
-                        + " | {} threads | seed {}",
+                        + " | coverage threshold {} % | {} threads | seed {}",
                 settings.simulationCount(), fleet.droneCount(), settings.droneCarrierModel(),
                 settings.mission().searchArea(),
                 format(settings.mission().searchArea().areaSquareKilometers()),
                 settings.mission().seabedDepthMeters(),
                 settings.mission().dropPoint().map(Object::toString).orElse("-"),
                 Scoring.PROFILE.stepSeconds(), format(scoring.limitTimeSeconds() / 3600),
+                settings.mission().coverageThresholdPercent(),
                 threadCount, settings.seed());
         // Not an error: the optimizer (#83) will try fleets that do not fit. Said once, here,
         // because every simulation of the scoring then ends at once.

@@ -21,9 +21,6 @@ package fr.gakkel.swarmsimulator.swarmserver.domain;
  */
 public final class SensorDetection {
 
-    /** Room for rounding when the wreck is exactly on the edge of a fan. */
-    private static final double ANGLE_TOLERANCE_RADIANS = 1e-9;
-
     private SensorDetection() {
     }
 
@@ -33,15 +30,7 @@ public final class SensorDetection {
      */
     public static double chance(
             SearchSensor sensor, Vector3D startPosition, DronePose end, Vector3D wreckPosition) {
-        if (!isWithinHeightReach(sensor, end, wreckPosition)) {
-            return 0.0;
-        }
-        return switch (sensor) {
-            case SearchSensor.SideScanSonar sideScan ->
-                    sideScanChance(sideScan, startPosition, end, wreckPosition);
-            case SearchSensor.ForwardImagingSonar forward ->
-                    forwardImagingChance(forward, end, wreckPosition);
-        };
+        return new SensorSweep(sensor, startPosition, end).chanceAt(wreckPosition);
     }
 
     /**
@@ -54,66 +43,7 @@ public final class SensorDetection {
         return switch (sensor) {
             case SearchSensor.SideScanSonar sideScan -> false;
             case SearchSensor.ForwardImagingSonar forward ->
-                    isWithinHeightReach(forward, end, wreckPosition)
-                            && horizontalOffset(end, wreckPosition).magnitude()
-                                    <= forward.rangeMeters();
+                    new SensorSweep(forward, end.position(), end).isWithinRange(wreckPosition);
         };
-    }
-
-    private static boolean isWithinHeightReach(SearchSensor sensor, DronePose end,
-                                               Vector3D wreck) {
-        return Math.abs(wreck.y() - end.position().y()) <= sensor.maxRangeMeters();
-    }
-
-    // Both ends of the step are measured along the end heading: only a move of the drone, not a
-    // turn, takes the beam across the wreck. The move may go backwards (pushed back by a wall):
-    // the beam still went over the wreck.
-    private static double sideScanChance(SearchSensor.SideScanSonar sonar, Vector3D startPosition,
-                                         DronePose end, Vector3D wreck) {
-        DronePose start = new DronePose(startPosition, end.headingRadians());
-        boolean aheadAtStart = alongTrackMeters(start, wreck) > 0;
-        boolean aheadAtEnd = alongTrackMeters(end, wreck) > 0;
-        if (aheadAtStart == aheadAtEnd) {
-            return 0.0;
-        }
-        double sideMeters = Math.abs(acrossTrackMeters(end, wreck));
-        return sonar.detectionCurve().chanceAt(
-                sideMeters, sonar.nadirHalfWidthMeters(), sonar.rangePerSideMeters());
-    }
-
-    private static double forwardImagingChance(SearchSensor.ForwardImagingSonar sonar,
-                                               DronePose end, Vector3D wreck) {
-        double distanceMeters = horizontalOffset(end, wreck).magnitude();
-        if (distanceMeters > sonar.rangeMeters() || !isInFan(sonar, end, wreck, distanceMeters)) {
-            return 0.0;
-        }
-        return sonar.detectionCurve().chanceAt(distanceMeters, 0.0, sonar.rangeMeters());
-    }
-
-    private static boolean isInFan(SearchSensor.ForwardImagingSonar sonar, DronePose pose,
-                                   Vector3D wreck, double distanceMeters) {
-        if (distanceMeters == 0.0) {
-            return true;
-        }
-        double angleFromHeading = StrictMath.atan2(
-                Math.abs(acrossTrackMeters(pose, wreck)), alongTrackMeters(pose, wreck));
-        double halfFan = Math.toRadians(sonar.fieldOfViewDegrees()) / 2;
-        return angleFromHeading <= halfFan + ANGLE_TOLERANCE_RADIANS;
-    }
-
-    /** How far ahead of the drone the wreck is, along its heading (negative: behind). */
-    private static double alongTrackMeters(DronePose pose, Vector3D wreck) {
-        return horizontalOffset(pose, wreck).dot(pose.headingDirection());
-    }
-
-    /** How far to the side of the drone's track the wreck is (left positive, right negative). */
-    private static double acrossTrackMeters(DronePose pose, Vector3D wreck) {
-        return horizontalOffset(pose, wreck).dot(pose.leftDirection());
-    }
-
-    /** From the drone to the wreck, on the horizontal plane: the seabed is flat in Step 2. */
-    private static Vector3D horizontalOffset(DronePose pose, Vector3D wreck) {
-        Vector3D offset = wreck.subtract(pose.position());
-        return new Vector3D(offset.x(), 0, offset.z());
     }
 }

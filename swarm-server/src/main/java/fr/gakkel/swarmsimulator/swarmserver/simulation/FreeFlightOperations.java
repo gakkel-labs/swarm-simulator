@@ -2,6 +2,7 @@ package fr.gakkel.swarmsimulator.swarmserver.simulation;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.Agent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Obstacle;
+import fr.gakkel.swarmsimulator.swarmserver.domain.ResourcesUsed;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.EndReason;
@@ -96,7 +97,7 @@ final class FreeFlightOperations implements DroneOperations {
     }
 
     @Override
-    public void droneLost(Agent agent) {
+    public void droneLost(Agent agent, double nowSeconds) {
         headings.remove(agent.id());
     }
 
@@ -108,5 +109,10 @@ final class FreeFlightOperations implements DroneOperations {
     @Override
     public OptionalDouble estimatedMissionEnd(World world, double nowSeconds) {
         return OptionalDouble.empty();
+    }
+
+    @Override
+    public Optional<ResourcesUsed> resourcesUsed(double nowSeconds) {
+        return Optional.empty();
     }
 }

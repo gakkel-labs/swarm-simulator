@@ -215,6 +215,9 @@ message catalogue).
   recovery**: a drone carrier in the fleet, a drop point and a limit time in the mission; only
   the launch times and the latest surfacing times are computed in advance, the rest is simulated;
   partly supersedes ADR-0011 and ADR-0013 (proposed).
+- [ADR-0015](docs/adr/0015-coverage-and-end-on-the-threshold.md) — **Coverage and end on the
+  threshold**: the covered seabed is counted on a grid with the detection rule; a simulation stops
+  at the coverage threshold, which is a failure if the wreck was missed (proposed).
 
 ### Configuration
 
@@ -275,6 +278,7 @@ stops the scoring and names the key.
 | `SWARM_SCORING_LIMIT_TIME_HOURS` | `swarm.scoring.limit-time-hours` | **required** | How long the whole mission may last, from the first launch to the last recovery (h) |
 | `SWARM_SCORING_DRONE_CARRIER` | `swarm.scoring.drone-carrier` | **required** | The drone carrier of the fleet, by its name in the drone catalog, for example `swarm-carrier` |
 | `SWARM_SCORING_FLEET` | `swarm.scoring.fleet` | **required** | Drone models and counts, for example `side-scan-drone:10`; the drone carrier must hold them all |
+| `SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT` | `swarm.scoring.coverage-threshold-percent` | `95` | The share of the search area to cover before saying that the wreck is not there (above 0, up to 100) |
 | `SWARM_SCORING_SIMULATION_COUNT` | `swarm.scoring.simulation-count` | `300` | Number of simulations |
 | `SWARM_SCORING_WRECK` | `swarm.scoring.wreck` | (no wreck) | Where the wreck lies on the seabed: `east,north` in metres from the south-west corner |
 
@@ -282,8 +286,10 @@ The seed, the loss risk and the Boids weights are the same keys as for the live 
 simulation the drone carrier launches the drones one by one at the drop point; they dive, search,
 come back up in time to keep their energy reserve and to be recovered before the limit time
 ([ADR-0014](docs/adr/0014-drop-dive-ascent-and-recovery.md)). A simulation ends when the wreck is
-detected or when every drone is back; it gives the detection time and the estimated end of the
-mission, after the last recovery. A fleet that cannot fit in the limit time is reported as "not
+detected, when the coverage threshold is reached
+([ADR-0015](docs/adr/0015-coverage-and-end-on-the-threshold.md)) or when every drone is back. It
+gives the detection time, the coverage, the drones launched and their hours in the water, and the
+estimated end of the mission, after the last recovery. A fleet that cannot fit in the limit time is reported as "not
 possible". For now the command logs how the simulations ended and a summary; the score itself
 (mission success probability) comes with #82.
 

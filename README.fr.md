@@ -220,6 +220,9 @@ threads, catalogue des messages).
   récupération** : un porte-drones dans la flotte, un point de dépôt et un temps limite dans la
   mission ; seules les heures de lancement et les heures limites d'arrivée en surface sont
   calculées d'avance, le reste est simulé ; remplace en partie les ADR-0011 et ADR-0013 (proposée).
+- [ADR-0015](docs/adr/0015-coverage-and-end-on-the-threshold.fr.md) : **Couverture et fin au
+  seuil** : le fond couvert se compte sur une grille, avec la règle de détection ; une simulation
+  s'arrête au seuil de couverture, et c'est un échec si l'épave a été ratée (proposée).
 
 ### Configuration
 
@@ -281,6 +284,7 @@ n'a choisies serait trompeur. S'il en manque une, le scoring s'arrête et donne 
 | `SWARM_SCORING_LIMIT_TIME_HOURS` | `swarm.scoring.limit-time-hours` | **obligatoire** | Durée maximale de toute la mission, du premier lancement à la dernière récupération (h) |
 | `SWARM_SCORING_DRONE_CARRIER` | `swarm.scoring.drone-carrier` | **obligatoire** | Le porte-drones de la flotte, par son nom dans le catalogue de drones, par exemple `swarm-carrier` |
 | `SWARM_SCORING_FLEET` | `swarm.scoring.fleet` | **obligatoire** | Modèles de drones et nombre de chacun, par exemple `side-scan-drone:10` ; le porte-drones doit tous les contenir |
+| `SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT` | `swarm.scoring.coverage-threshold-percent` | `95` | Part de la zone de recherche à couvrir avant de dire que l'épave n'y est pas (au-dessus de 0, jusqu'à 100) |
 | `SWARM_SCORING_SIMULATION_COUNT` | `swarm.scoring.simulation-count` | `300` | Nombre de simulations |
 | `SWARM_SCORING_WRECK` | `swarm.scoring.wreck` | (pas d'épave) | Où l'épave repose sur le fond : `est,nord` en mètres depuis le coin sud-ouest |
 
@@ -288,8 +292,10 @@ La graine, le risque de perte et les poids Boids utilisent les mêmes clés que 
 Dans chaque simulation, le porte-drones met les drones à l'eau un par un au point de dépôt ; ils
 plongent, cherchent, puis remontent à temps pour garder leur réserve d'énergie et être récupérés
 avant le temps limite ([ADR-0014](docs/adr/0014-drop-dive-ascent-and-recovery.fr.md)). Une
-simulation s'arrête quand l'épave est détectée ou quand tous les drones sont revenus ; elle donne
-l'heure de détection et la fin de mission estimée, après la dernière récupération. Une flotte qui
+simulation s'arrête quand l'épave est détectée, quand le seuil de couverture est atteint
+([ADR-0015](docs/adr/0015-coverage-and-end-on-the-threshold.fr.md)) ou quand tous les drones sont
+revenus. Elle donne l'heure de détection, la couverture, les drones mis à l'eau et leurs heures
+dans l'eau, et la fin de mission estimée, après la dernière récupération. Une flotte qui
 ne tient pas dans le temps limite est signalée « impossible ». Pour l'instant, la commande affiche
 dans les logs comment les simulations se sont terminées et un résumé ; le score lui-même
 (probabilité de succès de la mission) arrive avec #82.

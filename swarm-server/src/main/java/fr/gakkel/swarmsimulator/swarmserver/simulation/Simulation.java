@@ -13,10 +13,12 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Obstacle;
 import fr.gakkel.swarmsimulator.swarmserver.domain.PlannedAscent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Predator;
+import fr.gakkel.swarmsimulator.swarmserver.domain.ResourcesUsed;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Scenario;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchSensor;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SeabedCoverage;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SensorDetection;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SensorLook;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationClock;
@@ -84,6 +86,8 @@ public final class Simulation {
     private final boolean respawnEatenDrones;
     private final EndConditions endConditions;
     private final DroneOperations operations;
+    /** The seabed covered by a mission run, or empty for the live demo, which never ends. */
+    private final Optional<SeabedCoverage> coverage;
     private final SimulationClock clock = new SimulationClock();
     private final List<PendingRespawn> pendingRespawns = new ArrayList<>();
     private final List<UUID> lostDroneIds = new ArrayList<>();
@@ -93,6 +97,7 @@ public final class Simulation {
     private Target lookedAtTarget;
     private RunEnded runEnd;
     private OptionalDouble estimatedMissionEnd = OptionalDouble.empty();
+    private Optional<ResourcesUsed> resourcesUsed = Optional.empty();
 
     /**
      * A live demo simulation without loss risk: it never ends, and the drones eaten by a predator
@@ -139,6 +144,9 @@ public final class Simulation {
         this.detectionRandom = Objects.requireNonNull(detectionRandom, "detectionRandom");
         this.respawnEatenDrones = respawnEatenDrones;
         this.endConditions = Objects.requireNonNull(endConditions, "endConditions");
+        this.coverage = endConditions instanceof EndConditions.MissionEnd
+                ? Optional.of(new SeabedCoverage(world.searchArea(), world.height()))
+                : Optional.empty();
     }
 
     /**
@@ -161,7 +169,8 @@ public final class Simulation {
      *                 also the drop point and the limit time
      * @param scenario the wreck, placed at time 0 (or no wreck), and the master seed
      * @throws IllegalArgumentException if the wreck is outside the search area, if a mission
-     *                                  run (end conditions {@code missionEnd}) has demo options,
+     *                                  run (end conditions {@code missionEnd}) has demo options
+     *                                  or another coverage threshold than the mission,
      *                                  or if a fleet with a drone carrier lacks a mission run,
      *                                  a drop point or a limit time, or does not fit in it
      */
@@ -170,6 +179,12 @@ public final class Simulation {
         if (endConditions instanceof EndConditions.MissionEnd && !demo.equals(DemoOptions.none())) {
             throw new IllegalArgumentException(
                     "a mission run has no demo option (predator, respawn), got " + demo);
+        }
+        if (endConditions instanceof EndConditions.MissionEnd missionEnd
+                && missionEnd.coverageThresholdPercent() != mission.coverageThresholdPercent()) {
+            throw new IllegalArgumentException("the run ends at "
+                    + missionEnd.coverageThresholdPercent() + " % of coverage, but the coverage"
+                    + " threshold of the mission is " + mission.coverageThresholdPercent() + " %");
         }
         long masterSeed = scenario.seed();
         World world;
@@ -273,7 +288,8 @@ public final class Simulation {
         while (!isOver()) {
             events.addAll(step(stepSeconds));
         }
-        return new SimulationResult(runEnd, events, estimatedMissionEnd);
+        return new SimulationResult(runEnd, events, world.target() != null,
+                coveragePercent().orElseThrow(), estimatedMissionEnd, resourcesUsed);
     }
 
     /** True once the run has ended: no more step is allowed. */
@@ -296,11 +312,22 @@ public final class Simulation {
     }
 
     /**
+     * The share of the search area covered so far, from 0 to 100 (#133), or empty for the live
+     * demo, which does not compute it.
+     */
+    public OptionalDouble coveragePercent() {
+        return coverage.isPresent()
+                ? OptionalDouble.of(coverage.get().percent())
+                : OptionalDouble.empty();
+    }
+
+    /**
      * Moves the world forward by {@code stepSeconds} of simulation time and returns what happened,
      * in order. The order inside a step: the drones that must come back up start their ascent,
      * drones move, the clock advances, drones reach the surface or are launched, some drones may
-     * be lost (loss risk), the demo predator hunts, the target is checked, the drones whose
-     * respawn delay is over come back, then the end conditions are checked.
+     * be lost (loss risk), the demo predator hunts, the seabed seen by the sensors is added to
+     * the coverage, the target is checked, the drones whose respawn delay is over come back, then
+     * the end conditions are checked.
      *
      * @throws IllegalStateException if the run is already over
      */
@@ -315,7 +342,7 @@ public final class Simulation {
         List<SimulationEvent> events = new ArrayList<>();
         operations.beforeMove(world, clock.elapsedSeconds(), stepSeconds, events);
         Target target = world.target();
-        Map<UUID, Vector3D> positionsBeforeMove = positionsIfStillToFind(target);
+        Map<UUID, Vector3D> positionsBeforeMove = positionsIfNeeded(target);
         operations.move(world, searchPattern, stepSeconds);
         clock.advance(stepSeconds);
         operations.afterMove(world, clock.elapsedSeconds(), events);
@@ -323,9 +350,10 @@ public final class Simulation {
         huntWithPredator(stepSeconds, events);
         // Only the drones still in the world, and whose sensor works: a drone lost in this step,
         // or still diving, cannot report the target.
-        checkTargetDetection(target,
-                world.agents().stream().filter(operations::canDetect).toList(),
-                positionsBeforeMove, events);
+        List<Agent> searchingDrones =
+                world.agents().stream().filter(operations::canDetect).toList();
+        coverage.ifPresent(covered -> sweepSeabed(covered, searchingDrones, positionsBeforeMove));
+        checkTargetDetection(target, searchingDrones, positionsBeforeMove, events);
         respawnDronesWhoseDelayIsOver(events);
         checkEndConditions(events);
         return List.copyOf(events);
@@ -354,7 +382,7 @@ public final class Simulation {
         for (Agent agent : List.copyOf(world.agents())) {
             if (lossRandom.nextDouble() < lossProbability) {
                 world.removeAgent(agent);
-                operations.droneLost(agent);
+                operations.droneLost(agent, clock.elapsedSeconds());
                 lostDroneIds.add(agent.id());
                 events.add(new DroneLost(agent.id(), LossCause.LOSS_RISK, clock.elapsedSeconds()));
             }
@@ -377,9 +405,10 @@ public final class Simulation {
     }
 
     // Where each drone is before it moves: the side-scan beam needs both ends of the step.
-    // Nothing to keep when there is no wreck left to find, as in the golden master run.
-    private Map<UUID, Vector3D> positionsIfStillToFind(Target target) {
-        if (target == null || target.isFound()) {
+    // Nothing to keep in a live demo with no wreck left to find, as in the golden master run.
+    private Map<UUID, Vector3D> positionsIfNeeded(Target target) {
+        boolean stillToFind = target != null && !target.isFound();
+        if (!stillToFind && coverage.isEmpty()) {
             return Map.of();
         }
         Map<UUID, Vector3D> positions = new HashMap<>();
@@ -387,6 +416,15 @@ public final class Simulation {
             positions.put(agent.id(), agent.position());
         }
         return positions;
+    }
+
+    private void sweepSeabed(SeabedCoverage covered, List<Agent> searchingDrones,
+                             Map<UUID, Vector3D> positionsBeforeMove) {
+        for (Agent agent : searchingDrones) {
+            Vector3D startPosition = positionsBeforeMove.getOrDefault(agent.id(), agent.position());
+            covered.sweep(agent.specification().searchSensor(), startPosition,
+                    new DronePose(agent.position(), operations.headingOf(agent)));
+        }
     }
 
     // The search sensor of each drone has a chance to see the wreck in this step
@@ -452,13 +490,15 @@ public final class Simulation {
         reason.ifPresent(endReason -> {
             runEnd = new RunEnded(endReason, clock.elapsedSeconds());
             estimatedMissionEnd = operations.estimatedMissionEnd(world, clock.elapsedSeconds());
+            resourcesUsed = operations.resourcesUsed(clock.elapsedSeconds());
             events.add(runEnd);
         });
     }
 
     // A wreck found within the limit time wins over the other reasons of the same step: the
-    // mission succeeded. A step that goes past the limit time is a failure, even if the wreck is
-    // seen in it: the engine cannot tell when, inside the step, the drone saw it.
+    // mission succeeded. Then comes the coverage threshold. A step that goes past the limit time
+    // is a failure, even if the wreck is seen or the threshold reached in it: the engine cannot
+    // tell when, inside the step, it happened.
     private Optional<EndReason> missionEndReason(EndConditions.MissionEnd missionEnd,
                                                  List<SimulationEvent> events) {
         double limitTimeSeconds = missionEnd.limitTimeSeconds();
@@ -466,8 +506,14 @@ public final class Simulation {
         double elapsedSeconds = clock.elapsedSeconds();
         boolean targetDetected = events.stream()
                 .anyMatch(event -> event instanceof TargetDetected);
-        if (targetDetected && elapsedSeconds <= limitTimeSeconds + toleranceSeconds) {
+        boolean withinLimitTime = elapsedSeconds <= limitTimeSeconds + toleranceSeconds;
+        if (targetDetected && withinLimitTime) {
             return Optional.of(EndReason.TARGET_DETECTED);
+        }
+        boolean coverageReached = coverage.isPresent()
+                && coverage.get().hasReached(missionEnd.coverageThresholdPercent());
+        if (coverageReached && withinLimitTime) {
+            return Optional.of(EndReason.COVERAGE_REACHED);
         }
         if (elapsedSeconds >= limitTimeSeconds - toleranceSeconds) {
             return Optional.of(EndReason.LIMIT_TIME_REACHED);

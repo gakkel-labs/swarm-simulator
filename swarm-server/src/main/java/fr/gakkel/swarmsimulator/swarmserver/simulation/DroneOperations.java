@@ -1,6 +1,7 @@
 package fr.gakkel.swarmsimulator.swarmserver.simulation;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.Agent;
+import fr.gakkel.swarmsimulator.swarmserver.domain.ResourcesUsed;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.EndReason;
@@ -48,8 +49,8 @@ interface DroneOperations {
      */
     double headingOf(Agent agent);
 
-    /** {@code agent} was lost for good and already left the world. */
-    void droneLost(Agent agent);
+    /** {@code agent} was lost for good at {@code nowSeconds} and already left the world. */
+    void droneLost(Agent agent, double nowSeconds);
 
     /**
      * Why the run ends because no drone is left to search, or empty while some drone is on
@@ -63,4 +64,10 @@ interface DroneOperations {
      * run has no drone carrier.
      */
     OptionalDouble estimatedMissionEnd(World world, double nowSeconds);
+
+    /**
+     * What the fleet used if the run ended at {@code nowSeconds}: the drones in the water still
+     * come back up (#133). Empty when the run has no drone carrier.
+     */
+    Optional<ResourcesUsed> resourcesUsed(double nowSeconds);
 }

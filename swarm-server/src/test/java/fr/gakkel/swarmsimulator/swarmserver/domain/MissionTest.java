@@ -99,4 +99,36 @@ class MissionTest {
                     .isInstanceOf(NullPointerException.class);
         }
     }
+
+    @Nested
+    class CoverageThreshold {
+
+        @Test
+        void constructor_noThresholdGiven_takesTheDefaultOf95Percent() {
+            Mission mission = new Mission(SEARCH_AREA, 1000, LossRiskLevel.NONE);
+
+            assertThat(mission.coverageThresholdPercent()).isEqualTo(95.0);
+        }
+
+        @ParameterizedTest
+        @ValueSource(doubles = {0.1, 80, 100})
+        void constructor_thresholdChosenByTheOperator_keepsIt(double thresholdPercent) {
+            assertThat(missionWithThreshold(thresholdPercent).coverageThresholdPercent())
+                    .isEqualTo(thresholdPercent);
+        }
+
+        @ParameterizedTest
+        @ValueSource(doubles = {0, -5, 100.1, Double.NaN})
+        void constructor_thresholdOutOfRange_throwsIllegalArgumentException(
+                double thresholdPercent) {
+            assertThatThrownBy(() -> missionWithThreshold(thresholdPercent))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("coverage threshold");
+        }
+
+        private static Mission missionWithThreshold(double thresholdPercent) {
+            return new Mission(SEARCH_AREA, 1000, LossRiskLevel.NONE, Optional.empty(),
+                    Optional.empty(), thresholdPercent);
+        }
+    }
 }

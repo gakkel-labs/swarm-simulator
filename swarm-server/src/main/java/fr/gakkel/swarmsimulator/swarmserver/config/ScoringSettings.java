@@ -8,6 +8,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SeabedCoverage;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
@@ -27,7 +28,8 @@ import java.util.Properties;
  * <p>The search area, the seabed depth, the drop point, the limit time, the drone carrier and
  * the fleet have <strong>no default</strong>: a score computed on values nobody chose would
  * mislead the operator (#177, ADR-0014). A missing key stops the scoring with a message that
- * names it. The seed, the loss risk and the Boids weights use the same keys as the server.
+ * names it. The seed, the loss risk and the Boids weights use the same keys as the server. The
+ * coverage threshold has the default value of the problem sheet, 95 % (#133).
  *
  * @param droneCarrierModel the drone carrier of the fleet, by its name in the drone catalog
  */
@@ -74,12 +76,14 @@ public record ScoringSettings(
                         "swarm.scoring.search-area.width"),
                 requiredDouble(env, props, "SWARM_SCORING_SEARCH_AREA_LENGTH",
                         "swarm.scoring.search-area.length"));
+        requireComputableCoverage(searchArea);
         double seabedDepth = requiredDouble(env, props, "SWARM_SCORING_SEABED_DEPTH",
                 "swarm.scoring.seabed.depth");
         Mission mission = new Mission(searchArea, seabedDepth,
                 Settings.resolveLossRisk(env, props),
                 Optional.of(readDropPoint(env, props, searchArea)),
-                Optional.of(readLimitTime(env, props)));
+                Optional.of(readLimitTime(env, props)),
+                readCoverageThreshold(env, props));
         String droneCarrier = required(env, props, "SWARM_SCORING_DRONE_CARRIER",
                 "swarm.scoring.drone-carrier");
         List<RequestedDrones> fleet = Settings.parseFleet(
@@ -178,6 +182,31 @@ public record ScoringSettings(
                     + "' must be from 1 s to " + (int) MAX_LIMIT_TIME_HOURS + " h (one year)");
         }
         return Duration.ofSeconds(Math.round(hours * SECONDS_PER_HOUR));
+    }
+
+    // Checked here, not only when a simulation starts, so the message names the keys to fix.
+    private static void requireComputableCoverage(SearchArea searchArea) {
+        try {
+            SeabedCoverage.requireComputable(searchArea);
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException("SWARM_SCORING_SEARCH_AREA_WIDTH / "
+                    + "SWARM_SCORING_SEARCH_AREA_LENGTH: " + exception.getMessage(), exception);
+        }
+    }
+
+    // Checked here, not only in the mission, so the message names the key to fix.
+    private static double readCoverageThreshold(Map<String, String> env, Properties props) {
+        String envKey = "SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT";
+        String propKey = "swarm.scoring.coverage-threshold-percent";
+        double thresholdPercent = Settings.doubleValue(env, props, envKey, propKey,
+                Mission.DEFAULT_COVERAGE_THRESHOLD_PERCENT);
+        // "!(x > 0)" also refuses NaN, which fails every comparison.
+        if (!(thresholdPercent > 0) || thresholdPercent > 100) {
+            throw new IllegalArgumentException(envKey + " / " + propKey + "='"
+                    + Settings.raw(env, props, envKey, propKey).orElse("")
+                    + "' must be above 0 and up to 100");
+        }
+        return thresholdPercent;
     }
 
     /**

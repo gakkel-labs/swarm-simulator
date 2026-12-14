@@ -1,5 +1,6 @@
 package fr.gakkel.swarmsimulator.swarmserver.simulation;
 
+import fr.gakkel.swarmsimulator.swarmserver.domain.ResourcesUsed;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.DroneLost;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.EndReason;
@@ -8,11 +9,13 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.RunEnded;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.OptionalDouble;
 
 /**
  * What one simulation of a mission gives once it has ended: how and when it ended, every event
- * of the run, in order, and when the mission ends. The score (#82) is computed from many of them.
+ * of the run, in order, the coverage reached, when the mission ends and what the fleet used. The
+ * score (#82) is computed from many of them.
  *
  * <p>A run keeps two times (ADR-0014): when the wreck is detected (the step Detect), and when the
  * mission ends, once the drones are back up and the drone carrier recovered them.
@@ -20,31 +23,58 @@ import java.util.OptionalDouble;
  * @param end                        how and when the run ended
  * @param events                     every event of the run, in the order they happened (the last
  *                                   one is {@code end})
+ * @param wreckPresent               whether the scenario had a wreck in the search area
+ * @param coveragePercent            the share of the search area covered at the end, from 0 to
+ *                                   100 (#133)
  * @param estimatedMissionEndSeconds when the drone carrier has recovered the last drone, in
  *                                   seconds of simulation time, or empty for a run without drone
  *                                   carrier
+ * @param resourcesUsed              the drones launched and their hours in the water (#133), or
+ *                                   empty for a run without drone carrier
  */
 public record SimulationResult(RunEnded end, List<SimulationEvent> events,
-                               OptionalDouble estimatedMissionEndSeconds) {
+                               boolean wreckPresent, double coveragePercent,
+                               OptionalDouble estimatedMissionEndSeconds,
+                               Optional<ResourcesUsed> resourcesUsed) {
 
     public SimulationResult {
         Objects.requireNonNull(end, "end");
         events = List.copyOf(Objects.requireNonNull(events, "events"));
+        requireCoverage(coveragePercent);
         Objects.requireNonNull(estimatedMissionEndSeconds, "estimatedMissionEndSeconds");
-    }
-
-    /** The result of a run without drone carrier: no estimated end of the mission. */
-    public SimulationResult(RunEnded end, List<SimulationEvent> events) {
-        this(end, events, OptionalDouble.empty());
+        Objects.requireNonNull(resourcesUsed, "resourcesUsed");
     }
 
     /**
      * The result of a fleet the drone carrier cannot run within the limit time: no simulation,
      * a run that ends at once (ADR-0014).
      */
-    public static SimulationResult configurationNotPossible() {
+    public static SimulationResult configurationNotPossible(boolean wreckPresent) {
         RunEnded end = new RunEnded(EndReason.CONFIGURATION_NOT_POSSIBLE, 0);
-        return new SimulationResult(end, List.of(end));
+        return new SimulationResult(end, List.of(end), wreckPresent, 0, OptionalDouble.empty(),
+                Optional.empty());
+    }
+
+    /** From 0 to 100: the rule of the coverage of one run and of a mean coverage. */
+    static void requireCoverage(double percent) {
+        // "!(x >= 0)" also rejects NaN, which fails every comparison.
+        if (!(percent >= 0) || percent > 100) {
+            throw new IllegalArgumentException("coverage must be from 0 to 100 %, got " + percent);
+        }
+    }
+
+    /**
+     * Whether the scenario is a success (problem sheet, section 4): the wreck was detected, or
+     * there was none and the coverage reached its threshold. A threshold reached with a wreck in
+     * the search area is a failure: the operator concludes that it is not there, and is wrong.
+     */
+    public boolean isSuccess() {
+        return switch (end.reason()) {
+            case TARGET_DETECTED -> true;
+            case COVERAGE_REACHED -> !wreckPresent;
+            case LIMIT_TIME_REACHED, NO_DRONE_LEFT, ALL_DRONES_BACK,
+                    CONFIGURATION_NOT_POSSIBLE -> false;
+        };
     }
 
     /**

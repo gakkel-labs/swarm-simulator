@@ -42,31 +42,38 @@ public record ScoringSummary(int simulationCount, int detectedCount,
     private static final double SECONDS_PER_HOUR = 3600.0;
 
     /**
-     * How often and when the coverage threshold was reached. A fleet that goes on searching until
-     * the limit time always ends late: this is what tells a fast fleet from a slow one.
+     * How often and when the coverage threshold was reached, over the simulations that did not
+     * detect the wreck: a detection stops the run, most often before the threshold. A fleet that
+     * goes on searching until the limit time always ends late, so this time compares the speed of
+     * two fleets on a mission with no wreck.
      *
-     * @param reachedCount           how many simulations reached it
+     * @param reachedCount           how many simulations with no detection reached it
+     * @param undetectedCount        how many simulations ended with no detection
      * @param meanTimeSeconds        the mean time when they reached it, or empty if none did
      * @param meanMissionTimeSeconds the mean end of the mission if the search had stopped there,
      *                               ascent and recovery included, or empty if none did
      */
-    public record Threshold(int reachedCount, OptionalDouble meanTimeSeconds,
+    public record Threshold(int reachedCount, int undetectedCount,
+                            OptionalDouble meanTimeSeconds,
                             OptionalDouble meanMissionTimeSeconds) {
 
         public Threshold {
-            if (reachedCount < 0) {
-                throw new IllegalArgumentException(
-                        "reached count must be >= 0, got " + reachedCount);
+            if (reachedCount < 0 || reachedCount > undetectedCount) {
+                throw new IllegalArgumentException("reached count must be between 0 and "
+                        + undetectedCount + ", got " + reachedCount);
             }
             Objects.requireNonNull(meanTimeSeconds, "meanTimeSeconds");
             Objects.requireNonNull(meanMissionTimeSeconds, "meanMissionTimeSeconds");
         }
 
         private static Threshold of(List<SimulationResult> results) {
-            List<ThresholdReached> reached = results.stream()
+            List<SimulationResult> undetected = results.stream()
+                    .filter(result -> result.wreckDetectedAtSeconds().isEmpty())
+                    .toList();
+            List<ThresholdReached> reached = undetected.stream()
                     .flatMap(result -> result.thresholdReached().stream())
                     .toList();
-            return new Threshold(reached.size(),
+            return new Threshold(reached.size(), undetected.size(),
                     reached.stream().mapToDouble(ThresholdReached::atSeconds).average(),
                     averageOfPresent(reached.stream()
                             .map(ThresholdReached::estimatedMissionEndSeconds).toList()));
@@ -91,10 +98,6 @@ public record ScoringSummary(int simulationCount, int detectedCount,
         Objects.requireNonNull(meanCoveragePercent, "meanCoveragePercent");
         meanCoveragePercent.ifPresent(SimulationResult::requireCoverage);
         Objects.requireNonNull(threshold, "threshold");
-        if (threshold.reachedCount() > simulationCount) {
-            throw new IllegalArgumentException("threshold reached in " + threshold.reachedCount()
-                    + " simulations out of " + simulationCount);
-        }
         Objects.requireNonNull(meanDronesLaunched, "meanDronesLaunched");
         Objects.requireNonNull(meanHoursInWater, "meanHoursInWater");
     }
@@ -139,13 +142,14 @@ public record ScoringSummary(int simulationCount, int detectedCount,
         return String.format(Locale.ROOT, "wreck detected %d/%d (%.1f %%) | not detected %d "
                         + "(%.1f %%) | mean detection time %s | drones lost %.2f per simulation"
                         + " | mean mission time %s | mean coverage %s"
-                        + " | coverage threshold reached %d/%d, mean time %s (mission could end"
-                        + " at %s) | drones launched %s"
+                        + " | coverage threshold reached %d/%d with no detection, mean time %s"
+                        + " (mission could end at %s) | drones launched %s"
                         + " | %s in the water",
                 detectedCount, simulationCount, 100 * detectionRate(), notDetected,
                 100.0 * notDetected / simulationCount, secondsAsHours(meanDetectionTimeSeconds),
                 meanLostDronesPerSimulation, secondsAsHours(meanMissionTimeSeconds),
-                oneDecimal(meanCoveragePercent, " %"), threshold.reachedCount(), simulationCount,
+                oneDecimal(meanCoveragePercent, " %"), threshold.reachedCount(),
+                threshold.undetectedCount(),
                 secondsAsHours(threshold.meanTimeSeconds()),
                 secondsAsHours(threshold.meanMissionTimeSeconds()),
                 oneDecimal(meanDronesLaunched, ""),

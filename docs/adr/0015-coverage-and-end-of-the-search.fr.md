@@ -57,6 +57,8 @@ La démo en direct ne calcule rien de tout cela : elle ne finit jamais.
 − La plupart des missions sans épave durent jusqu'à ce que les drones doivent remonter. Avec Boids,
   10 drones à sonar latéral atteignent 95 % de 2 x 2 km en 3,8 h en moyenne, puis restent autour de
   99,9 % jusqu'à la fin : ils ne voient jamais les dernières cases.
+− Avec un risque de perte, on perd plus de drones : ils restent plus longtemps dans l'eau après le
+  seuil. Les pertes sont comptées jusqu'à la vraie fin du run.
 − Une flotte trop petite pour la zone de recherche rate tous les scénarios sans épave. Avec Boids,
   10 drones à sonar latéral couvrent environ 52 % de 7 x 7 km en 12 h.
 − Une case compte dès que son centre est couvert. Sur une ligne parallèle à la grille, le bord

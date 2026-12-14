@@ -55,6 +55,8 @@ The live demo computes none of this: it never ends.
 − Most missions with no wreck last until the drones must come back. With Boids, 10 side-scan drones
   reach 95% of 2 x 2 km in 3.8 h on average, then stay near 99.9% until the end: they never see
   the last cells.
+− With a loss risk, more drones are lost: they stay longer in the water after the threshold. The
+  losses are counted up to the real end of the run.
 − A fleet too small for the search area fails every scenario with no wreck. With Boids, 10
   side-scan drones cover about 52% of 7 x 7 km in 12 h.
 − A cell counts as soon as its center is covered. On a line along the grid, the edge of a band can

@@ -74,8 +74,13 @@ public record SimulationResult(RunEnded end, List<SimulationEvent> events,
      * it is not there, and is wrong.
      */
     public boolean isSuccess() {
-        return wreckDetectedAtSeconds().isPresent()
-                || (!wreckPresent && thresholdReached.isPresent());
+        // A switch with no default: a new end reason must say if it can be a success.
+        return switch (end.reason()) {
+            case TARGET_DETECTED -> true;
+            case FULL_COVERAGE, LIMIT_TIME_REACHED, NO_DRONE_LEFT, ALL_DRONES_BACK ->
+                    !wreckPresent && thresholdReached.isPresent();
+            case CONFIGURATION_NOT_POSSIBLE -> false;
+        };
     }
 
     /**

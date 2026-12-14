@@ -29,7 +29,7 @@ public sealed interface SimulationEvent {
         LIMIT_TIME_REACHED,
         /**
          * The whole search area is covered (#217): nothing is left to search, so the drones come
-         * back up. The coverage threshold of the mission, lower, does not end a run.
+         * back up. A coverage threshold below 100 % does not end a run.
          */
         FULL_COVERAGE,
         NO_DRONE_LEFT,

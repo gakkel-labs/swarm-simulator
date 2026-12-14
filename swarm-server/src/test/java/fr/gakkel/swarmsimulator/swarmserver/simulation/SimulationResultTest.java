@@ -40,6 +40,13 @@ class SimulationResultTest {
         assertThat(result(reason, false, 97, true).isSuccess()).isTrue();
     }
 
+    @Test
+    void isSuccess_configurationNotPossible_isFalse() {
+        assertThat(SimulationResult.configurationNotPossible(false).isSuccess()).isFalse();
+        assertThat(result(EndReason.CONFIGURATION_NOT_POSSIBLE, false, 97, true).isSuccess())
+                .isFalse();
+    }
+
     @ParameterizedTest
     @EnumSource(names = {"FULL_COVERAGE", "LIMIT_TIME_REACHED", "NO_DRONE_LEFT",
         "ALL_DRONES_BACK"})

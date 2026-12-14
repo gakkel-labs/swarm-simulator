@@ -126,6 +126,24 @@ class SimulationCoverageTest {
         }
 
         @Test
+        void runToEnd_everythingCovered_bringsTheDronesBackAtOnce() {
+            // 40 x 40 m: a few passes of 3 drones cover everything long before the 2 hours.
+            Mission smallMission = new Mission(new SearchArea(40, 40), 115, LossRiskLevel.NONE,
+                    Optional.of(new DropPoint(20, 20)), Optional.of(Duration.ofHours(2)));
+            Simulation simulation = create(TestDrones.scoringHoveringDrone(), smallMission,
+                    Scenario.withoutWreck(42L));
+
+            SimulationResult result = simulation.runToEnd(STEP);
+
+            assertThat(result.end().reason()).isEqualTo(EndReason.FULL_COVERAGE);
+            assertThat(result.isSuccess()).isTrue();
+            // The drones in the water still have to come back up and be recovered.
+            assertThat(result.estimatedMissionEndSeconds().orElseThrow())
+                    .isGreaterThan(result.end().atSeconds());
+            assertThat(result.resourcesUsed()).isPresent();
+        }
+
+        @Test
         void runToEnd_wreckMissed_isAFailureEvenWithTheThresholdReached() {
             // In a corner, far from the drop point: the drones never see it.
             Scenario missedWreck = Scenario.withWreckAt(new Vector3D(5, -115, 5), 42L);

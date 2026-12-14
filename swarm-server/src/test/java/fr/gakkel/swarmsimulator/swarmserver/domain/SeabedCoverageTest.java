@@ -192,4 +192,21 @@ class SeabedCoverageTest {
 
         assertThat(coverage.hasReached(thresholdPercent)).isEqualTo(reached);
     }
+
+    @Test
+    void isFull_someSeabedMissing_isFalse() {
+        sweep(SIDE_SCAN, at(0, 100), at(100, 100), EAST);
+
+        assertThat(coverage.isFull()).isFalse();
+    }
+
+    @Test
+    void isFull_linesOverTheWholeSearchArea_isTrue() {
+        for (double north = 0; north <= 200; north += 20) {
+            sweep(SIDE_SCAN, at(0, north), at(100, north), EAST);
+        }
+
+        assertThat(coverage.isFull()).isTrue();
+        assertThat(coverage.percent()).isEqualTo(100.0);
+    }
 }

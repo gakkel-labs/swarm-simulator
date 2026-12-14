@@ -67,7 +67,7 @@ More about the user: [`persona-operateur.md`](persona-operateur.md).
 | Word | Definition | In the code |
 |------|------------|:-----------:|
 | **Search area** | The part of the sea to search, often 50 to 100 km². | ✅ (*world*) |
-| **Search pattern** | The way the drones move to cover the search area. It is a setting of the fleet configuration. Patterns planned for step 2: **lawnmower** (parallel lines), **Boids** (free flocking), **lawnmower + Boids**, **ant colony** (drones avoid places already searched) and **ant colony + Boids**. Today only Boids exists. | ✅ (`SearchPattern`, `BoidsSearchPattern`) |
+| **Search pattern** | The way the drones move to cover the search area. It is a setting of the fleet configuration. Patterns planned for step 2: **lawnmower** (parallel lines), **Boids** (free flocking), **lawnmower + Boids**, **ant colony** (drones avoid places already searched) and **ant colony + Boids**. Today Boids and the lawnmower exist; the lawnmower is for the scoring only. | ✅ (`SearchPattern`, `BoidsSearchPattern`, `LawnmowerSearchPattern`) |
 | **Coverage** | The part of the search area already searched. The goal is no gaps and no overlaps. The simulation counts the seabed that went through the useful band of a search sensor at least once ([ADR-0015](../adr/0015-coverage-and-end-of-the-search.md)). | ✅ (`SeabedCoverage`) |
 | **Target** | In the simulation, the object to find (the "wreck"). In the live demo the operator places it with a click in the viewer; in a batch run the scenario sets it at the start, or there is none. | ✅ |
 | **Contact** | Something a drone has detected and that could be the target. A contact must be checked. Status: *to review*, *confirmed*, *dismissed*. | 🔜 |
@@ -76,7 +76,7 @@ More about the user: [`persona-operateur.md`](persona-operateur.md).
 | **Sensor radius** | The distance at which a drone can detect the target (10 m in the live demo). It is the range of the drone's search sensor, read from its drone specification: one side of the side-scan sonar band, or the length of the forward imaging sonar fan (#179, [ADR-0011](../adr/0011-model-assumptions-and-scale.md)). | ✅ |
 | **Sonar** | The underwater sensor that "sees" with sound. Simulated later. | 🔜 |
 | **Side-scan sonar** | The search sensor of a detection drone. It sees a band of seabed on each side (50 m), not right under the drone (blind gap), and its detection chance falls with range. | ✅ (`SearchSensor.SideScanSonar`, #179) |
-| **Swath** | The band of seabed a search sensor sees as the drone moves. The lawnmower spaces its lines from it ([diagram](#diagram-swath-nadir-and-line-spacing)). | 🔜 |
+| **Swath** | The band of seabed a search sensor sees as the drone moves. The lawnmower spaces its lines from it ([diagram](#diagram-swath-nadir-and-line-spacing)). | ✅ (`LineSpacing`) |
 | **Nadir** | The point of the seabed right under the drone. The side-scan sonar does not see around the nadir: this is the gap the next line must cover ([diagram](#diagram-swath-nadir-and-line-spacing)). | 🔜 |
 | **Working altitude** | The height above the seabed where a search sensor works well (15 m for the side-scan sonar). | 🔜 |
 | **Seabed following** | The drone keeps its working altitude: if the seabed rises, the drone rises. The search pattern only decides the horizontal moves. | 🔜 |
@@ -100,7 +100,7 @@ More about the user: [`persona-operateur.md`](persona-operateur.md).
 
 ### Diagram: swath, nadir and line spacing
 
-As a reminder, what the side-scan sonar of a detection drone sees, then how the lawnmower places its lines so that the nadir of one line is seen by its neighbours. Details in [ADR-0011](../adr/0011-model-assumptions-and-scale.md).
+As a reminder, what the side-scan sonar of a detection drone sees, then how the lawnmower places its lines so that the nadir of one line is seen by the other line of its pair. Details in [ADR-0011](../adr/0011-model-assumptions-and-scale.md) for the sonar and [ADR-0017](../adr/0017-lawnmower-lines-in-pairs.md) for the lines.
 
 ```
           front view, the drone comes towards us
@@ -116,14 +116,14 @@ As a reminder, what the side-scan sonar of a detection drone sees, then how the 
 ```
 
 ```
-Cross-section of three neighbouring lines (1 character = 5 m, # = seen by the sonar)
+Cross-section of two pairs of lines, 35 m then 85 m apart (1 character = 5 m, # = seen by the sonar)
 
-              -50       0         50        100 m
-              |         |         |         |
-line C           #######                      drone at -50 m
-line A        #######      #######            drone at 0 m
-line B                  #######      #######  drone at 50 m
-                     ^^^^^^  nadir of line A: seen by C and B
+                  0      35               120    155 m
+                  |      |                |      |
+line 1  #######      #######
+line 2         #######      #######
+line 3                          #######      #######
+line 4                                 #######      #######
 ```
 
 ## 5. Swarm behaviour (Boids)

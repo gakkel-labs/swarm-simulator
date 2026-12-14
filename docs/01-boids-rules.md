@@ -18,8 +18,8 @@ weighted, summed, then applied to the velocity.
 (`perceptionRadius`). No global knowledge, no leader. The group behaviour comes from these
 simple local rules.
 
-> In the code, a drone is an `Agent`. The predator (`Predator`) only exists in the live demo: batch runs have none, and drones are lost there through the [loss risk](adr/0012-loss-risk-replaces-the-predator.md).
-> All rules are in [`BoidsRules.java`](../swarm-server/src/main/java/fr/gakkel/swarmsimulator/swarmserver/domain/BoidsRules.java).
+> In the code, the rules only receive what the drone knows (`DroneKnowledge`), never the simulated world ([ADR-0016](adr/0016-what-the-engine-knows-and-what-a-drone-knows.md)). In the pseudo-code below, `agent` is this drone, at its estimated position. The predator (`Predator`) only exists in the live demo: batch runs have none, and drones are lost there through the [loss risk](adr/0012-loss-risk-replaces-the-predator.md).
+> All rules are in [`BoidsRules.java`](../swarm-server/src/main/java/fr/gakkel/swarmsimulator/swarmserver/domain/onboard/BoidsRules.java).
 
 | # | Rule | Code | Reynolds? | Output |
 |---|------|------|-----------|--------|
@@ -28,7 +28,7 @@ simple local rules.
 | 3 | Cohesion | `cohesion` | yes | unit vector |
 | 4 | Boundary repulsion | `boundaryRepulsion` | no | unit vector |
 | 5 | Obstacle avoidance | `obstacleAvoidance` | no | **not normalized** |
-| 6 | Predator flee | `predatorFlee` | no | **not normalized** |
+| 6 | Predator flee | `threatFlee` | no | **not normalized** |
 | 7 | Wander | `wander` | no | unit vector (off by default) |
 
 ---
@@ -56,8 +56,8 @@ flowchart LR
     V --> POS[p += v·dt, then obstacles and walls]
 ```
 
-Only rules 1 to 3 use the neighbour list. Rules 4 to 7 look at the world (walls, obstacles,
-predator) or at nothing (wander).
+Only rules 1 to 3 use the neighbour list. Rules 4 to 7 look at what the drone knows around it (walls,
+obstacles, predator) or at nothing (wander).
 
 ---
 
@@ -178,7 +178,7 @@ neighbour, so it is handled apart from the neighbour list.
 the other rules when the predator is a few metres away. Outside the radius, the force is zero.
 
 ```text
-function predatorFlee(agent, predator):
+function threatFlee(agent, predator):
     away = agent.position - predator.position
     d = |away|
     if d > threatFleeRadius or d < ε: return (0, 0, 0)
@@ -210,7 +210,7 @@ steer = w_sep      · separation(agent, neighbours)
       + w_coh      · cohesion(agent, neighbours)
       + w_boundary · boundaryRepulsion(agent, world)
       + w_obstacle · obstacleAvoidance(agent, obstacles)
-      + w_flee     · predatorFlee(agent, predator)      # only if there is a predator
+      + w_flee     · threatFlee(agent, predator)      # only if there is a predator
       + w_wander   · wander()
 
 v = clamp(v + steer · dt, maxSpeed)                     # the only limit
@@ -326,7 +326,7 @@ on the velocity.
 ### 13.4 Four rules added
 
 Boundary repulsion, obstacle avoidance, predator flee and wander are not in the 3-rule model.
-The `steer(agent, neighbours)` method without `world` (package-private) keeps the pure
+The `steer(position, neighbours)` method (package-private) keeps the pure
 3-rule sum for unit tests.
 
 | Choice | Pure Reynolds | Gakkel | Reason |

@@ -73,10 +73,13 @@ fr.gakkel.swarmsimulator.swarmserver
 ├── config         # Settings (server), ScoringSettings (read when a scoring starts): env vars →
 │                  # application.properties → defaults
 ├── domain         # Agent, AgentType, World, Vector3D, LossRiskLevel, Predator (demo only), PredatorConfig,
-│                  # Motion (position + velocity), Target, Obstacle, TriggerSource, BoidsConfig, BoidsRules,
+│                  # Motion (position + velocity), Target, Obstacle, TriggerSource, BoidsConfig,
 │                  # Scenario, EndConditions, SimulationEvent (domain events), SearchArea, Mission,
 │                  # SeabedCoverage (grid of the covered seabed), ResourcesUsed
+│   └── onboard    # what runs in the drone: OnboardSoftware, DroneKnowledge, SensorMeasure,
+│                  # SearchPattern, BoidsSearchPattern, BoidsRules, AscentDecision, PlannedAscent
 ├── simulation     # Simulation (the engine), SimulationProfile, SimulationResult, DemoOptions,
+│                  # PerfectKnowledge (what each drone knows), SimulatedSensors (what its sonar gives),
 │                  # WorldFactory, SimulationLoop, SimulationService,
 │                  # SimulationConstants, FlockingDiagnostician,
 │                  # DiagnosticsConfig, CohesionMetric (sliding-window spread), CohesionCsvExporter
@@ -133,9 +136,13 @@ flowchart TB
 
 An ArchUnit test checks this rule in every `mvn verify` (so in CI):
 [`ArchitectureTest`](../swarm-server/src/test/java/fr/gakkel/swarmsimulator/swarmserver/ArchitectureTest.java).
-Its rules are grouped by theme (domain, engine, evaluation, scoring, adapters):
+Its rules are grouped by theme (domain, onboard, engine, evaluation, scoring, adapters):
 
 - `domain` depends on no other package of the server;
+- `domain.onboard`, the software of a drone, uses only a short list of domain classes: neither the
+  world, the wreck, nor the true drones (#216,
+  [ADR-0016](adr/0016-what-the-engine-knows-and-what-a-drone-knows.md)). Every search pattern is in
+  it. `OnboardRulesTest` checks that the rule catches a pattern that cheats;
 - `simulation` depends neither on `evaluation`, nor on `server`, nor on `config`, nor on `scoring`;
 - `evaluation` depends neither on `server`, nor on `config`, nor on `scoring`, and follows the
   same rules as the engine below (threads, random, clock, `StrictMath`);
@@ -308,7 +315,7 @@ sequenceDiagram
     participant Exec as sim-loop executor
     participant Loop as SimulationLoop
     participant Sim as Simulation
-    participant Rules as BoidsRules
+    participant Drone as OnboardSoftware (Boids)
     participant World as World
     participant Predator as Predator (demo only)
 
@@ -316,11 +323,11 @@ sequenceDiagram
         Exec->>Loop: tick()
         Loop->>Sim: step(1/30 s)
         Sim->>World: copy the drone list
-        Sim->>Rules: steer(drone, neighbours, world) for each drone
-        Rules-->>Sim: sum of the 7 rules
+        Sim->>Drone: steer(what the drone knows) for each drone
+        Drone-->>Sim: sum of the 7 rules
         Sim->>World: move each drone (speed limit, obstacles, walls)
         Sim->>Predator: update, try to catch a drone (respawn after 5 s)
-        Sim->>World: check target detection (sensor radius 10 m)
+        Sim->>Drone: reportsContact(sonar measure) while the target is not found (sensor radius 10 m)
         Sim-->>Loop: events of the step (target detected, drone lost...)
         Loop->>Loop: log the events, cohesion metric, CSV every 1 s, diagnostics every 5 s
     end

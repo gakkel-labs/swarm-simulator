@@ -18,8 +18,8 @@ vecteur. Les vecteurs sont pondérés, additionnés, puis appliqués à la vites
 unique (`perceptionRadius`). Pas de vue globale, pas de chef. Le comportement de groupe naît de
 ces règles locales simples.
 
-> Dans le code, un drone est un `Agent`. Le prédateur (`Predator`) n'existe que dans la démo en direct : les lots de simulations n'en ont pas, et la perte de drones y vient du [risque de perte](adr/0012-loss-risk-replaces-the-predator.fr.md).
-> Toutes les règles sont dans [`BoidsRules.java`](../swarm-server/src/main/java/fr/gakkel/swarmsimulator/swarmserver/domain/BoidsRules.java).
+> Dans le code, les règles ne reçoivent que ce que le drone sait (`DroneKnowledge`), jamais le monde simulé ([ADR-0016](adr/0016-what-the-engine-knows-and-what-a-drone-knows.fr.md)). Dans le pseudo-code ci-dessous, `agent` est ce drone, à sa position estimée. Le prédateur (`Predator`) n'existe que dans la démo en direct : les lots de simulations n'en ont pas, et la perte de drones y vient du [risque de perte](adr/0012-loss-risk-replaces-the-predator.fr.md).
+> Toutes les règles sont dans [`BoidsRules.java`](../swarm-server/src/main/java/fr/gakkel/swarmsimulator/swarmserver/domain/onboard/BoidsRules.java).
 
 | # | Règle | Code | Reynolds ? | Sortie |
 |---|-------|------|------------|--------|
@@ -28,7 +28,7 @@ ces règles locales simples.
 | 3 | Cohésion | `cohesion` | oui | vecteur unitaire |
 | 4 | Répulsion des limites | `boundaryRepulsion` | non | vecteur unitaire |
 | 5 | Évitement des obstacles | `obstacleAvoidance` | non | **non normalisé** |
-| 6 | Fuite du prédateur | `predatorFlee` | non | **non normalisé** |
+| 6 | Fuite du prédateur | `threatFlee` | non | **non normalisé** |
 | 7 | Errance | `wander` | non | vecteur unitaire (désactivée par défaut) |
 
 ---
@@ -56,8 +56,8 @@ flowchart LR
     V --> POS[p += v·dt, puis obstacles et parois]
 ```
 
-Seules les règles 1 à 3 utilisent la liste des voisins. Les règles 4 à 7 regardent le monde
-(parois, obstacles, prédateur) ou rien du tout (errance).
+Seules les règles 1 à 3 utilisent la liste des voisins. Les règles 4 à 7 regardent ce que le
+drone connaît autour de lui (parois, obstacles, prédateur) ou rien du tout (errance).
 
 ---
 
@@ -175,7 +175,7 @@ Le résultat n'est **pas normalisé** : avec `threatFleeWeight = 200`, la fuite 
 toutes les autres règles quand le prédateur est à quelques mètres. Hors du rayon, la force est nulle.
 
 ```text
-fonction predatorFlee(agent, prédateur):
+fonction threatFlee(agent, prédateur):
     away = agent.position - prédateur.position
     d = |away|
     si d > threatFleeRadius ou d < ε : retourner (0, 0, 0)
@@ -207,7 +207,7 @@ steer = w_sep      · separation(agent, voisins)
       + w_coh      · cohesion(agent, voisins)
       + w_boundary · boundaryRepulsion(agent, monde)
       + w_obstacle · obstacleAvoidance(agent, obstacles)
-      + w_flee     · predatorFlee(agent, prédateur)      # seulement s'il y a un prédateur
+      + w_flee     · threatFlee(agent, prédateur)      # seulement s'il y a un prédateur
       + w_wander   · wander()
 
 v = limiter(v + steer · dt, maxSpeed)                 # la seule limite
@@ -325,7 +325,7 @@ quelque chose). La seule limite est `maxSpeed` sur la vitesse.
 ### 13.4 Quatre règles ajoutées
 
 Répulsion des limites, évitement des obstacles, fuite du prédateur et errance ne sont pas dans le
-modèle à 3 règles. La méthode `steer(agent, voisins)` sans `world` (visibilité package) garde la
+modèle à 3 règles. La méthode `steer(position, voisins)` (visibilité package) garde la
 somme pure des 3 règles pour les tests unitaires.
 
 | Choix | Reynolds pur | Gakkel | Raison |

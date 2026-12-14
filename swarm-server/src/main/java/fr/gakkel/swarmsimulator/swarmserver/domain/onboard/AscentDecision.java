@@ -7,8 +7,8 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.PlannedDrone;
  * the drone (#216): the {@link OnboardSoftware} asks it at every step, while the drone dives or
  * searches.
  *
- * <p>A port, like the repository of the drone catalog: Step 2 uses {@link PlannedAscent} (the plan of
- * the drone carrier and a constant energy drain). A real energy use (#197) or a real seabed
+ * <p>A port, like the repository of the drone catalog: Step 2 uses {@link PlannedAscent} (the
+ * plan of the drone carrier and a constant energy drain). A real energy use (#197) or a real seabed
  * (#188) bring another implementation, without changing the engine.
  */
 public interface AscentDecision {

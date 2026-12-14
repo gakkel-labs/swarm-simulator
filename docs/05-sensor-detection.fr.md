@@ -66,6 +66,11 @@ Le service de domaine `SensorDetection` calcule la chance du capteur à la fin d
 simulation. Le moteur la tire avec un flux de hasard réservé à la détection, issu de la graine du
 scénario : la même graine trouve ou rate l'épave au même moment (ADR-0010).
 
+Le drone ne reçoit que le résultat, une mesure : écho ou pas d'écho. Son logiciel embarqué décide
+ensuite de signaler un contact. Pour l'instant, chaque écho est un contact. Le drone ne reçoit
+jamais la position de l'épave, ni la chance de la voir
+([ADR-0016](adr/0016-what-the-engine-knows-and-what-a-drone-knows.fr.md)).
+
 ### Le drone pointe toujours quelque part
 
 Un vrai drone connaît toujours son cap, par son compas ou sa centrale inertielle, même arrêté ou
@@ -151,7 +156,9 @@ jusqu'à la **couverture d'arrêt**, 99 % par défaut
 | Une chance par regard | `domain/SensorLook` |
 | Vrai cap de chaque drone | `simulation/DroneOperations.headingOf` |
 | Position et cap à un instant | `domain/DronePose` |
-| Tirage avec le flux de détection | `simulation/Simulation` (`checkTargetDetection`) |
+| Tirage avec le flux de détection | `simulation/SimulatedSensors` |
+| Mesure donnée au drone | `domain/onboard/SensorMeasure` |
+| Décision de signaler un contact | `domain/onboard/OnboardSoftware` |
 
 Voir aussi l'[ADR-0011](adr/0011-model-assumptions-and-scale.fr.md) (échelle et capteurs) et le
 [catalogue de drones](drone-catalog.fr.md).

@@ -224,6 +224,9 @@ threads, catalogue des messages).
   recherche** : le fond couvert se compte sur une grille, avec la règle de détection ; le seuil de
   couverture dit si une mission sans épave est réussie, et la recherche continue
   jusqu'à la couverture d'arrêt, tant qu'il reste du temps (proposée).
+- [ADR-0016](docs/adr/0016-what-the-engine-knows-and-what-a-drone-knows.fr.md) : **Séparer ce que sait
+  le moteur de ce que sait un drone** : le moteur joue la mer et le sonar, le logiciel embarqué de
+  chaque drone décide, et il ne sait jamais où est l'épave (proposée).
 
 ### Configuration
 

@@ -35,7 +35,7 @@ class CarrierOperationsTest {
             new DroneCarrierSpecification("swarm-carrier", 20, 1, 1);
 
     @Test
-    void move_theSearchPatternOnlySeesTheDronesThatSearch() {
+    void move_aSearchingDroneOnlyKnowsTheDronesThatSearch() {
         // Boids must not flock with a drone that still dives under the drop point: its sonar is
         // off and it has no horizontal speed.
         List<WorldFactory.OnBoardDrone> onBoard = WorldFactory.createDronesOnBoard(
@@ -45,10 +45,10 @@ class CarrierOperationsTest {
                 .map(drone -> drone.agent().specification()).toList(), CARRIER, MISSION);
         World world = new World(MISSION.searchArea(), MISSION.seabedDepthMeters());
         CarrierOperations operations = new CarrierOperations(plan, onBoard, DROP_POINT,
-                CARRIER.recoveryStations(), new PlannedAscent(), world);
-        List<Integer> dronesSeen = new ArrayList<>();
-        SearchPattern recording = (Agent drone, World seen) -> {
-            dronesSeen.add(seen.agentCount());
+                CARRIER.recoveryStations(), new PlannedAscent());
+        List<Integer> otherDronesKnown = new ArrayList<>();
+        SearchPattern recording = knowledge -> {
+            otherDronesKnown.add(knowledge.otherDrones().size());
             return Vector3D.ZERO;
         };
         List<SimulationEvent> events = new ArrayList<>();
@@ -61,7 +61,7 @@ class CarrierOperationsTest {
         }
 
         assertThat(world.agentCount()).isEqualTo(2);
-        assertThat(dronesSeen).isNotEmpty().containsOnly(1);
+        assertThat(otherDronesKnown).isNotEmpty().containsOnly(0);
     }
 
     // At 300 s drone 1 searches (from 220 s) and drone 2 dives (from 240 s).
@@ -79,11 +79,11 @@ class CarrierOperationsTest {
                 .map(drone -> drone.agent().specification()).toList(), CARRIER, MISSION);
         World world = new World(MISSION.searchArea(), MISSION.seabedDepthMeters());
         CarrierOperations operations = new CarrierOperations(plan, onBoard, DROP_POINT,
-                CARRIER.recoveryStations(), new PlannedAscent(), world);
+                CARRIER.recoveryStations(), new PlannedAscent());
         List<SimulationEvent> events = new ArrayList<>();
         for (int second = 0; second < SECONDS_UNTIL_ONE_SEARCHES_AND_ONE_DIVES; second++) {
             operations.beforeMove(world, second, 1.0, events);
-            operations.move(world, (drone, seen) -> new Vector3D(0, 0, 1), 1.0);
+            operations.move(world, anyKnowledge -> new Vector3D(0, 0, 1), 1.0);
             operations.afterMove(world, second + 1, events);
         }
         return new TwoDrones(operations, onBoard.get(0).agent(), onBoard.get(1));

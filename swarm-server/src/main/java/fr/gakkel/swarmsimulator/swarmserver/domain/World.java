@@ -88,16 +88,6 @@ public final class World {
     public Target target() { return target; }
     public void setTarget(Target newTarget) { this.target = newTarget; }
 
-    // squared-distance filter avoids sqrt in the Boids hot loop
-    public List<Agent> neighbors(Agent agent, double radius) {
-        if (radius < 0) throw new IllegalArgumentException("radius must be >= 0");
-        double radiusSq = radius * radius;
-        return agents.stream()
-                .filter(other -> !other.equals(agent))
-                .filter(other -> agent.position().distanceSquaredTo(other.position()) <= radiusSq)
-                .toList();
-    }
-
     public boolean isInBounds(Vector3D position) {
         return position.x() >= 0 && position.x() <= width
                 && position.y() >= -height && position.y() <= 0

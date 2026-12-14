@@ -32,6 +32,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.TargetDetecte
 import fr.gakkel.swarmsimulator.swarmserver.domain.Target;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneKnowledge;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -192,7 +193,7 @@ public final class Simulation {
         DroneOperations operations;
         if (fleet.droneCarrier().isPresent()) {
             world = new World(mission.searchArea(), mission.seabedDepthMeters());
-            operations = carrierOperations(fleet, mission, endConditions, world,
+            operations = carrierOperations(fleet, mission, endConditions,
                     new Random(masterSeed));
         } else {
             world = WorldFactory.createWorld(fleet.droneGroups(), mission.searchArea(),
@@ -225,7 +226,7 @@ public final class Simulation {
     // The drones wait on board, in the order of the fleet; the plan says when each one is
     // launched and when it must be back at the surface.
     private static CarrierOperations carrierOperations(FleetConfiguration fleet, Mission mission,
-                                                       EndConditions endConditions, World world,
+                                                       EndConditions endConditions,
                                                        Random droneRandom) {
         if (!(endConditions instanceof EndConditions.MissionEnd missionEnd)) {
             throw new IllegalArgumentException(
@@ -253,7 +254,7 @@ public final class Simulation {
                     "the drone carrier cannot run this fleet: " + reason);
         });
         return new CarrierOperations(plan, onBoard, dropPoint, carrier.recoveryStations(),
-                new PlannedAscent(), world);
+                new PlannedAscent());
     }
 
     public World world() {
@@ -370,16 +371,23 @@ public final class Simulation {
     }
 
     /**
-     * The wish of {@code searchPattern} for {@code agent}, refused when it is not a finite
-     * vector: NaN would pass the speed limit and reach the display.
+     * The wish of {@code searchPattern} for each of {@code drones}, in the same order, before
+     * any of them moves. A wish that is not a finite vector is refused: NaN would pass the speed
+     * limit and reach the display.
      */
-    static Vector3D checkedSteer(SearchPattern searchPattern, Agent agent, World world) {
-        Vector3D steer = searchPattern.steer(agent, world);
-        if (!isFinite(steer)) {
-            throw new IllegalStateException("search pattern gave the force " + steer
-                    + " to drone " + agent.id());
+    static List<Vector3D> checkedSteers(SearchPattern searchPattern, List<Agent> drones,
+                                        World world) {
+        List<DroneKnowledge> knowledge = PerfectKnowledge.ofEach(drones, world);
+        List<Vector3D> steers = new ArrayList<>(drones.size());
+        for (int index = 0; index < drones.size(); index++) {
+            Vector3D steer = searchPattern.steer(knowledge.get(index));
+            if (!isFinite(steer)) {
+                throw new IllegalStateException("search pattern gave the force " + steer
+                        + " to drone " + drones.get(index).id());
+            }
+            steers.add(steer);
         }
-        return steer;
+        return steers;
     }
 
     // One draw per drone, in the sorted order of the world, so the same seed loses the same

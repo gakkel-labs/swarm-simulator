@@ -9,7 +9,6 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.EndReason;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,10 +43,7 @@ final class FreeFlightOperations implements DroneOperations {
     @Override
     public void move(World world, SearchPattern searchPattern, double stepSeconds) {
         List<Agent> agents = List.copyOf(world.agents());
-        List<Vector3D> steers = new ArrayList<>(agents.size());
-        for (Agent agent : agents) {
-            steers.add(Simulation.checkedSteer(searchPattern, agent, world));
-        }
+        List<Vector3D> steers = Simulation.checkedSteers(searchPattern, agents, world);
         for (int index = 0; index < agents.size(); index++) {
             Agent agent = agents.get(index);
             Vector3D newVelocity = Simulation.clampSpeed(

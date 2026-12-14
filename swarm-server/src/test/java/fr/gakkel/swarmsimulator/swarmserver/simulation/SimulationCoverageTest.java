@@ -85,7 +85,7 @@ class SimulationCoverageTest {
         void coveragePercent_liveDemo_isEmpty() {
             // The live demo never ends: it does not pay for a coverage nobody reads.
             Simulation liveDemo = new Simulation(new World(100, 100, 50),
-                    (anyDrone, anyWorld) -> Vector3D.ZERO, new Random(1L));
+                    anyKnowledge -> Vector3D.ZERO, new Random(1L));
 
             liveDemo.step(STEP);
 
@@ -198,7 +198,7 @@ class SimulationCoverageTest {
         private static Simulation afterOneStep(World world, Vector3D dronePosition,
                                                double limitTimeSeconds, CoverageGoals goals,
                                                Optional<Vector3D> wreck) {
-            Simulation simulation = new Simulation(world, (anyDrone, anyWorld) -> Vector3D.ZERO,
+            Simulation simulation = new Simulation(world, anyKnowledge -> Vector3D.ZERO,
                     new Random(1L), LossRiskLevel.NONE, new Random(3L), false,
                     EndConditions.missionEnd(limitTimeSeconds, goals));
             world.addAgent(new Agent(UUID.randomUUID(), TestDrones.DEMO_DETECTION_DRONE,

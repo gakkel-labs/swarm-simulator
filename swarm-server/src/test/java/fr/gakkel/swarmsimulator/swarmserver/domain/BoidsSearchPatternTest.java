@@ -1,30 +1,86 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain;
 
-import org.junit.jupiter.api.Test;
-
-import java.util.Random;
-
 import static org.assertj.core.api.Assertions.assertThat;
+
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneKnowledge;
+import java.util.List;
+import java.util.Optional;
+import java.util.Random;
+import org.junit.jupiter.api.Test;
 
 class BoidsSearchPatternTest {
 
-    // Wander on, so the test also checks that the random force comes from the given generator.
-    private static final BoidsConfig CONFIG = BoidsConfig.builder().wanderWeight(0.5).build();
+    private static final Motion IN_THE_MIDDLE = atRest(50);
+    private static final Motion NEIGHBOR = atRest(55);
+    private static final Motion TOO_FAR = atRest(90);
+
+    private static Motion atRest(double east) {
+        return new Motion(new Vector3D(east, -50, 25), Vector3D.ZERO);
+    }
+
+    private static DroneKnowledge knowing(List<Motion> otherDrones) {
+        return knowing(otherDrones, List.of(), Optional.empty());
+    }
+
+    private static DroneKnowledge knowing(List<Motion> otherDrones, List<Obstacle> obstacles,
+                                          Optional<Vector3D> threatPosition) {
+        return new DroneKnowledge(IN_THE_MIDDLE, otherDrones, new SearchArea(100, 50), 100,
+                obstacles, threatPosition);
+    }
+
+    private static Vector3D steer(BoidsConfig config, DroneKnowledge knowledge) {
+        return new BoidsSearchPattern(config, new Random(7L)).steer(knowledge);
+    }
+
+    /** Only the rules a test asks for: every other weight is 0. */
+    private static BoidsConfig.Builder noForce() {
+        return BoidsConfig.builder().separationWeight(0).alignmentWeight(0).cohesionWeight(0)
+                .boundaryRepulsionWeight(0).obstacleAvoidanceWeight(0).threatFleeWeight(0)
+                .wanderWeight(0);
+    }
 
     @Test
-    void steer_givesTheSameForceAsTheBoidsRulesWithTheNeighborsInPerceptionRadius() {
-        World world = new World(100, 100, 50);
-        Agent drone = TestDrones.droneAt(new Vector3D(50, -50, 25));
-        world.addAgent(drone);
-        world.addAgent(TestDrones.droneAt(new Vector3D(55, -50, 25)));  // neighbor
-        world.addAgent(TestDrones.droneAt(new Vector3D(90, -50, 25)));  // too far
-        SearchPattern boids = new BoidsSearchPattern(CONFIG, new Random(7L));
-        BoidsRules rules = new BoidsRules(CONFIG, new Random(7L));
-        Vector3D expected =
-                rules.steer(drone, world.neighbors(drone, CONFIG.perceptionRadius()), world);
+    void steer_neighborInThePerceptionRadius_goesTowardsIt() {
+        BoidsConfig cohesionOnly = noForce().cohesionWeight(1).build();
 
-        Vector3D steer = boids.steer(drone, world);
+        assertThat(steer(cohesionOnly, knowing(List.of(NEIGHBOR))))
+                .isEqualTo(new Vector3D(1, 0, 0));
+    }
 
-        assertThat(steer).isEqualTo(expected);
+    @Test
+    void steer_knownDroneBeyondThePerceptionRadius_isIgnored() {
+        BoidsConfig config = BoidsConfig.builder().wanderWeight(0.5).build();
+
+        assertThat(steer(config, knowing(List.of(NEIGHBOR, TOO_FAR))))
+                .isEqualTo(steer(config, knowing(List.of(NEIGHBOR))));
+    }
+
+    @Test
+    void steer_threat_fleesIt() {
+        BoidsConfig fleeOnly = noForce().threatFleeWeight(1).build();
+        Optional<Vector3D> threatToTheEast = Optional.of(NEIGHBOR.position());
+
+        Vector3D steer = steer(fleeOnly, knowing(List.of(), List.of(), threatToTheEast));
+
+        assertThat(steer.x()).isNegative();
+    }
+
+    @Test
+    void steer_obstacle_movesAwayFromIt() {
+        BoidsConfig avoidanceOnly = noForce().obstacleAvoidanceWeight(1).build();
+        List<Obstacle> obstacleToTheEast = List.of(new Obstacle(NEIGHBOR.position(), 2));
+
+        Vector3D steer =
+                steer(avoidanceOnly, knowing(List.of(), obstacleToTheEast, Optional.empty()));
+
+        assertThat(steer.x()).isNegative();
+    }
+
+    @Test
+    void steer_wander_comesFromTheGivenRandomGenerator() {
+        BoidsConfig wanderOnly = noForce().wanderWeight(1).build();
+        Vector3D expected = new BoidsRules(wanderOnly, new Random(7L)).wander();
+
+        assertThat(steer(wanderOnly, knowing(List.of()))).isEqualTo(expected);
     }
 }

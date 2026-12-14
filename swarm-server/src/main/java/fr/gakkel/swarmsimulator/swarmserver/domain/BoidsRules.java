@@ -1,5 +1,7 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain;
 
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneKnowledge;
+
 import java.util.List;
 import java.util.Objects;
 import java.util.Random;
@@ -18,12 +20,12 @@ public final class BoidsRules {
         this.rng    = Objects.requireNonNull(rng, "rng");
     }
 
-    public Vector3D separation(Agent agent, List<Agent> neighbors) {
+    public Vector3D separation(Vector3D position, List<Motion> neighbors) {
         if (neighbors.isEmpty()) return Vector3D.ZERO;
 
         Vector3D sum = Vector3D.ZERO;
-        for (Agent neighbor : neighbors) {
-            Vector3D away = agent.position().subtract(neighbor.position());
+        for (Motion neighbor : neighbors) {
+            Vector3D away = position.subtract(neighbor.position());
             double dist = away.magnitude();
             if (dist > MIN_SEPARATION_DISTANCE) {
                 sum = sum.add(away.scale(1.0 / (dist * dist)));
@@ -32,39 +34,40 @@ public final class BoidsRules {
         return sum.normalize();
     }
 
-    public Vector3D alignment(List<Agent> neighbors) {
+    public Vector3D alignment(List<Motion> neighbors) {
         if (neighbors.isEmpty()) return Vector3D.ZERO;
 
         Vector3D sum = Vector3D.ZERO;
-        for (Agent neighbor : neighbors) {
+        for (Motion neighbor : neighbors) {
             sum = sum.add(neighbor.velocity());
         }
         return sum.normalize();
     }
 
-    public Vector3D cohesion(Agent agent, List<Agent> neighbors) {
+    public Vector3D cohesion(Vector3D position, List<Motion> neighbors) {
         if (neighbors.isEmpty()) return Vector3D.ZERO;
 
         Vector3D sum = Vector3D.ZERO;
-        for (Agent neighbor : neighbors) {
+        for (Motion neighbor : neighbors) {
             sum = sum.add(neighbor.position());
         }
         Vector3D centroid = sum.scale(1.0 / neighbors.size());
-        return centroid.subtract(agent.position()).normalize();
+        return centroid.subtract(position).normalize();
     }
 
-    public Vector3D boundaryRepulsion(Agent agent, World world) {
-        Vector3D pos = agent.position();
+    /** The limits are the sides of the search area, the surface and the flat seabed. */
+    public Vector3D boundaryRepulsion(Vector3D position, SearchArea searchArea,
+                                      double seabedDepthMeters) {
         double radius = config.boundaryRepulsionRadius();
         Vector3D force = Vector3D.ZERO;
 
-        force = force.add(wallForce(pos.x(),                  1,  0,  0, radius));
-        force = force.add(wallForce(world.width()  - pos.x(), -1, 0,  0, radius));
-        // Y goes from -height (seabed) to 0 (surface), like World.isInBounds and World.clamp.
-        force = force.add(wallForce(pos.y() + world.height(), 0,  1,  0, radius));
-        force = force.add(wallForce(-pos.y(),                 0, -1,  0, radius));
-        force = force.add(wallForce(pos.z(),                  0,  0,  1, radius));
-        force = force.add(wallForce(world.depth()  - pos.z(), 0,  0, -1, radius));
+        force = force.add(wallForce(position.x(), 1, 0, 0, radius));
+        force = force.add(wallForce(searchArea.widthEastMeters() - position.x(), -1, 0, 0, radius));
+        // Y goes from the seabed (negative) to 0 at the surface (ADR-0007).
+        force = force.add(wallForce(position.y() + seabedDepthMeters, 0, 1, 0, radius));
+        force = force.add(wallForce(-position.y(), 0, -1, 0, radius));
+        force = force.add(wallForce(position.z(), 0, 0, 1, radius));
+        force = force.add(wallForce(searchArea.lengthNorthMeters() - position.z(), 0, 0, -1, radius));
 
         // normalize() returns ZERO when forces cancel (e.g. agent equidistant from two opposing
         // walls in a very small world) — no repulsion is the correct silent behaviour in that case
@@ -85,13 +88,13 @@ public final class BoidsRules {
     // smoothly around obstacles instead of snapping at the threshold. Walls (boundaryRepulsion)
     // form a closed box and can stay binary; obstacles must be steered around, so they need
     // distance-modulated force. the cruise speed clamp in Simulation keeps things bounded.
-    public Vector3D obstacleAvoidance(Agent agent, List<Obstacle> obstacles) {
+    public Vector3D obstacleAvoidance(Vector3D position, List<Obstacle> obstacles) {
         if (obstacles.isEmpty()) return Vector3D.ZERO;
 
         double avoidanceRadius = config.obstacleAvoidanceRadius();
         Vector3D total = Vector3D.ZERO;
         for (Obstacle obstacle : obstacles) {
-            Vector3D delta = agent.position().subtract(obstacle.position());
+            Vector3D delta = position.subtract(obstacle.position());
             double distance = delta.magnitude();
             double gap = distance - obstacle.radius();
             // skip degenerate case (agent at center → no direction) and obstacles beyond the threshold
@@ -113,28 +116,33 @@ public final class BoidsRules {
     }
 
     // Inverse-square repulsion (same pattern as obstacleAvoidance: not normalised so force grows
-    // sharply as predator closes in, giving a reactive flee rather than a constant drift).
-    public Vector3D predatorFlee(Agent agent, Predator predator) {
-        Vector3D away = agent.position().subtract(predator.position());
+    // sharply as the threat closes in, giving a reactive flee rather than a constant drift).
+    public Vector3D threatFlee(Vector3D position, Vector3D threatPosition) {
+        Vector3D away = position.subtract(threatPosition);
         double dist = away.magnitude();
         if (dist > config.threatFleeRadius() || dist < MIN_SEPARATION_DISTANCE) return Vector3D.ZERO;
         return away.scale(1.0 / (dist * dist));
     }
 
     // package-private: classical Boids composition (separation + alignment + cohesion).
-    // Public callers must use steer(agent, neighbors, world) which adds environmental forces.
-    Vector3D steer(Agent agent, List<Agent> neighbors) {
-        return separation(agent, neighbors).scale(config.separationWeight())
+    // Public callers must use steer(knowledge) which adds environmental forces.
+    Vector3D steer(Vector3D position, List<Motion> neighbors) {
+        return separation(position, neighbors).scale(config.separationWeight())
                 .add(alignment(neighbors).scale(config.alignmentWeight()))
-                .add(cohesion(agent, neighbors).scale(config.cohesionWeight()));
+                .add(cohesion(position, neighbors).scale(config.cohesionWeight()));
     }
 
-    public Vector3D steer(Agent agent, List<Agent> neighbors, World world) {
-        Vector3D result = steer(agent, neighbors)
-                .add(boundaryRepulsion(agent, world).scale(config.boundaryRepulsionWeight()))
-                .add(obstacleAvoidance(agent, world.obstacles()).scale(config.obstacleAvoidanceWeight()));
-        if (world.predator() != null) {
-            result = result.add(predatorFlee(agent, world.predator()).scale(config.threatFleeWeight()));
+    /** Every rule together, from what the drone knows. It flocks with the drones it perceives. */
+    public Vector3D steer(DroneKnowledge knowledge) {
+        Vector3D position = knowledge.estimatedPosition();
+        Vector3D result = steer(position, knowledge.neighborsWithin(config.perceptionRadius()))
+                .add(boundaryRepulsion(position, knowledge.searchArea(),
+                        knowledge.seabedDepthMeters()).scale(config.boundaryRepulsionWeight()))
+                .add(obstacleAvoidance(position, knowledge.obstacles())
+                        .scale(config.obstacleAvoidanceWeight()));
+        if (knowledge.threatPosition().isPresent()) {
+            result = result.add(threatFlee(position, knowledge.threatPosition().get())
+                    .scale(config.threatFleeWeight()));
         }
         result = result.add(wander().scale(config.wanderWeight()));
         return result;

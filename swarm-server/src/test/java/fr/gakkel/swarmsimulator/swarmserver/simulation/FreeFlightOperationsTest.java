@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.within;
 
 class FreeFlightOperationsTest {
 
-    private static final SearchPattern STAND_STILL = (anyDrone, anyWorld) -> Vector3D.ZERO;
+    private static final SearchPattern STAND_STILL = anyKnowledge -> Vector3D.ZERO;
 
     @Nested
     class HeadingOf {

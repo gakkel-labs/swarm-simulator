@@ -1,5 +1,7 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain;
 
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneKnowledge;
+
 /**
  * The way the drones move to cover the search area (Boids, lawnmower, ant colony...). It is a
  * setting of the fleet configuration, so several patterns can be compared on the same mission.
@@ -10,8 +12,9 @@ package fr.gakkel.swarmsimulator.swarmserver.domain;
 public interface SearchPattern {
 
     /**
-     * The steering force for {@code drone}, computed from the world at the start of the step:
-     * the simulation asks every drone before any of them moves.
+     * The steering force of a drone, from what it knows at the start of the step, and nothing
+     * else: never the wreck or the simulated world (#216). The simulation asks every drone before
+     * any of them moves.
      */
-    Vector3D steer(Agent drone, World world);
+    Vector3D steer(DroneKnowledge knowledge);
 }

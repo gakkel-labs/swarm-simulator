@@ -90,8 +90,6 @@ final class CarrierOperations implements DroneOperations {
     private final int recoveryStations;
     private final AscentDecision ascentDecision;
     private final List<Surfacing> surfacings = new ArrayList<>();
-    // The searching drones only: what the search pattern sees.
-    private final World searchingWorld;
     private int nextToLaunch;
 
     /**
@@ -99,13 +97,10 @@ final class CarrierOperations implements DroneOperations {
      * @param onBoard          the drones on board, in the same launch order, each with the
      *                         heading it takes when it starts to search
      * @param recoveryStations how many drones the drone carrier recovers at the same time
-     * @param world            the world of the run, for its size
      */
     CarrierOperations(DropAndRecoveryPlan plan, List<WorldFactory.OnBoardDrone> onBoard,
-                      DropPoint dropPoint, int recoveryStations, AscentDecision ascentDecision,
-                      World world) {
+                      DropPoint dropPoint, int recoveryStations, AscentDecision ascentDecision) {
         Objects.requireNonNull(plan, "plan");
-        this.searchingWorld = new World(world.searchArea(), world.height());
         Objects.requireNonNull(onBoard, "onBoard");
         if (plan.drones().size() != onBoard.size()) {
             throw new IllegalArgumentException("the plan has " + plan.drones().size()
@@ -142,9 +137,6 @@ final class CarrierOperations implements DroneOperations {
                         state.plan.workingDepthMeters());
             }
             if (ascentDecision.mustAscendNow(state.plan, depthMeters, nowSeconds, stepSeconds)) {
-                if (state.phase == DronePhase.SEARCHING) {
-                    searchingWorld.removeAgent(state.agent);
-                }
                 state.phase = DronePhase.ASCENDING;
                 events.add(new AscentStarted(state.agent.id(), nowSeconds));
             }
@@ -152,24 +144,21 @@ final class CarrierOperations implements DroneOperations {
     }
 
     // The wishes of the searching drones are computed first, from the positions at time t, like
-    // in free flight. The search pattern only sees the searching drones: a drone that dives or
+    // in free flight. A searching drone only knows the searching drones: a drone that dives or
     // comes up has its sonar off and no horizontal speed, so the swarm must not flock with it.
     // The drones move in the sorted order of the world (ADR-0010).
     @Override
     public void move(World world, SearchPattern searchPattern, double stepSeconds) {
         Map<UUID, Vector3D> steers = new HashMap<>();
-        for (Agent agent : List.copyOf(searchingWorld.agents())) {
-            steers.put(agent.id(), Simulation.checkedSteer(searchPattern, agent, searchingWorld));
+        List<Agent> searchingDrones = world.agents().stream().filter(this::canDetect).toList();
+        List<Vector3D> wishes = Simulation.checkedSteers(searchPattern, searchingDrones, world);
+        for (int index = 0; index < searchingDrones.size(); index++) {
+            steers.put(searchingDrones.get(index).id(), wishes.get(index));
         }
         for (Agent agent : List.copyOf(world.agents())) {
             DroneState state = byId.get(agent.id());
             switch (state.phase) {
-                case DIVING -> {
-                    dive(state, stepSeconds);
-                    if (state.phase == DronePhase.SEARCHING) {
-                        searchingWorld.addAgent(agent);
-                    }
-                }
+                case DIVING -> dive(state, stepSeconds);
                 case SEARCHING -> search(state, steers.get(agent.id()), stepSeconds, world);
                 case ASCENDING -> ascend(state, stepSeconds);
                 case ON_BOARD, AT_SURFACE -> throw new IllegalStateException(
@@ -224,7 +213,6 @@ final class CarrierOperations implements DroneOperations {
         if (state != null) {
             state.lost = true;
             state.leftWaterAtSeconds = nowSeconds;
-            searchingWorld.removeAgent(agent);
         }
     }
 

@@ -72,41 +72,6 @@ class WorldTest {
     }
 
     @Test
-    void neighbors_returnsAgentsWithinRadius_excludesSelf() {
-        var center = TestDrones.droneAt(new Vector3D(50, 50, 25));
-        var near = TestDrones.droneAt(new Vector3D(55, 50, 25));
-        var far = TestDrones.droneAt(new Vector3D(90, 50, 25));
-        world.addAgent(center);
-        world.addAgent(near);
-        world.addAgent(far);
-
-        var result = world.neighbors(center, 10.0);
-
-        assertEquals(1, result.size());
-        assertTrue(result.contains(near));
-        assertFalse(result.contains(center));
-        assertFalse(result.contains(far));
-    }
-
-    @Test
-    void neighbors_radiusZero_returnsEmptyList() {
-        var agent = TestDrones.droneAt(new Vector3D(50, 50, 25));
-        var other = TestDrones.droneAt(new Vector3D(51, 50, 25));
-        world.addAgent(agent);
-        world.addAgent(other);
-
-        assertTrue(world.neighbors(agent, 0.0).isEmpty());
-    }
-
-    @Test
-    void neighbors_negativeRadius_throwsIllegalArgumentException() {
-        var agent = TestDrones.droneAt(new Vector3D(50, 50, 25));
-        world.addAgent(agent);
-
-        assertThrows(IllegalArgumentException.class, () -> world.neighbors(agent, -1.0));
-    }
-
-    @Test
     void isInBounds_positionInsideWorld_returnsTrue() {
         // Y=0 is surface, Y=-100 is sea floor; Y=-50 is valid underwater
         assertTrue(world.isInBounds(new Vector3D(50, -50, 25)));

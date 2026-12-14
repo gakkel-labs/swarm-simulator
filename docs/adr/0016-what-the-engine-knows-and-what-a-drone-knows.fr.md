@@ -49,7 +49,9 @@ La règle : **la mer est dans le moteur, les décisions sont dans le drone.**
 + #209 et #180 changent ce que donne `PerfectKnowledge`, sans toucher aux schémas de recherche.
 + Les résultats sont les mêmes qu'avant : les golden masters n'ont pas changé, et trois flottes
   gardent leur score sur 300 scénarios (34,3 %, 16,3 % et 25,0 %).
-− Le moteur crée un `DroneKnowledge` par drone à chaque pas.
+− Le moteur crée un `DroneKnowledge` par drone à chaque pas. Le scoring de 10 drones à sonar
+  latéral prenait 10,2 s, il prend environ 11,6 s (300 simulations, temps limite de 12 h,
+  7 x 7 km).
 − Boids tire sa force d'errance d'un seul générateur de hasard pour tout l'essaim. Un vrai drone
   aurait le sien. Ce générateur ne dit rien sur l'épave, mais perdre un drone change les tirages
   des autres. Le corriger change les trajectoires : ce sera une autre issue.

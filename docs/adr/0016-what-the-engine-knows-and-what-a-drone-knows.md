@@ -49,7 +49,8 @@ The rule: **the sea is in the engine, the decisions are in the drone.**
 + #209 and #180 change what `PerfectKnowledge` gives, not the search patterns.
 + The results are the same as before: the golden masters did not change, and three fleets keep
   their score on 300 scenarios (34.3 %, 16.3 % and 25.0 %).
-− The engine builds one `DroneKnowledge` for each drone at each step.
+− The engine builds one `DroneKnowledge` for each drone at each step. Scoring 10 side-scan drones
+  took 10.2 s before and about 11.6 s now (300 simulations, 12 h limit time, 7 x 7 km).
 − Boids draws its wander force from one random generator shared by the whole swarm. A real drone
   would have its own. This tells nothing about the wreck, but losing a drone changes the draws of
   the others. Fixing it changes the trajectories, so it is left for another issue.

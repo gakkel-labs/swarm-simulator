@@ -120,4 +120,36 @@ class MissionTest {
             assertThat(mission.coverageGoals()).isEqualTo(goals);
         }
     }
+
+    @Nested
+    class NoWreckShare {
+
+        private static Mission missionWithShare(double noWreckSharePercent) {
+            return new Mission(SEARCH_AREA, 1000, LossRiskLevel.NONE, Optional.empty(),
+                    Optional.empty(), CoverageGoals.DEFAULT, noWreckSharePercent);
+        }
+
+        @Test
+        void constructor_noShareGiven_takesTheDefaultOf20Percent() {
+            Mission mission = new Mission(SEARCH_AREA, 1000, LossRiskLevel.NONE);
+
+            assertThat(mission.noWreckSharePercent()).isEqualTo(20.0);
+        }
+
+        @ParameterizedTest
+        @ValueSource(doubles = {0, 35.5, 99.9})
+        void constructor_shareChosenByTheOperator_keepsIt(double sharePercent) {
+            assertThat(missionWithShare(sharePercent).noWreckSharePercent())
+                    .isEqualTo(sharePercent);
+        }
+
+        // At 100 % no scenario would have a wreck: nothing to find (#161).
+        @ParameterizedTest
+        @ValueSource(doubles = {-1, 100, 150, Double.NaN})
+        void constructor_impossibleShare_throwsIllegalArgumentException(double sharePercent) {
+            assertThatThrownBy(() -> missionWithShare(sharePercent))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("share of no-wreck scenarios");
+        }
+    }
 }

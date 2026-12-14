@@ -76,10 +76,12 @@ fr.gakkel.swarmsimulator.swarmserver
 │                  # Motion (position + velocity), Target, Obstacle, TriggerSource, BoidsConfig, BoidsRules,
 │                  # Scenario, EndConditions, SimulationEvent (domain events), SearchArea, Mission,
 │                  # SeabedCoverage (grid of the covered seabed), ResourcesUsed
-├── simulation     # Simulation (the engine), SimulationProfile, SimulationResult, Scoring, DemoOptions,
+├── simulation     # Simulation (the engine), SimulationProfile, SimulationResult, DemoOptions,
 │                  # WorldFactory, SimulationLoop, SimulationService,
 │                  # SimulationConstants, FlockingDiagnostician,
 │                  # DiagnosticsConfig, CohesionMetric (sliding-window spread), CohesionCsvExporter
+├── evaluation     # ScenarioSet (the common scenarios), Scoring (one fleet on these scenarios),
+│                  # Score (mission success probability, margin of error, estimated time)
 ├── scoring        # ParallelScoring (simulations side by side, on their own threads), ScoringCommand (main)
 └── server         # SwarmServer (main), SwarmServerBootstrap (wiring), SwarmObserverImpl,
                    # SimulationControlImpl, PingServiceImpl, WorldStateBuilder, CoordinateConversions
@@ -93,7 +95,7 @@ The **predator** only exists in the live demo. In the engine, drones are lost th
 
 `Simulation.step()` returns what happened in the step, as domain events (`SimulationEvent`):
 `TargetDetected`, `DroneLost` (loss risk or demo predator), `DroneRespawned`, `RunEnded`. The
-engine writes no log: the live loop logs the events, and the score (#82) will count them.
+engine writes no log: the live loop logs the events, and the score counts them.
 
 The same engine runs in two ways ([ADR-0013](adr/0013-simulation-events-and-end-of-a-run.md)):
 
@@ -109,7 +111,8 @@ The same engine runs in two ways ([ADR-0013](adr/0013-simulation-events-and-end-
 The domain is plain Java at the center. The simulation engine only uses the domain.
 The adapters, which talk to the outside world, stay around them: `server` (gRPC and the
 generated contract), `config` (JSON files, environment variables) and `scoring` (the threads that
-run the simulations of a scoring, and its command). Arrows always point
+run the simulations of a scoring, and its command). Between the two, `evaluation` judges a fleet
+from many simulations: it uses the engine, and the engine does not know it. Arrows always point
 inward.
 
 ```mermaid
@@ -120,17 +123,22 @@ flowchart TB
     SERVER -->|wiring at start| CONFIG
     CONFIG --> DOMAIN
     SIMULATION --> DOMAIN
-    SCORING[scoring<br/>threads, command] --> SIMULATION
+    EVALUATION[evaluation<br/>scenarios, score] --> SIMULATION
+    EVALUATION --> DOMAIN
+    SCORING[scoring<br/>threads, command] --> EVALUATION
+    SCORING --> SIMULATION
     SCORING --> CONFIG
     SCORING --> DOMAIN
 ```
 
 An ArchUnit test checks this rule in every `mvn verify` (so in CI):
 [`ArchitectureTest`](../swarm-server/src/test/java/fr/gakkel/swarmsimulator/swarmserver/ArchitectureTest.java).
-Its rules are grouped by theme (domain, engine, adapters):
+Its rules are grouped by theme (domain, engine, evaluation, scoring, adapters):
 
 - `domain` depends on no other package of the server;
-- `simulation` depends neither on `server`, nor on `config`, nor on `scoring`;
+- `simulation` depends neither on `evaluation`, nor on `server`, nor on `config`, nor on `scoring`;
+- `evaluation` depends neither on `server`, nor on `config`, nor on `scoring`, and follows the
+  same rules as the engine below (threads, random, clock, `StrictMath`);
 - `domain` and `simulation` use neither gRPC, Protobuf, Spring, nor threads
   (`Thread`, any `Executor`, `Executors`, `CompletableFuture`);
 - `domain` and `simulation` use no unseeded random (`UUID.randomUUID`, a generator built with no
@@ -145,7 +153,7 @@ Its rules are grouped by theme (domain, engine, adapters):
   configuration is the same for the same seed. It may read the computer clock, but only to show
   the progress and the computation time (#206);
 - only `server` uses the classes generated from the contract;
-- `config` depends neither on `server` nor on `scoring` (they use `config` to wire themselves at start);
+- `config` depends neither on `server`, nor on `evaluation`, nor on `scoring` (they use `config` to wire themselves at start);
 - there is no cycle between packages.
 
 Known exception: `SimulationLoop` (the live clock that paces the simulation for Unity) uses a

@@ -262,8 +262,10 @@ encore là, le serveur refuse de démarrer et donne le nouveau nom.
 ### Noter une configuration de flotte (scoring)
 
 Une **simulation**, c'est un passage du moteur, avec une graine. Un **scoring** lance plusieurs
-simulations d'une même configuration de flotte sur une même mission, chacune avec sa graine,
-côte à côte et sans affichage. Chaque simulation a un **profil** : `demo` pour la démo en direct
+simulations d'une même configuration de flotte sur une même mission, côte à côte et sans
+affichage. Chaque simulation joue un **scénario** : l'épave à un autre endroit à chaque fois, ou
+pas d'épave. Les scénarios viennent de la mission et de la graine : toutes les flottes sont notées
+sur les mêmes. Chaque simulation a un **profil** : `demo` pour la démo en direct
 (pas de 1/30 s, temps réel, Unity) et `scoring` (pas de 1 s, aussi vite que possible). Le moteur
 et ses règles sont les mêmes dans les deux cas
 ([ADR-0011](docs/adr/0011-model-assumptions-and-scale.fr.md)).
@@ -287,8 +289,8 @@ n'a choisies serait trompeur. S'il en manque une, le scoring s'arrête et donne 
 | `SWARM_SCORING_FLEET` | `swarm.scoring.fleet` | **obligatoire** | Modèles de drones et nombre de chacun, par exemple `side-scan-drone:10` ; le porte-drones doit tous les contenir |
 | `SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT` | `swarm.scoring.coverage-threshold-percent` | `95` | Part de la zone de recherche à couvrir avant de dire que l'épave n'y est pas (au-dessus de 0, jusqu'à 100 ; au-dessus de 99, régler aussi la couverture d'arrêt) |
 | `SWARM_SCORING_STOP_COVERAGE_PERCENT` | `swarm.scoring.stop-coverage-percent` | `99` | Couverture où la recherche s'arrête ; du seuil de couverture jusqu'à 100, erreur en dessous |
-| `SWARM_SCORING_SIMULATION_COUNT` | `swarm.scoring.simulation-count` | `300` | Nombre de simulations |
-| `SWARM_SCORING_WRECK` | `swarm.scoring.wreck` | (pas d'épave) | Où l'épave repose sur le fond : `est,nord` en mètres depuis le coin sud-ouest |
+| `SWARM_SCORING_NO_WRECK_SHARE_PERCENT` | `swarm.scoring.no-wreck-share-percent` | `20` | Part des scénarios sans épave dans la zone de recherche, de 0 à moins de 100 : à quel point tu doutes qu'elle y soit |
+| `SWARM_SCORING_SIMULATION_COUNT` | `swarm.scoring.simulation-count` | `300` | Nombre de simulations, une par scénario ; plus il y en a, plus la marge d'erreur est étroite |
 
 La graine, le risque de perte et les poids Boids utilisent les mêmes clés que la démo en direct.
 Dans chaque simulation, le porte-drones met les drones à l'eau un par un au point de dépôt ; ils
@@ -298,9 +300,24 @@ simulation s'arrête quand l'épave est détectée, quand la couverture d'arrêt
 ([ADR-0015](docs/adr/0015-coverage-and-end-of-the-search.fr.md)) ou quand tous les drones sont
 revenus. Elle donne l'heure de détection, la couverture, les drones mis à l'eau et leurs heures
 dans l'eau, et la fin de mission estimée, après la dernière récupération. Une flotte qui
-ne tient pas dans le temps limite est signalée « impossible ». Pour l'instant, la commande affiche
-dans les logs comment les simulations se sont terminées et un résumé ; le score lui-même
-(probabilité de succès de la mission) arrive avec #82.
+ne tient pas dans le temps limite est signalée « impossible ».
+
+La commande finit par le **score**, la probabilité de réussite de la mission. Pour la mission
+ci-dessus :
+
+```
+mission success probability 34.3 % (103/300 scenarios, margin of error: 29.2 to 39.9 %)
+| wreck found 103/240 | no wreck: coverage threshold reached 0/60, mean coverage 52.1 %
+| estimated time 12.0 h (mean 7.9 h) | drones lost 0.00 | drones launched 10.0 | 80.8 h in the water
+```
+
+- Un scénario est réussi quand l'épave est détectée, ou quand il n'y en a pas et que la couverture
+  atteint son seuil. Le dernier drone doit être récupéré avant le temps limite.
+- Les deux valeurs après le score sont sa marge d'erreur : 300 scénarios ne donnent pas une
+  probabilité exacte. La vraie se trouve entre les deux, 95 fois sur 100.
+- Le temps estimé est celui sous lequel 9 réussites sur 10 se terminent. C'est le vrai retour de la
+  flotte. Quand les drones cherchent au-delà du seuil de couverture, la ligne dit aussi combien
+  d'heures de plus ils y ont passé, et jusqu'à quelle couverture.
 
 À propos de la graine : la même graine donne les mêmes positions de départ et les mêmes
 tirages aléatoires. Mais la simulation tourne encore sur l'horloge réelle (par exemple

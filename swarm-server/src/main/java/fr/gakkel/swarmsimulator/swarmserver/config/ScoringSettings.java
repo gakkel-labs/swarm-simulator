@@ -12,7 +12,6 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SeabedCoverage;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
-import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -31,7 +30,8 @@ import java.util.Properties;
  * mislead the operator (#177, ADR-0014). A missing key stops the scoring with a message that
  * names it. The seed, the loss risk and the Boids weights use the same keys as the server. The
  * coverage threshold has the default value of the problem sheet, 95 % (#133), and the stop
- * coverage the one of ADR-0015, 99 % (#217).
+ * coverage the one of ADR-0015, 99 % (#217). The share of no-wreck scenarios is 20 % by default
+ * (#82).
  *
  * @param droneCarrierModel the drone carrier of the fleet, by its name in the drone catalog
  */
@@ -42,7 +42,6 @@ public record ScoringSettings(
         BoidsConfig boids,
         int simulationCount,
         String droneCatalogLocation,
-        Optional<Vector3D> wreckPosition,
         long seed) {
 
     /** How many simulations a scoring runs when none is set (the milestone of Step 2). */
@@ -56,7 +55,6 @@ public record ScoringSettings(
         Objects.requireNonNull(droneCarrierModel, "droneCarrierModel");
         Objects.requireNonNull(boids, "boids");
         Objects.requireNonNull(droneCatalogLocation, "droneCatalogLocation");
-        Objects.requireNonNull(wreckPosition, "wreckPosition");
         requestedFleet = List.copyOf(requestedFleet);
         if (requestedFleet.isEmpty()) {
             throw new IllegalArgumentException("a scoring needs a fleet configuration");
@@ -85,7 +83,8 @@ public record ScoringSettings(
                 Settings.resolveLossRisk(env, props),
                 Optional.of(readDropPoint(env, props, searchArea)),
                 Optional.of(readLimitTime(env, props)),
-                readCoverageGoals(env, props));
+                readCoverageGoals(env, props),
+                readNoWreckShare(env, props));
         String droneCarrier = required(env, props, "SWARM_SCORING_DRONE_CARRIER",
                 "swarm.scoring.drone-carrier");
         List<RequestedDrones> fleet = Settings.parseFleet(
@@ -97,10 +96,8 @@ public record ScoringSettings(
         // The same catalog as the demo (#204).
         String droneCatalog = Settings.raw(env, props, "SWARM_DRONE_CATALOG",
                 "swarm.drone-catalog").orElse(Settings.DEFAULT_DRONE_CATALOG);
-        Optional<Vector3D> wreckPosition = Settings.raw(env, props, "SWARM_SCORING_WRECK",
-                "swarm.scoring.wreck").map(value -> parseWreck(value, seabedDepth));
         return new ScoringSettings(mission, droneCarrier, fleet,
-                Settings.resolveBoids(env, props), simulationCount, droneCatalog, wreckPosition,
+                Settings.resolveBoids(env, props), simulationCount, droneCatalog,
                 Settings.resolveSeed(env, props));
     }
 
@@ -214,6 +211,21 @@ public record ScoringSettings(
         }
     }
 
+    // Not read with readPercent: 0 is allowed (no doubt at all), 100 is not (no wreck to find).
+    private static double readNoWreckShare(Map<String, String> env, Properties props) {
+        String envKey = "SWARM_SCORING_NO_WRECK_SHARE_PERCENT";
+        String propKey = "swarm.scoring.no-wreck-share-percent";
+        double percent = Settings.doubleValue(env, props, envKey, propKey,
+                Mission.DEFAULT_NO_WRECK_SHARE_PERCENT);
+        // "!(x >= 0)" also refuses NaN, which fails every comparison.
+        if (!(percent >= 0) || percent >= 100) {
+            throw new IllegalArgumentException(envKey + " / " + propKey + "='"
+                    + Settings.raw(env, props, envKey, propKey).orElse("")
+                    + "' must be from 0 to less than 100");
+        }
+        return percent;
+    }
+
     private static double readPercent(Map<String, String> env, Properties props, String envKey,
                                       String propKey, double defaultPercent) {
         double percent = Settings.doubleValue(env, props, envKey, propKey, defaultPercent);
@@ -227,15 +239,9 @@ public record ScoringSettings(
     }
 
     /**
-     * Reads {@code east,north} in metres from the south-west corner. The wreck lies on the flat
-     * seabed. Backend frame (ADR-0007): X = East, Y = Up (underwater Y < 0), Z = North.
+     * Reads {@code east,north} in metres from the south-west corner; {@code key} names the
+     * setting in the error.
      */
-    private static Vector3D parseWreck(String value, double seabedDepth) {
-        double[] eastNorth = parseEastNorth(value, "SWARM_SCORING_WRECK / swarm.scoring.wreck");
-        return new Vector3D(eastNorth[0], -seabedDepth, eastNorth[1]);
-    }
-
-    /** Reads {@code east,north} in metres; {@code key} names the setting in the error. */
     private static double[] parseEastNorth(String value, String key) {
         String[] eastAndNorth = value.split(",");
         String format = key + "='" + value + "' must be east,north in metres";

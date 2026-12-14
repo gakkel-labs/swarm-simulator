@@ -59,8 +59,8 @@ public record SimulationResult(RunEnded end, List<SimulationEvent> events,
                 OptionalDouble.empty(), Optional.empty());
     }
 
-    /** From 0 to 100: the rule of the coverage of one run and of a mean coverage. */
-    static void requireCoverage(double percent) {
+    // From 0 to 100.
+    private static void requireCoverage(double percent) {
         // "!(x >= 0)" also rejects NaN, which fails every comparison.
         if (!(percent >= 0) || percent > 100) {
             throw new IllegalArgumentException("coverage must be from 0 to 100 %, got " + percent);

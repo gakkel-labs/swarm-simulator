@@ -55,7 +55,7 @@ Une configuration qui viole un garde-fou **strict** est éliminée. Un garde-fou
 
 ## 7. Indicateurs secondaires
 
-- **Temps estimé** : la durée prévue, c'est-à-dire le temps sous lequel 9 scénarios réussis sur 10 se terminent (la moyenne est donnée à côté). Plus il est court, plus il laisse de marge avant le temps limite.
+- **Temps estimé** : la durée prévue, c'est-à-dire le temps sous lequel 9 scénarios réussis sur 10 se terminent (la moyenne est donnée à côté). Plus il est court, plus il laisse de marge avant le temps limite. C'est le vrai retour de la flotte. Sans épave, les drones continuent à chercher après le seuil de couverture, jusqu'à la couverture d'arrêt : les heures passées à cela sont aussi données, pour montrer ce que coûtent les derniers pourcents.
 - **Ressources engagées** : heures du porte-drones, drones engagés, heures de fonctionnement, énergie. Elles permettent d'estimer le coût d'une mission.
 - **Usure de la flotte** : heures de fonctionnement, cycles de batterie, chocs contre le fond. Elle dit quand la flotte sera de nouveau disponible.
 

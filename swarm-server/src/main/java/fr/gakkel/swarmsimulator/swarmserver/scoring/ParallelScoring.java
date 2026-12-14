@@ -1,6 +1,6 @@
 package fr.gakkel.swarmsimulator.swarmserver.scoring;
 
-import fr.gakkel.swarmsimulator.swarmserver.simulation.Scoring;
+import fr.gakkel.swarmsimulator.swarmserver.evaluation.Scoring;
 import fr.gakkel.swarmsimulator.swarmserver.simulation.SimulationResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,28 +45,24 @@ public final class ParallelScoring {
     }
 
     /**
-     * Runs simulations {@code 0} to {@code simulationCount - 1} of {@code scoring} and returns
-     * their results, in that order. Blocks until every simulation has ended.
+     * Runs every simulation of {@code scoring}, one for each scenario, and returns their results
+     * in the order of the scenarios. Blocks until every simulation has ended.
      *
      * @throws IllegalStateException if a simulation failed (its error is the cause)
      */
-    public List<SimulationResult> simulate(Scoring scoring, int simulationCount) {
-        return simulate(scoring, simulationCount, doneSoFar -> { });
+    public List<SimulationResult> simulate(Scoring scoring) {
+        return simulate(scoring, doneSoFar -> { });
     }
 
     /**
-     * Same as {@link #simulate(Scoring, int)}, and calls {@code onSimulationDone} with the number
+     * Same as {@link #simulate(Scoring)}, and calls {@code onSimulationDone} with the number
      * of simulations ended so far each time one ends. It is called from the simulation threads:
      * keep it short. If it fails, the error is logged and the scoring goes on: showing the
      * progress must never cost a result.
      */
-    public List<SimulationResult> simulate(Scoring scoring, int simulationCount,
-                                           IntConsumer onSimulationDone) {
+    public List<SimulationResult> simulate(Scoring scoring, IntConsumer onSimulationDone) {
         Objects.requireNonNull(onSimulationDone, "onSimulationDone");
-        if (simulationCount < 1) {
-            throw new IllegalArgumentException(
-                    "simulation count must be >= 1, got " + simulationCount);
-        }
+        int simulationCount = scoring.simulationCount();
         AtomicInteger doneCount = new AtomicInteger();
         List<Callable<SimulationResult>> simulations = new ArrayList<>(simulationCount);
         for (int index = 0; index < simulationCount; index++) {

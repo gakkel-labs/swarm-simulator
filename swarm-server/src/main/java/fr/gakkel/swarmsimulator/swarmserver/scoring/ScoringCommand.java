@@ -5,8 +5,9 @@ import fr.gakkel.swarmsimulator.swarmserver.config.ScoringSettings;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.EndReason;
-import fr.gakkel.swarmsimulator.swarmserver.simulation.Scoring;
-import fr.gakkel.swarmsimulator.swarmserver.simulation.ScoringSummary;
+import fr.gakkel.swarmsimulator.swarmserver.evaluation.ScenarioSet;
+import fr.gakkel.swarmsimulator.swarmserver.evaluation.Score;
+import fr.gakkel.swarmsimulator.swarmserver.evaluation.Scoring;
 import fr.gakkel.swarmsimulator.swarmserver.simulation.SimulationResult;
 
 import org.slf4j.Logger;
@@ -20,8 +21,8 @@ import java.util.Map;
 /**
  * The command of Step 2: scores one fleet configuration on one mission, with no display. It
  * uses the same engine and the same {@link ParallelScoring} as the server will (the web call
- * comes with #175). The score itself comes with #82: for now it logs how the simulations ended
- * and a {@link ScoringSummary}.
+ * comes with #175). It draws the common {@link ScenarioSet} of the mission, runs the fleet on it,
+ * and logs how the simulations ended and the {@link Score}.
  *
  * <p>The mission comes from {@code SWARM_SCORING_*} settings; there is no default search area,
  * seabed depth or fleet (see {@link ScoringSettings}).
@@ -37,13 +38,16 @@ public final class ScoringCommand {
         DroneCatalog catalog =
                 JsonDroneCatalogRepository.fromLocation(settings.droneCatalogLocation()).load();
         FleetConfiguration fleet = settings.fleetConfiguration(catalog);
-        Scoring scoring = new Scoring(fleet, settings.mission(), settings.wreckPosition(),
-                settings.seed());
+        ScenarioSet scenarioSet = ScenarioSet.draw(settings.mission(),
+                settings.simulationCount(), settings.seed());
+        Scoring scoring = new Scoring(fleet, settings.mission(), scenarioSet);
         int threadCount = ParallelScoring.defaultThreadCount();
-        LOG.info("Scoring - {} simulations | {} drones | drone carrier {} | search area {} ({} km2)"
-                        + " | seabed {} m | drop point {} | step {} s | limit time {} h"
-                        + " | coverage threshold {} %, stop at {} % | {} threads | seed {}",
-                settings.simulationCount(), fleet.droneCount(), settings.droneCarrierModel(),
+        LOG.info("Scoring - {} simulations, {} with no wreck | {} drones | drone carrier {}"
+                        + " | search area {} ({} km2) | seabed {} m | drop point {} | step {} s"
+                        + " | limit time {} h | coverage threshold {} %, stop at {} %"
+                        + " | {} threads | seed {}",
+                scenarioSet.size(), scenarioSet.noWreckCount(), fleet.droneCount(),
+                settings.droneCarrierModel(),
                 settings.mission().searchArea(),
                 format(settings.mission().searchArea().areaSquareKilometers()),
                 settings.mission().seabedDepthMeters(),
@@ -66,7 +70,7 @@ public final class ScoringCommand {
         List<SimulationResult> results;
         try {
             results = new ParallelScoring(threadCount).simulate(scoring,
-                    settings.simulationCount(), progress::simulationDone);
+                    progress::simulationDone);
         } finally {
             progress.finish();
         }
@@ -74,7 +78,7 @@ public final class ScoringCommand {
 
         LOG.info("Scoring done in {} s - simulations ended by: {}", format(computationSeconds),
                 countByEndReason(results));
-        LOG.info("Scoring summary - {}", ScoringSummary.of(results).describe());
+        LOG.info("Score - {}", Score.of(settings.mission(), results).describe());
     }
 
     static Map<EndReason, Long> countByEndReason(List<SimulationResult> results) {

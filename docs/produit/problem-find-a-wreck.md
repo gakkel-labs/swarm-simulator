@@ -55,7 +55,7 @@ A configuration that breaks a **hard** guardrail is removed. A **soft** guardrai
 
 ## 7. Secondary indicators
 
-- **Estimated time**: the expected duration, that is the time under which 9 successful scenarios out of 10 end (the mean is given next to it). The shorter it is, the more margin it leaves before the limit time.
+- **Estimated time**: the expected duration, that is the time under which 9 successful scenarios out of 10 end (the mean is given next to it). The shorter it is, the more margin it leaves before the limit time. It is the real return of the fleet. With no wreck, the drones go on searching after the coverage threshold, up to the stop coverage: the hours spent there are also given, to show what the last percents cost.
 - **Resources used**: drone carrier hours, drones used, running hours, energy. They help to estimate the cost of a mission.
 - **Fleet wear**: running hours, battery cycles, hits against the seabed. It tells when the fleet will be available again.
 

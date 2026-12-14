@@ -27,6 +27,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.Target;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.BoidsSearchPattern;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneIdentity;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneKnowledge;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.OnboardSoftware;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.PlannedAscent;
@@ -43,6 +44,7 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Random;
 import java.util.UUID;
+import java.util.function.Function;
 
 /**
  * The simulation engine: {@link #step} moves the world forward by a given duration of
@@ -369,8 +371,10 @@ public final class Simulation {
      * limit and reach the display.
      */
     static List<Vector3D> checkedSteers(OnboardSoftware onboardSoftware, List<Agent> drones,
-                                        World world) {
-        List<DroneKnowledge> knowledge = PerfectKnowledge.ofEach(drones, world);
+                                        World world,
+                                        Function<Agent, DroneIdentity> identities) {
+        List<DroneKnowledge> knowledge =
+                PerfectKnowledge.ofEach(drones, world, identities);
         List<Vector3D> steers = new ArrayList<>(drones.size());
         for (int index = 0; index < drones.size(); index++) {
             Vector3D steer = onboardSoftware.steer(knowledge.get(index));

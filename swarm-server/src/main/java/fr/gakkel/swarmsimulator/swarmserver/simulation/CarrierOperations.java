@@ -16,6 +16,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.EndReason;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneIdentity;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.OnboardSoftware;
 
 import java.util.ArrayList;
@@ -57,6 +58,7 @@ final class CarrierOperations implements DroneOperations {
     private static final class DroneState {
         private final PlannedDrone plan;
         private final Agent agent;
+        private final DroneIdentity identity;
         private DronePhase phase = DronePhase.ON_BOARD;
         private double headingRadians;
         private boolean lost;
@@ -64,9 +66,12 @@ final class CarrierOperations implements DroneOperations {
         /** When it was back at the surface, or lost. */
         private double leftWaterAtSeconds;
 
-        private DroneState(PlannedDrone plan, Agent agent, double headingRadians) {
+        private DroneState(PlannedDrone plan, Agent agent, int droneCount,
+                           double headingRadians) {
             this.plan = plan;
             this.agent = agent;
+            this.identity = new DroneIdentity(plan.launchIndex(), droneCount,
+                    plan.specification().movement());
             this.headingRadians = headingRadians;
         }
 
@@ -110,7 +115,7 @@ final class CarrierOperations implements DroneOperations {
         List<DroneState> states = new ArrayList<>(onBoard.size());
         for (int index = 0; index < onBoard.size(); index++) {
             DroneState state = new DroneState(plan.drones().get(index), onBoard.get(index).agent(),
-                    onBoard.get(index).headingRadians());
+                    onBoard.size(), onBoard.get(index).headingRadians());
             states.add(state);
             byId.put(state.agent.id(), state);
         }
@@ -143,7 +148,8 @@ final class CarrierOperations implements DroneOperations {
     public void move(World world, OnboardSoftware onboardSoftware, double stepSeconds) {
         Map<UUID, Vector3D> steers = new HashMap<>();
         List<Agent> searchingDrones = world.agents().stream().filter(this::canDetect).toList();
-        List<Vector3D> wishes = Simulation.checkedSteers(onboardSoftware, searchingDrones, world);
+        List<Vector3D> wishes = Simulation.checkedSteers(onboardSoftware, searchingDrones, world,
+                agent -> byId.get(agent.id()).identity);
         for (int index = 0; index < searchingDrones.size(); index++) {
             steers.put(searchingDrones.get(index).id(), wishes.get(index));
         }

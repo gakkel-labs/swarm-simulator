@@ -3,6 +3,7 @@ package fr.gakkel.swarmsimulator.swarmserver.domain.onboard;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.Motion;
+import fr.gakkel.swarmsimulator.swarmserver.domain.MovementLimits;
 import fr.gakkel.swarmsimulator.swarmserver.domain.PlannedDrone;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Test;
 class OnboardSoftwareTest {
 
     private static final DroneKnowledge KNOWLEDGE = new DroneKnowledge(
+            new DroneIdentity(0, 1, new MovementLimits(1.5, 10, 1, 1.5, 15, 6000)),
             new Motion(new Vector3D(50, -50, 25), Vector3D.ZERO), List.of(),
             new SearchArea(100, 50), 100, List.of(), Optional.empty());
 

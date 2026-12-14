@@ -16,6 +16,7 @@ import java.util.Optional;
  * <p>A value object: no id, never changes. The simulation engine fills a new one for each drone
  * at each step.
  *
+ * @param identity          which drone it is in the fleet, and how it can move
  * @param estimatedMotion   where the drone thinks it is, and its speed
  * @param otherDrones       where the drone thinks the other drones it knows are, and their
  *                          speed, always in the same order (ADR-0010)
@@ -25,6 +26,7 @@ import java.util.Optional;
  * @param threatPosition    what it must flee: only the predator of the live demo (ADR-0012)
  */
 public record DroneKnowledge(
+        DroneIdentity identity,
         Motion estimatedMotion,
         List<Motion> otherDrones,
         SearchArea searchArea,
@@ -33,6 +35,7 @@ public record DroneKnowledge(
         Optional<Vector3D> threatPosition) {
 
     public DroneKnowledge {
+        Objects.requireNonNull(identity, "identity");
         Objects.requireNonNull(estimatedMotion, "estimatedMotion");
         otherDrones = List.copyOf(otherDrones);
         Objects.requireNonNull(searchArea, "searchArea");

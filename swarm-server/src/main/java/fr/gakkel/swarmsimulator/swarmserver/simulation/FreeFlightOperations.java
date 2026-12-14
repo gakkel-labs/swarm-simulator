@@ -7,6 +7,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.EndReason;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneIdentity;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.OnboardSoftware;
 
 import java.util.HashMap;
@@ -30,6 +31,9 @@ final class FreeFlightOperations implements DroneOperations {
 
     // A free drone points where it goes, and keeps its last heading when it stops going sideways.
     private final Map<UUID, Double> headings = new HashMap<>();
+    // No launch here: the place of a drone is its order at the first step. It keeps it when the
+    // demo predator eats it and it comes back.
+    private final Map<UUID, DroneIdentity> identities = new HashMap<>();
 
     @Override
     public void beforeMove(World world, OnboardSoftware onboardSoftware, double nowSeconds,
@@ -43,7 +47,9 @@ final class FreeFlightOperations implements DroneOperations {
     @Override
     public void move(World world, OnboardSoftware onboardSoftware, double stepSeconds) {
         List<Agent> agents = List.copyOf(world.agents());
-        List<Vector3D> steers = Simulation.checkedSteers(onboardSoftware, agents, world);
+        identifyNewDrones(agents);
+        List<Vector3D> steers = Simulation.checkedSteers(onboardSoftware, agents, world,
+                agent -> identities.get(agent.id()));
         for (int index = 0; index < agents.size(); index++) {
             Agent agent = agents.get(index);
             Vector3D newVelocity = Simulation.clampSpeed(
@@ -110,5 +116,15 @@ final class FreeFlightOperations implements DroneOperations {
     @Override
     public Optional<ResourcesUsed> resourcesUsed(double nowSeconds) {
         return Optional.empty();
+    }
+
+    private void identifyNewDrones(List<Agent> agents) {
+        List<Agent> newDrones =
+                agents.stream().filter(agent -> !identities.containsKey(agent.id())).toList();
+        int droneCount = identities.size() + newDrones.size();
+        for (Agent agent : newDrones) {
+            identities.put(agent.id(), new DroneIdentity(identities.size(), droneCount,
+                    agent.specification().movement()));
+        }
     }
 }

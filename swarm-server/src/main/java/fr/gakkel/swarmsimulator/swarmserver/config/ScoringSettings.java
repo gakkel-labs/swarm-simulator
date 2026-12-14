@@ -8,6 +8,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SeabedCoverage;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
@@ -75,6 +76,7 @@ public record ScoringSettings(
                         "swarm.scoring.search-area.width"),
                 requiredDouble(env, props, "SWARM_SCORING_SEARCH_AREA_LENGTH",
                         "swarm.scoring.search-area.length"));
+        requireComputableCoverage(searchArea);
         double seabedDepth = requiredDouble(env, props, "SWARM_SCORING_SEABED_DEPTH",
                 "swarm.scoring.seabed.depth");
         Mission mission = new Mission(searchArea, seabedDepth,
@@ -180,6 +182,16 @@ public record ScoringSettings(
                     + "' must be from 1 s to " + (int) MAX_LIMIT_TIME_HOURS + " h (one year)");
         }
         return Duration.ofSeconds(Math.round(hours * SECONDS_PER_HOUR));
+    }
+
+    // Checked here, not only when a simulation starts, so the message names the keys to fix.
+    private static void requireComputableCoverage(SearchArea searchArea) {
+        try {
+            SeabedCoverage.requireComputable(searchArea);
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException("SWARM_SCORING_SEARCH_AREA_WIDTH / "
+                    + "SWARM_SCORING_SEARCH_AREA_LENGTH: " + exception.getMessage(), exception);
+        }
     }
 
     // Checked here, not only in the mission, so the message names the key to fix.

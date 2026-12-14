@@ -326,7 +326,8 @@ public final class Simulation {
      * in order. The order inside a step: the drones that must come back up start their ascent,
      * drones move, the clock advances, drones reach the surface or are launched, some drones may
      * be lost (loss risk), the demo predator hunts, the seabed seen by the sensors is added to
-     * the coverage, the target is checked, the drones whose respawn delay is over come back, then the end conditions are checked.
+     * the coverage, the target is checked, the drones whose respawn delay is over come back, then
+     * the end conditions are checked.
      *
      * @throws IllegalStateException if the run is already over
      */

@@ -17,7 +17,9 @@ public final class SeabedCoverage {
 
     /**
      * The largest side of a cell. Smaller than the nadir gap (30 m wide) and the band (35 m) of
-     * the side-scan sonar: a gap between two lines is never hidden by the size of a cell.
+     * the side-scan sonar, so neither can disappear. A narrower gap can: a cell counts as soon as
+     * its center is covered. On a line along the grid, the edge of a band can be up to half a
+     * cell off. Headings that vary, as with Boids, average this out; regular lines (#156) do not.
      */
     static final double MAX_CELL_SIZE_METERS = 10.0;
 
@@ -38,21 +40,35 @@ public final class SeabedCoverage {
      * @throws IllegalArgumentException if the search area is too large for the grid
      */
     public SeabedCoverage(SearchArea searchArea, double seabedDepthMeters) {
-        Objects.requireNonNull(searchArea, "searchArea");
+        requireComputable(searchArea);
         // Every cell has the same size, cut to fit the search area exactly: the share of covered
-        // cells is then the share of covered seabed.
-        double columns = Math.ceil(searchArea.widthEastMeters() / MAX_CELL_SIZE_METERS);
-        double rows = Math.ceil(searchArea.lengthNorthMeters() / MAX_CELL_SIZE_METERS);
-        if (columns * rows > MAX_CELL_COUNT) {
-            throw new IllegalArgumentException("search area " + searchArea
-                    + " is too large to compute its coverage: at most 10000 km²");
-        }
+        // cells then stands for the share of covered seabed.
         this.seabedY = -seabedDepthMeters;
-        this.columnCount = (int) columns;
-        this.rowCount = (int) rows;
+        this.columnCount = (int) cellCount(searchArea.widthEastMeters());
+        this.rowCount = (int) cellCount(searchArea.lengthNorthMeters());
         this.cellWidthMeters = searchArea.widthEastMeters() / columnCount;
         this.cellLengthMeters = searchArea.lengthNorthMeters() / rowCount;
         this.coveredCells = new BitSet(columnCount * rowCount);
+    }
+
+    /**
+     * Checks that the coverage of {@code searchArea} can be computed. The settings of a scoring
+     * call it too, to refuse the search area before the simulations start.
+     *
+     * @throws IllegalArgumentException if the search area is too large for the grid
+     */
+    public static void requireComputable(SearchArea searchArea) {
+        Objects.requireNonNull(searchArea, "searchArea");
+        if (cellCount(searchArea.widthEastMeters()) * cellCount(searchArea.lengthNorthMeters())
+                > MAX_CELL_COUNT) {
+            throw new IllegalArgumentException("search area " + searchArea
+                    + " is too large to compute its coverage: at most 10000 km²");
+        }
+    }
+
+    // A double: the count of a huge search area does not fit in an int.
+    private static double cellCount(double sideMeters) {
+        return Math.ceil(sideMeters / MAX_CELL_SIZE_METERS);
     }
 
     /**

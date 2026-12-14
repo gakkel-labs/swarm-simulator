@@ -1,6 +1,7 @@
 package fr.gakkel.swarmsimulator.swarmserver.simulation;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.ResourcesUsed;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.EndReason;
 
 import java.util.List;
 import java.util.Locale;
@@ -10,8 +11,9 @@ import java.util.OptionalDouble;
 /**
  * A first summary of a scoring, for the log: how often the wreck was detected, how long it took
  * on average, how many drones were lost, how long the whole mission lasted, from the first launch
- * to the last recovery (ADR-0014), how much seabed was covered and what the fleet used (#133). The real score (#82) adds the margin of error and a
- * wreck that moves from one scenario to the next.
+ * to the last recovery (ADR-0014), how much seabed was covered and what the fleet used (#133).
+ * The real score (#82) adds the margin of error and a wreck that moves from one scenario to the
+ * next.
  *
  * @param simulationCount             how many simulations ran
  * @param detectedCount               how many of them detected the wreck
@@ -20,7 +22,8 @@ import java.util.OptionalDouble;
  * @param meanLostDronesPerSimulation the mean number of drones lost in one simulation
  * @param meanMissionTimeSeconds      the mean estimated end of the mission, over the simulations
  *                                    that have one (with a drone carrier), or empty if none has
- * @param meanCoveragePercent         the mean coverage at the end of a simulation, from 0 to 100
+ * @param meanCoveragePercent         the mean coverage at the end of a simulation, from 0 to
+ *                                    100, over the simulations that ran, or empty if none did
  * @param meanDronesLaunched          the mean number of drones launched, over the simulations
  *                                    with a drone carrier that ran, or empty if there is none
  * @param meanHoursInWater            the mean hours in the water of the whole fleet, over the
@@ -30,7 +33,7 @@ public record ScoringSummary(int simulationCount, int detectedCount,
                              OptionalDouble meanDetectionTimeSeconds,
                              double meanLostDronesPerSimulation,
                              OptionalDouble meanMissionTimeSeconds,
-                             double meanCoveragePercent,
+                             OptionalDouble meanCoveragePercent,
                              OptionalDouble meanDronesLaunched,
                              OptionalDouble meanHoursInWater) {
 
@@ -51,6 +54,8 @@ public record ScoringSummary(int simulationCount, int detectedCount,
                     + meanLostDronesPerSimulation);
         }
         Objects.requireNonNull(meanMissionTimeSeconds, "meanMissionTimeSeconds");
+        Objects.requireNonNull(meanCoveragePercent, "meanCoveragePercent");
+        meanCoveragePercent.ifPresent(SimulationResult::requireCoverage);
         Objects.requireNonNull(meanDronesLaunched, "meanDronesLaunched");
         Objects.requireNonNull(meanHoursInWater, "meanHoursInWater");
     }
@@ -70,10 +75,11 @@ public record ScoringSummary(int simulationCount, int detectedCount,
                 .orElseThrow();
         OptionalDouble meanMissionTime = averageOfPresent(results.stream()
                 .map(SimulationResult::estimatedMissionEndSeconds).toList());
-        double meanCoverage = results.stream()
+        // A configuration that is not possible searched nothing: it has no coverage to average.
+        OptionalDouble meanCoverage = results.stream()
+                .filter(result -> result.end().reason() != EndReason.CONFIGURATION_NOT_POSSIBLE)
                 .mapToDouble(SimulationResult::coveragePercent)
-                .average()
-                .orElseThrow();
+                .average();
         List<ResourcesUsed> resources = results.stream()
                 .flatMap(result -> result.resourcesUsed().stream())
                 .toList();
@@ -93,12 +99,12 @@ public record ScoringSummary(int simulationCount, int detectedCount,
         int notDetected = simulationCount - detectedCount;
         return String.format(Locale.ROOT, "wreck detected %d/%d (%.1f %%) | not detected %d "
                         + "(%.1f %%) | mean detection time %s | drones lost %.2f per simulation"
-                        + " | mean mission time %s | mean coverage %.1f %% | drones launched %s"
+                        + " | mean mission time %s | mean coverage %s | drones launched %s"
                         + " | %s in the water",
                 detectedCount, simulationCount, 100 * detectionRate(), notDetected,
                 100.0 * notDetected / simulationCount, secondsAsHours(meanDetectionTimeSeconds),
                 meanLostDronesPerSimulation, secondsAsHours(meanMissionTimeSeconds),
-                meanCoveragePercent, oneDecimal(meanDronesLaunched, ""),
+                oneDecimal(meanCoveragePercent, " %"), oneDecimal(meanDronesLaunched, ""),
                 oneDecimal(meanHoursInWater, " h"));
     }
 

@@ -40,11 +40,7 @@ public record SimulationResult(RunEnded end, List<SimulationEvent> events,
     public SimulationResult {
         Objects.requireNonNull(end, "end");
         events = List.copyOf(Objects.requireNonNull(events, "events"));
-        // "!(x >= 0)" also rejects NaN, which fails every comparison.
-        if (!(coveragePercent >= 0) || coveragePercent > 100) {
-            throw new IllegalArgumentException(
-                    "coverage must be from 0 to 100 %, got " + coveragePercent);
-        }
+        requireCoverage(coveragePercent);
         Objects.requireNonNull(estimatedMissionEndSeconds, "estimatedMissionEndSeconds");
         Objects.requireNonNull(resourcesUsed, "resourcesUsed");
     }
@@ -57,6 +53,14 @@ public record SimulationResult(RunEnded end, List<SimulationEvent> events,
         RunEnded end = new RunEnded(EndReason.CONFIGURATION_NOT_POSSIBLE, 0);
         return new SimulationResult(end, List.of(end), wreckPresent, 0, OptionalDouble.empty(),
                 Optional.empty());
+    }
+
+    /** From 0 to 100: the rule of the coverage of one run and of a mean coverage. */
+    static void requireCoverage(double percent) {
+        // "!(x >= 0)" also rejects NaN, which fails every comparison.
+        if (!(percent >= 0) || percent > 100) {
+            throw new IllegalArgumentException("coverage must be from 0 to 100 %, got " + percent);
+        }
     }
 
     /**

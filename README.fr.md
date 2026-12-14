@@ -285,7 +285,7 @@ n'a choisies serait trompeur. S'il en manque une, le scoring s'arrête et donne 
 | `SWARM_SCORING_LIMIT_TIME_HOURS` | `swarm.scoring.limit-time-hours` | **obligatoire** | Durée maximale de toute la mission, du premier lancement à la dernière récupération (h) |
 | `SWARM_SCORING_DRONE_CARRIER` | `swarm.scoring.drone-carrier` | **obligatoire** | Le porte-drones de la flotte, par son nom dans le catalogue de drones, par exemple `swarm-carrier` |
 | `SWARM_SCORING_FLEET` | `swarm.scoring.fleet` | **obligatoire** | Modèles de drones et nombre de chacun, par exemple `side-scan-drone:10` ; le porte-drones doit tous les contenir |
-| `SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT` | `swarm.scoring.coverage-threshold-percent` | `95` | Part de la zone de recherche à couvrir avant de dire que l'épave n'y est pas (au-dessus de 0, jusqu'à 100) |
+| `SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT` | `swarm.scoring.coverage-threshold-percent` | `95` | Part de la zone de recherche à couvrir avant de dire que l'épave n'y est pas (au-dessus de 0, jusqu'à 100 ; au-dessus de 99, régler aussi la couverture d'arrêt) |
 | `SWARM_SCORING_STOP_COVERAGE_PERCENT` | `swarm.scoring.stop-coverage-percent` | `99` | Couverture où la recherche s'arrête ; du seuil de couverture jusqu'à 100, erreur en dessous |
 | `SWARM_SCORING_SIMULATION_COUNT` | `swarm.scoring.simulation-count` | `300` | Nombre de simulations |
 | `SWARM_SCORING_WRECK` | `swarm.scoring.wreck` | (pas d'épave) | Où l'épave repose sur le fond : `est,nord` en mètres depuis le coin sud-ouest |

@@ -30,7 +30,8 @@ import java.util.Properties;
  * the fleet have <strong>no default</strong>: a score computed on values nobody chose would
  * mislead the operator (#177, ADR-0014). A missing key stops the scoring with a message that
  * names it. The seed, the loss risk and the Boids weights use the same keys as the server. The
- * coverage threshold has the default value of the problem sheet, 95 % (#133).
+ * coverage threshold has the default value of the problem sheet, 95 % (#133), and the stop
+ * coverage the one of ADR-0015, 99 % (#217).
  *
  * @param droneCarrierModel the drone carrier of the fleet, by its name in the drone catalog
  */
@@ -207,7 +208,9 @@ public record ScoringSettings(
             return new CoverageGoals(thresholdPercent, stopPercent);
         } catch (IllegalArgumentException exception) {
             throw new IllegalArgumentException("SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT / "
-                    + "SWARM_SCORING_STOP_COVERAGE_PERCENT: " + exception.getMessage(), exception);
+                    + "swarm.scoring.coverage-threshold-percent and "
+                    + "SWARM_SCORING_STOP_COVERAGE_PERCENT / swarm.scoring.stop-coverage-percent: "
+                    + exception.getMessage(), exception);
         }
     }
 

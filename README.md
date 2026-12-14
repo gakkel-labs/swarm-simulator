@@ -279,7 +279,7 @@ stops the scoring and names the key.
 | `SWARM_SCORING_LIMIT_TIME_HOURS` | `swarm.scoring.limit-time-hours` | **required** | How long the whole mission may last, from the first launch to the last recovery (h) |
 | `SWARM_SCORING_DRONE_CARRIER` | `swarm.scoring.drone-carrier` | **required** | The drone carrier of the fleet, by its name in the drone catalog, for example `swarm-carrier` |
 | `SWARM_SCORING_FLEET` | `swarm.scoring.fleet` | **required** | Drone models and counts, for example `side-scan-drone:10`; the drone carrier must hold them all |
-| `SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT` | `swarm.scoring.coverage-threshold-percent` | `95` | The share of the search area to cover before saying that the wreck is not there (above 0, up to 100) |
+| `SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT` | `swarm.scoring.coverage-threshold-percent` | `95` | The share of the search area to cover before saying that the wreck is not there (above 0, up to 100; above 99, also set the stop coverage) |
 | `SWARM_SCORING_STOP_COVERAGE_PERCENT` | `swarm.scoring.stop-coverage-percent` | `99` | The coverage where the search stops; from the coverage threshold up to 100, an error below it |
 | `SWARM_SCORING_SIMULATION_COUNT` | `swarm.scoring.simulation-count` | `300` | Number of simulations |
 | `SWARM_SCORING_WRECK` | `swarm.scoring.wreck` | (no wreck) | Where the wreck lies on the seabed: `east,north` in metres from the south-west corner |

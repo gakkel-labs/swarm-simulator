@@ -48,7 +48,7 @@ public record ScoringSummary(int simulationCount, int detectedCount,
      * two fleets on a mission with no wreck.
      *
      * @param reachedCount           how many simulations with no detection reached it
-     * @param undetectedCount        how many simulations ended with no detection
+     * @param undetectedCount        how many simulations ran and ended with no detection
      * @param meanTimeSeconds        the mean time when they reached it, or empty if none did
      * @param meanMissionTimeSeconds the mean end of the mission if the search had stopped there,
      *                               ascent and recovery included, or empty if none did
@@ -68,6 +68,7 @@ public record ScoringSummary(int simulationCount, int detectedCount,
 
         private static Threshold of(List<SimulationResult> results) {
             List<SimulationResult> undetected = results.stream()
+                    .filter(ScoringSummary::hasRun)
                     .filter(result -> result.wreckDetectedAtSeconds().isEmpty())
                     .toList();
             List<ThresholdReached> reached = undetected.stream()
@@ -117,9 +118,8 @@ public record ScoringSummary(int simulationCount, int detectedCount,
                 .orElseThrow();
         OptionalDouble meanMissionTime = averageOfPresent(results.stream()
                 .map(SimulationResult::estimatedMissionEndSeconds).toList());
-        // A configuration that is not possible searched nothing: it has no coverage to average.
         OptionalDouble meanCoverage = results.stream()
-                .filter(result -> result.end().reason() != EndReason.CONFIGURATION_NOT_POSSIBLE)
+                .filter(ScoringSummary::hasRun)
                 .mapToDouble(SimulationResult::coveragePercent)
                 .average();
         List<ResourcesUsed> resources = results.stream()
@@ -154,6 +154,11 @@ public record ScoringSummary(int simulationCount, int detectedCount,
                 secondsAsHours(threshold.meanMissionTimeSeconds()),
                 oneDecimal(meanDronesLaunched, ""),
                 oneDecimal(meanHoursInWater, " h"));
+    }
+
+    // A configuration that is not possible searched nothing: no coverage, no threshold missed.
+    private static boolean hasRun(SimulationResult result) {
+        return result.end().reason() != EndReason.CONFIGURATION_NOT_POSSIBLE;
     }
 
     private static OptionalDouble averageOfPresent(List<OptionalDouble> values) {

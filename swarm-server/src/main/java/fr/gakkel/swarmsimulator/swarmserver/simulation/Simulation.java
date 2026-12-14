@@ -171,7 +171,7 @@ public final class Simulation {
      * @param scenario the wreck, placed at time 0 (or no wreck), and the master seed
      * @throws IllegalArgumentException if the wreck is outside the search area, if a mission
      *                                  run (end conditions {@code missionEnd}) has demo options
-     *                                  or another coverage threshold than the mission,
+     *                                  or other coverage goals than the mission,
      *                                  or if a fleet with a drone carrier lacks a mission run,
      *                                  a drop point or a limit time, or does not fit in it
      */
@@ -506,9 +506,9 @@ public final class Simulation {
     }
 
     // A wreck found within the limit time wins over the other reasons of the same step: the
-    // mission succeeded. Then comes the stop coverage. A step that goes past the limit time
-    // is a failure, even if the wreck is seen or the coverage threshold reached in it: the engine
-    // cannot tell when, inside the step, it happened.
+    // mission succeeded. Then comes the stop coverage. What happens in a step that goes past
+    // the limit time does not count, neither a wreck seen nor a coverage reached: the engine
+    // cannot tell when, inside the step, it happened. A threshold reached earlier still counts.
     private Optional<EndReason> missionEndReason(EndConditions.MissionEnd missionEnd,
                                                  List<SimulationEvent> events) {
         double limitTimeSeconds = missionEnd.limitTimeSeconds();

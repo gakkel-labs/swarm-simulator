@@ -14,7 +14,7 @@ package fr.gakkel.swarmsimulator.swarmserver.domain;
  */
 public record CoverageGoals(double thresholdPercent, double stopPercent) {
 
-    /** The goals when the operator sets none (problem sheet, section 4). */
+    /** When the operator sets none: the threshold of the problem sheet, the stop of ADR-0015. */
     public static final CoverageGoals DEFAULT = new CoverageGoals(95.0, 99.0);
 
     public CoverageGoals {

@@ -182,6 +182,7 @@ class ScoringSummaryTest {
                 List.of(SimulationResult.configurationNotPossible(false)));
 
         assertThat(summary.meanCoveragePercent()).isEmpty();
+        assertThat(summary.threshold().undetectedCount()).isZero();
         assertThat(summary.describe()).contains("| mean coverage - |");
     }
 

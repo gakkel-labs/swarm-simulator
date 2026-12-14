@@ -156,7 +156,9 @@ class ScoringSettingsTest {
 
             assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT")
+                    .hasMessageContaining("swarm.scoring.coverage-threshold-percent")
                     .hasMessageContaining("SWARM_SCORING_STOP_COVERAGE_PERCENT")
+                    .hasMessageContaining("swarm.scoring.stop-coverage-percent")
                     .hasMessageContaining(
                             "stop coverage 99.0 % is lower than the coverage threshold 99.5 %");
         }

@@ -131,9 +131,9 @@ class ScoringTest {
 
     @Test
     void simulate_wreckInTheScenario_isInTheResult() {
-        // One scenario in five has no wreck: the last one.
+        // One scenario in five has no wreck: the third one.
         assertThat(scoring().simulate(0).wreckPresent()).isTrue();
-        assertThat(scoring().simulate(4).wreckPresent()).isFalse();
+        assertThat(scoring().simulate(2).wreckPresent()).isFalse();
     }
 
     @Test

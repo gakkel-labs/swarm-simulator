@@ -42,10 +42,12 @@ public final class ScoringCommand {
                 settings.simulationCount(), settings.seed());
         Scoring scoring = new Scoring(fleet, settings.mission(), scenarioSet);
         int threadCount = ParallelScoring.defaultThreadCount();
-        LOG.info("Scoring - {} simulations, {} with no wreck | {} drones | drone carrier {} | search area {} ({} km2)"
-                        + " | seabed {} m | drop point {} | step {} s | limit time {} h"
-                        + " | coverage threshold {} %, stop at {} % | {} threads | seed {}",
-                scenarioSet.size(), scenarioSet.noWreckCount(), fleet.droneCount(), settings.droneCarrierModel(),
+        LOG.info("Scoring - {} simulations, {} with no wreck | {} drones | drone carrier {}"
+                        + " | search area {} ({} km2) | seabed {} m | drop point {} | step {} s"
+                        + " | limit time {} h | coverage threshold {} %, stop at {} %"
+                        + " | {} threads | seed {}",
+                scenarioSet.size(), scenarioSet.noWreckCount(), fleet.droneCount(),
+                settings.droneCarrierModel(),
                 settings.mission().searchArea(),
                 format(settings.mission().searchArea().areaSquareKilometers()),
                 settings.mission().seabedDepthMeters(),

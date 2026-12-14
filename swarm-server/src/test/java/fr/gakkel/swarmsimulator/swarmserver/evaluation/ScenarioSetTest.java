@@ -69,7 +69,8 @@ class ScenarioSetTest {
     class NoWreckScenarios {
 
         @ParameterizedTest
-        @CsvSource({"20, 300, 60", "0, 300, 0", "35, 100, 35", "20, 4, 0", "12.5, 80, 10"})
+        @CsvSource({"20, 300, 60", "0, 300, 0", "35, 100, 35", "20, 4, 1", "20, 2, 0",
+                "0.3, 300, 1", "12.5, 80, 10", "32.3, 1000, 323", "64.6, 500, 323"})
         void draw_shareOfTheMission_isTheShareOfTheScenariosWithNoWreck(
                 double sharePercent, int scenarioCount, int expectedNoWreckCount) {
             ScenarioSet scenarioSet = ScenarioSet.draw(
@@ -83,8 +84,8 @@ class ScenarioSetTest {
             List<Scenario> scenarios = ScenarioSet.draw(MISSION, 10, 42L).scenarios();
 
             assertThat(scenarios).extracting(scenario -> scenario.wreckPosition().isEmpty())
-                    .containsExactly(false, false, false, false, true,
-                            false, false, false, false, true);
+                    .containsExactly(false, false, true, false, false,
+                            false, false, true, false, false);
         }
     }
 

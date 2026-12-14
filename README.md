@@ -299,9 +299,9 @@ is reported as "not possible".
 The command ends with the **score**, the mission success probability. For the mission above:
 
 ```
-mission success probability 34.0 % (102/300 scenarios, between 28.9 and 39.5 % at 95 % confidence)
-| wreck found 102/240 | absence shown 0/60, mean coverage 51.9 %
-| estimated time 12.0 h (mean 7.9 h) | drones lost 0.00 | drones launched 10.0 | 80.9 h in the water
+mission success probability 34.3 % (103/300 scenarios, between 29.2 and 39.9 % at 95 % confidence)
+| wreck found 103/240 | absence shown 0/60, mean coverage 52.1 %
+| estimated time 12.0 h (mean 7.9 h) | drones lost 0.00 | drones launched 10.0 | 80.8 h in the water
 ```
 
 - A scenario is a success when the wreck is detected, or when there is none and the coverage

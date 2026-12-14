@@ -2,6 +2,7 @@ package fr.gakkel.swarmsimulator.swarmserver.evaluation;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
 import fr.gakkel.swarmsimulator.swarmserver.domain.ResourcesUsed;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.DroneLost;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.EndReason;
 import fr.gakkel.swarmsimulator.swarmserver.simulation.SimulationResult;
 
@@ -23,11 +24,11 @@ import java.util.OptionalDouble;
  * @param wreckFound                 the successes among the scenarios with a wreck
  * @param absenceShown               the successes among the scenarios with no wreck
  * @param estimatedTimeSeconds       the time under which 9 successful scenarios out of 10 end,
- *                                   from the first launch to the last recovery, or empty with no
- *                                   success
- * @param meanTimeSeconds            the mean of the same times, or empty with no success
+ *                                   from the first launch to the last recovery, or empty if no
+ *                                   successful fleet came back
+ * @param meanTimeSeconds            the mean of the same times, or empty in the same case
  * @param searchAfterThreshold       what the search cost after the coverage threshold, or empty
- *                                   if no scenario reached it
+ *                                   if no successful scenario with no wreck can tell it
  * @param meanNoWreckCoveragePercent the mean coverage of the scenarios with no wreck, or empty if
  *                                   none ran
  * @param meanLostDrones             the mean number of drones lost in one scenario
@@ -188,6 +189,7 @@ public record Score(Share wreckFound, Share absenceShown, OptionalDouble estimat
     public String describe() {
         Share total = total();
         String afterThreshold = searchAfterThreshold
+                .filter(search -> search.meanExtraSeconds() > 0)
                 .map(search -> String.format(Locale.ROOT,
                         " | after %.1f %% of coverage: %.1f h more, up to %.1f %%",
                         search.thresholdPercent(), search.meanExtraSeconds() / SECONDS_PER_HOUR,
@@ -208,10 +210,12 @@ public record Score(Share wreckFound, Share absenceShown, OptionalDouble estimat
     }
 
     // The limit time covers the whole mission (ADR-0014): a wreck found, but a drone recovered
-    // after the limit time, is a failure.
+    // after the limit time, is a failure. A fleet lost after the coverage threshold has no
+    // return, but its answer was known: still a success, and the lost drones show the price.
     private static boolean isSuccess(SimulationResult result, double limitTimeSeconds) {
-        return result.isSuccess() && result.estimatedMissionEndSeconds()
-                .orElse(0) <= limitTimeSeconds + TIME_TOLERANCE_SECONDS;
+        OptionalDouble missionEnd = result.estimatedMissionEndSeconds();
+        return result.isSuccess() && (missionEnd.isEmpty()
+                || missionEnd.getAsDouble() <= limitTimeSeconds + TIME_TOLERANCE_SECONDS);
     }
 
     private static Share share(List<SimulationResult> results, List<SimulationResult> successes,
@@ -236,13 +240,15 @@ public record Score(Share wreckFound, Share absenceShown, OptionalDouble estimat
     }
 
     // Only the successes with no wreck: a wreck found after the threshold is what the search
-    // went on for, not a cost.
+    // went on for, not a cost. Not the ones that lost a drone after the threshold either: with
+    // one drone less to recover, the real return cannot be compared with the possible one.
     private static Optional<SearchAfterThreshold> searchAfterThreshold(
             Mission mission, List<SimulationResult> successes) {
         List<SimulationResult> absenceShown = successes.stream()
                 .filter(result -> !result.wreckPresent())
                 .filter(result -> result.estimatedMissionEndSeconds().isPresent())
                 .filter(result -> possibleReturnSeconds(result).isPresent())
+                .filter(result -> !lostDroneAfterThreshold(result))
                 .toList();
         if (absenceShown.isEmpty()) {
             return Optional.empty();
@@ -261,6 +267,12 @@ public record Score(Share wreckFound, Share absenceShown, OptionalDouble estimat
         return result.thresholdReached().isPresent()
                 ? result.thresholdReached().get().estimatedMissionEndSeconds()
                 : OptionalDouble.empty();
+    }
+
+    private static boolean lostDroneAfterThreshold(SimulationResult result) {
+        double thresholdAtSeconds = result.thresholdReached().orElseThrow().atSeconds();
+        return result.events().stream().anyMatch(event ->
+                event instanceof DroneLost lost && lost.atSeconds() > thresholdAtSeconds);
     }
 
     private static String oneDecimal(OptionalDouble value, double divisor, String unit) {

@@ -40,7 +40,7 @@ public record ScenarioSet(List<Scenario> scenarios) {
     /**
      * Draws {@code scenarioCount} scenarios for {@code mission}. Scenario number {@code i} does
      * not depend on how many there are: 300 scenarios start with the same 50 as a set of 50. The
-     * no-wreck scenarios are spread evenly: with a share of 20 %, the last of every five.
+     * no-wreck scenarios are spread evenly: with a share of 20 %, the third of every five.
      */
     public static ScenarioSet draw(Mission mission, int scenarioCount, long masterSeed) {
         Objects.requireNonNull(mission, "mission");
@@ -69,10 +69,11 @@ public record ScenarioSet(List<Scenario> scenarios) {
                 .count();
     }
 
-    // The scenario where the number of no-wreck scenarios due so far goes up by one.
+    // The scenario where the number of no-wreck scenarios due so far goes up by one. Rounded to
+    // the nearest, so a small set still gets one, and a share like 32.3 % is not cut by a double.
     private static boolean hasNoWreck(int index, double sharePercent) {
-        return Math.floor((index + 1.0) * sharePercent / 100)
-                > Math.floor(index * sharePercent / 100);
+        return Math.round((index + 1.0) * sharePercent / 100)
+                > Math.round(index * sharePercent / 100);
     }
 
     // Every place of the search area has the same chance. The wreck lies on the flat seabed.

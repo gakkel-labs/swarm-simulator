@@ -116,6 +116,22 @@ class ScoreTest {
         }
 
         @Test
+        void of_wholeFleetLostAfterTheThreshold_isASuccessWithNoTime() {
+            // The answer was known at the threshold. Nobody came back: there is no return time.
+            SimulationResult fleetLost = new SimulationResult(
+                    new RunEnded(EndReason.NO_DRONE_LEFT, 9 * HOUR),
+                    List.of(new RunEnded(EndReason.NO_DRONE_LEFT, 9 * HOUR)), false, 97,
+                    Optional.of(new ThresholdReached(7 * HOUR, OptionalDouble.of(8 * HOUR))),
+                    OptionalDouble.empty(), Optional.of(new ResourcesUsed(10, 80)));
+
+            Score score = score(fleetLost);
+
+            assertThat(score.successCount()).isEqualTo(1);
+            assertThat(score.estimatedTimeSeconds()).isEmpty();
+            assertThat(score.searchAfterThreshold()).isEmpty();
+        }
+
+        @Test
         void of_configurationNotPossible_isZeroPercent() {
             Score score = score(SimulationResult.configurationNotPossible(true),
                     SimulationResult.configurationNotPossible(false));
@@ -217,6 +233,39 @@ class ScoreTest {
 
             assertThat(score.searchAfterThreshold()).contains(
                     new Score.SearchAfterThreshold(95, 98, 2 * HOUR));
+        }
+
+        @Test
+        void of_droneLostAfterTheThreshold_isLeftOut() {
+            // One drone less to recover makes the real return earlier: the gap would be wrong.
+            SimulationResult lostAfterwards = withDroneLostAt(7.5 * HOUR);
+
+            assertThat(score(lostAfterwards).searchAfterThreshold()).isEmpty();
+            assertThat(score(lostAfterwards, absenceShown(9, 10, 97)).searchAfterThreshold())
+                    .contains(new Score.SearchAfterThreshold(95, 97, HOUR));
+        }
+
+        @Test
+        void of_droneLostBeforeTheThreshold_counts() {
+            assertThat(score(withDroneLostAt(2 * HOUR)).searchAfterThreshold())
+                    .contains(new Score.SearchAfterThreshold(95, 99, 2 * HOUR));
+        }
+
+        // The threshold is reached after 7 hours, with a return possible after 8.
+        private static SimulationResult withDroneLostAt(double lostAtSeconds) {
+            RunEnded end = new RunEnded(EndReason.STOP_COVERAGE_REACHED, 9 * HOUR);
+            return new SimulationResult(end,
+                    List.of(new DroneLost(new UUID(0, 1), LossCause.LOSS_RISK, lostAtSeconds),
+                            end),
+                    false, 99,
+                    Optional.of(new ThresholdReached(7 * HOUR, OptionalDouble.of(8 * HOUR))),
+                    OptionalDouble.of(10 * HOUR), Optional.of(new ResourcesUsed(10, 80)));
+        }
+
+        @Test
+        void describe_searchStoppedAtTheThreshold_doesNotShowThisPart() {
+            assertThat(score(absenceShown(8, 8, 95)).describe())
+                    .doesNotContain("of coverage:");
         }
 
         @Test

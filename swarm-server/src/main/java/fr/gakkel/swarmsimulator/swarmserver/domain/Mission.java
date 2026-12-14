@@ -8,7 +8,8 @@ import java.util.Optional;
  * What the operator sets for a mission, as far as the simulation needs it in Step 2: where to
  * search, how deep the seabed is, the loss risk of the area, where the drone carrier drops the
  * swarm, how long the whole mission may last, how much seabed to cover before saying "the wreck
- * is not here" and how much the operator doubts that it is here. Every fleet configuration compared runs on the same mission.
+ * is not here" and how much the operator doubts that it is here. Every fleet configuration
+ * compared runs on the same mission.
  *
  * <p>A value object: no id, never changes. The seabed is flat in Step 2 (ADR-0011): one depth
  * for the whole search area. The real seabed comes with #188.

@@ -26,7 +26,7 @@ record LawnmowerLines(List<Double> eastMeters, int droneCount) {
 
     /**
      * Fits a whole number of pairs in the width of the search area. The pairs come closer than
-     * {@code spacing} when needed, never farther, so no gap appears. A fleet with more drones
+     * {@code spacing} when needed, never farther. A fleet with more drones
      * than lines gets more lines: each drone has at least one.
      */
     static LawnmowerLines over(SearchArea searchArea, LineSpacing spacing, int droneCount) {
@@ -35,7 +35,8 @@ record LawnmowerLines(List<Double> eastMeters, int droneCount) {
         int pairCount = (int) Math.max(Math.ceil(widthEast / widestPairWidth),
                 Math.ceil(droneCount / 2.0));
         double pairWidth = widthEast / pairCount;
-        // In a very narrow area, the two lines of a pair come closer too, to stay inside.
+        // In an area narrower than a pair (never a real mission), or with more drones than lines,
+        // the two lines of a pair come closer too, to stay inside.
         double withinPair = Math.min(spacing.withinPairMeters(), pairWidth / 2);
         List<Double> lines = new ArrayList<>(2 * pairCount);
         for (int pair = 0; pair < pairCount; pair++) {

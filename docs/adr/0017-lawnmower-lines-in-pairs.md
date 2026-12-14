@@ -34,8 +34,8 @@ line 4                                 #######      #######
   lines, as wide as what it sees at full chance.
 - **Both distances are settings**, so the optimiser (#83) can try others. The same distance twice
   gives regular lines.
-- **Several drone models**: the whole fleet uses the distances of the sensor with the shortest
-  range. There is no gap, but it is not the best for the other models.
+- **Several drone models**: the whole fleet uses the smallest of each distance. The lines are never
+  too far apart for one model, but it is not the best for the others.
 - **Sharing**: the lines go from south to north. Each drone gets a block of neighbouring lines,
   from its place in the launch order, and starts at the nearest corner of its block. It computes
   its lines by itself, with no message.

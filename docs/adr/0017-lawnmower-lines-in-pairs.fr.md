@@ -35,8 +35,8 @@ ligne 4                                 #######      #######
   frontal, a des lignes régulières, larges comme ce qu'il voit à pleine chance.
 - **Les deux distances sont des réglages** : l'optimiseur (#83) pourra en essayer d'autres. Deux
   fois la même distance donne des lignes régulières.
-- **Plusieurs modèles de drones** : toute la flotte prend les distances du capteur qui porte le
-  moins loin. Il n'y a pas de trou, mais ce n'est pas le mieux pour les autres modèles.
+- **Plusieurs modèles de drones** : toute la flotte prend la plus petite de chaque distance. Les
+  lignes ne sont jamais trop écartées pour un modèle, mais ce n'est pas le mieux pour les autres.
 - **Partage** : les lignes vont du sud au nord. Chaque drone reçoit un bloc de lignes voisines,
   selon sa place dans l'ordre de lancement, et commence par le coin le plus proche de son bloc. Il
   calcule ses lignes tout seul, sans message.

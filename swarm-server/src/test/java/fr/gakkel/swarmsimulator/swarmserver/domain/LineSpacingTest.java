@@ -64,6 +64,13 @@ class LineSpacingTest {
         assertThat(LineSpacing.forSensor(forwardSonar(360))).isEqualTo(LineSpacing.regular(120));
     }
 
+    @Test
+    void create_pairsWiderThanTheSpaceBetweenThem_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> new LineSpacing(85, 35))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("85.0").hasMessageContaining("35.0");
+    }
+
     @ParameterizedTest
     @ValueSource(doubles = {0, -1, Double.NaN, Double.POSITIVE_INFINITY})
     void create_notAPositiveDistance_throwsIllegalArgumentException(double meters) {

@@ -32,8 +32,8 @@ class BoidsSearchPatternTest {
 
     private static DroneKnowledge knowing(List<Motion> otherDrones, List<Obstacle> obstacles,
                                           Optional<Vector3D> threatPosition) {
-        return new DroneKnowledge(IDENTITY, IN_THE_MIDDLE, otherDrones, new SearchArea(100, 50), 100,
-                obstacles, threatPosition);
+        return new DroneKnowledge(IDENTITY, IN_THE_MIDDLE, otherDrones,
+                new SearchArea(100, 50), 100, obstacles, threatPosition);
     }
 
     private static Vector3D steer(BoidsConfig config, DroneKnowledge knowledge) {

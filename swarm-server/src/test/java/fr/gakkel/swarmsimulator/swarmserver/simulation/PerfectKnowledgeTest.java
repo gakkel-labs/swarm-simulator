@@ -56,7 +56,8 @@ class PerfectKnowledgeTest {
         Obstacle rock = new Obstacle(new Vector3D(50, -40, 25), 5);
         world.addObstacle(rock);
 
-        DroneKnowledge knowledge = PerfectKnowledge.ofEach(List.of(first), world, identities).get(0);
+        DroneKnowledge knowledge =
+                PerfectKnowledge.ofEach(List.of(first), world, identities).get(0);
 
         assertThat(knowledge.searchArea()).isEqualTo(new SearchArea(100, 50));
         assertThat(knowledge.seabedDepthMeters()).isEqualTo(80);
@@ -65,7 +66,8 @@ class PerfectKnowledgeTest {
 
     @Test
     void ofEach_noPredator_givesNoThreat() {
-        DroneKnowledge knowledge = PerfectKnowledge.ofEach(List.of(first), world, identities).get(0);
+        DroneKnowledge knowledge =
+                PerfectKnowledge.ofEach(List.of(first), world, identities).get(0);
 
         assertThat(knowledge.threatPosition()).isEmpty();
     }
@@ -75,7 +77,8 @@ class PerfectKnowledgeTest {
         Vector3D predatorPosition = new Vector3D(5, -5, 5);
         world.setPredator(TestDrones.predatorAt(predatorPosition));
 
-        DroneKnowledge knowledge = PerfectKnowledge.ofEach(List.of(first), world, identities).get(0);
+        DroneKnowledge knowledge =
+                PerfectKnowledge.ofEach(List.of(first), world, identities).get(0);
 
         assertThat(knowledge.threatPosition()).contains(predatorPosition);
     }

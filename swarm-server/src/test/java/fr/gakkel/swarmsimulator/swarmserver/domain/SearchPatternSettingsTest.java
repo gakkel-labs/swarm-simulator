@@ -20,8 +20,21 @@ class SearchPatternSettingsTest {
     }
 
     @Test
-    void lawnmowerFittedTo_severalModels_usesTheSensorWithTheShortestRange() {
+    void lawnmowerFittedTo_severalModels_usesTheSmallestOfEachDistance() {
         assertThat(Lawnmower.fittedTo(List.of(FORWARD_SONAR, SIDE_SCAN)))
                 .isEqualTo(new Lawnmower(new LineSpacing(35, 85)));
+    }
+
+    @Test
+    void lawnmowerFittedTo_shortForwardSonarWithSideScan_keepsThePairAndBringsThemCloser() {
+        // The forward sonar sees 30 m to each side, the side-scan sonar has a gap under it.
+        DroneGroup shortForwardSonar = new DroneGroup(
+                TestDrones.builder(TestDrones.scoringHoveringDrone())
+                        .searchSensor(new SearchSensor.ForwardImagingSonar(40, 180,
+                                new DetectionCurve(0.9, 30), 0))
+                        .build(), 1);
+
+        assertThat(Lawnmower.fittedTo(List.of(SIDE_SCAN, shortForwardSonar)))
+                .isEqualTo(new Lawnmower(new LineSpacing(35, 60)));
     }
 }

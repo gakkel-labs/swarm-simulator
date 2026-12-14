@@ -202,7 +202,8 @@ public record ScoringSettings(
                     + " (SWARM_SCORING_SEARCH_PATTERN / swarm.scoring.search-pattern)");
         }
         String expected = key + "='" + value.get() + "' must be one distance, or two separated by"
-                + " a comma, each of at least " + (int) MIN_LINE_SPACING_METERS + " m";
+                + " a comma, the shortest first, each of at least "
+                + (int) MIN_LINE_SPACING_METERS + " m";
         // -1 keeps an empty last part, so "35," is refused.
         String[] distances = value.get().split(",", -1);
         if (distances.length > 2) {
@@ -214,7 +215,7 @@ public record ScoringSettings(
             // Very close lines make no sense, and millions of them would fill the memory.
             // "!(x >= 1)" also refuses NaN, which fails every comparison.
             if (!(first >= MIN_LINE_SPACING_METERS) || !(last >= MIN_LINE_SPACING_METERS)
-                    || Double.isInfinite(first) || Double.isInfinite(last)) {
+                    || Double.isInfinite(last) || first > last) {
                 throw new IllegalArgumentException(expected);
             }
             return Optional.of(new LineSpacing(first, last));

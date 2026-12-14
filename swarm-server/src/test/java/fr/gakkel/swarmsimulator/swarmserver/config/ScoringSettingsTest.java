@@ -458,7 +458,7 @@ class ScoringSettingsTest {
         }
 
         @ParameterizedTest
-        @ValueSource(strings = {"35,85,35", "wide", "0", "35,-1", "0.5", "NaN", "35,"})
+        @ValueSource(strings = {"35,85,35", "85,35", "wide", "0", "35,-1", "0.5", "NaN", "35,"})
         void badLineSpacing_throwsNamingTheKey(String spacing) {
             Map<String, String> env = requiredKeys();
             env.put("SWARM_SCORING_SEARCH_PATTERN", "lawnmower");

@@ -10,7 +10,8 @@ import static fr.gakkel.swarmsimulator.swarmserver.domain.SpecificationChecks.re
  * <p>A value object: no id, never changes. The same distance twice gives regular lines.
  *
  * @param withinPairMeters   between the two lines of a pair
- * @param betweenPairsMeters between the last line of a pair and the first line of the next one
+ * @param betweenPairsMeters between the last line of a pair and the first line of the next one,
+ *                           at least {@code withinPairMeters}
  */
 public record LineSpacing(double withinPairMeters, double betweenPairsMeters) {
 
@@ -19,6 +20,11 @@ public record LineSpacing(double withinPairMeters, double betweenPairsMeters) {
     public LineSpacing {
         requirePositive("withinPairMeters", withinPairMeters);
         requirePositive("betweenPairsMeters", betweenPairsMeters);
+        if (withinPairMeters > betweenPairsMeters) {
+            throw new IllegalArgumentException("the lines of a pair (" + withinPairMeters
+                    + " m) must not be farther apart than two pairs (" + betweenPairsMeters
+                    + " m)");
+        }
     }
 
     /** Lines that are all at the same distance. */
@@ -35,6 +41,12 @@ public record LineSpacing(double withinPairMeters, double betweenPairsMeters) {
             case SearchSensor.SideScanSonar sideScan -> forSideScan(sideScan);
             case SearchSensor.ForwardImagingSonar forward -> regular(fullChanceWidth(forward));
         };
+    }
+
+    /** The smallest of each distance, so the lines suit the drones of both spacings. */
+    LineSpacing closest(LineSpacing other) {
+        return new LineSpacing(Math.min(withinPairMeters, other.withinPairMeters),
+                Math.min(betweenPairsMeters, other.betweenPairsMeters));
     }
 
     private static LineSpacing forSideScan(SearchSensor.SideScanSonar sonar) {

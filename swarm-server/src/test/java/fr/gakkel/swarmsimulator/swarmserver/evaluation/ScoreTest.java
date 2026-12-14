@@ -58,14 +58,14 @@ class ScoreTest {
         return result(EndReason.ALL_DRONES_BACK, true, 60, Optional.empty(), 12, 0);
     }
 
-    private static SimulationResult absenceShown(double possibleEndHours, double missionEndHours,
+    private static SimulationResult thresholdReached(double possibleEndHours, double missionEndHours,
                                                  double coveragePercent) {
         return result(EndReason.STOP_COVERAGE_REACHED, false, coveragePercent,
                 Optional.of(new ThresholdReached((possibleEndHours - 1) * HOUR,
                         OptionalDouble.of(possibleEndHours * HOUR))), missionEndHours, 0);
     }
 
-    private static SimulationResult absenceNotShown(double coveragePercent) {
+    private static SimulationResult thresholdNotReached(double coveragePercent) {
         return result(EndReason.ALL_DRONES_BACK, false, coveragePercent, Optional.empty(), 12, 0);
     }
 
@@ -79,7 +79,7 @@ class ScoreTest {
         @Test
         void of_smallScenarioSet_isTheShareOfSuccessfulScenarios() {
             Score score = score(wreckFound(5), wreckFound(6), wreckMissed(),
-                    absenceShown(8, 10, 99), absenceNotShown(52));
+                    thresholdReached(8, 10, 99), thresholdNotReached(52));
 
             assertThat(score.scenarioCount()).isEqualTo(5);
             assertThat(score.successCount()).isEqualTo(3);
@@ -89,10 +89,10 @@ class ScoreTest {
         @Test
         void of_wreckAndNoWreckScenarios_countsTheSuccessesOfEach() {
             Score score = score(wreckFound(5), wreckFound(6), wreckMissed(),
-                    absenceShown(8, 10, 99), absenceNotShown(52));
+                    thresholdReached(8, 10, 99), thresholdNotReached(52));
 
             assertThat(score.wreckFound()).isEqualTo(new Score.Share(2, 3));
-            assertThat(score.absenceShown()).isEqualTo(new Score.Share(1, 2));
+            assertThat(score.noWreckThresholdReached()).isEqualTo(new Score.Share(1, 2));
         }
 
         @Test
@@ -107,7 +107,7 @@ class ScoreTest {
         void of_lastRecoveryAfterTheLimitTime_isAFailure() {
             // The limit time covers the whole mission, recovery included (ADR-0014).
             assertThat(score(wreckFound(12.1)).successCount()).isZero();
-            assertThat(score(absenceShown(9, 12.1, 99)).successCount()).isZero();
+            assertThat(score(thresholdReached(9, 12.1, 99)).successCount()).isZero();
         }
 
         @Test
@@ -201,7 +201,7 @@ class ScoreTest {
 
         @Test
         void estimatedTime_failures_doNotCount() {
-            Score score = score(wreckFound(4), wreckMissed(), absenceNotShown(52));
+            Score score = score(wreckFound(4), wreckMissed(), thresholdNotReached(52));
 
             assertThat(score.estimatedTimeSeconds()).hasValue(4 * HOUR);
             assertThat(score.meanTimeSeconds()).hasValue(4 * HOUR);
@@ -210,7 +210,7 @@ class ScoreTest {
         @Test
         void estimatedTime_noWreck_isTheRealReturnOfTheFleet() {
             // The mission was already a success at 95 %, but the drones went on to 99 %.
-            assertThat(score(absenceShown(8, 11, 99)).estimatedTimeSeconds())
+            assertThat(score(thresholdReached(8, 11, 99)).estimatedTimeSeconds())
                     .hasValue(11 * HOUR);
         }
 
@@ -227,9 +227,9 @@ class ScoreTest {
     class SearchAfterTheThreshold {
 
         @Test
-        void of_absenceShown_givesWhatTheLastPercentsCost() {
-            Score score = score(absenceShown(8, 11, 99), absenceShown(9, 10, 97), wreckFound(3),
-                    absenceNotShown(52));
+        void of_thresholdReached_givesWhatTheLastPercentsCost() {
+            Score score = score(thresholdReached(8, 11, 99), thresholdReached(9, 10, 97),
+                    wreckFound(3), thresholdNotReached(52));
 
             assertThat(score.searchAfterThreshold()).contains(
                     new Score.SearchAfterThreshold(95, 98, 2 * HOUR));
@@ -241,7 +241,7 @@ class ScoreTest {
             SimulationResult lostAfterwards = withDroneLostAt(7.5 * HOUR);
 
             assertThat(score(lostAfterwards).searchAfterThreshold()).isEmpty();
-            assertThat(score(lostAfterwards, absenceShown(9, 10, 97)).searchAfterThreshold())
+            assertThat(score(lostAfterwards, thresholdReached(9, 10, 97)).searchAfterThreshold())
                     .contains(new Score.SearchAfterThreshold(95, 97, HOUR));
         }
 
@@ -264,13 +264,14 @@ class ScoreTest {
 
         @Test
         void describe_searchStoppedAtTheThreshold_doesNotShowThisPart() {
-            assertThat(score(absenceShown(8, 8, 95)).describe())
+            assertThat(score(thresholdReached(8, 8, 95)).describe())
                     .doesNotContain("of coverage:");
         }
 
         @Test
         void of_thresholdNeverReached_isEmpty() {
-            assertThat(score(wreckFound(3), absenceNotShown(52)).searchAfterThreshold()).isEmpty();
+            assertThat(score(wreckFound(3), thresholdNotReached(52)).searchAfterThreshold())
+                    .isEmpty();
         }
     }
 
@@ -291,7 +292,7 @@ class ScoreTest {
         @Test
         void of_noWreckScenarios_averagesTheirCoverage() {
             // A detection stops the search early: its coverage would say nothing of the fleet.
-            Score score = score(wreckFound(2), absenceNotShown(50), absenceShown(8, 10, 98));
+            Score score = score(wreckFound(2), thresholdNotReached(50), thresholdReached(8, 10, 98));
 
             assertThat(score.meanNoWreckCoveragePercent()).hasValue(74.0);
         }
@@ -302,12 +303,13 @@ class ScoreTest {
 
         @Test
         void describe_givesTheScoreAndTheValuesNextToIt() {
-            Score score = score(wreckFound(5), wreckMissed(), absenceShown(8, 11, 99),
-                    absenceNotShown(51));
+            Score score = score(wreckFound(5), wreckMissed(), thresholdReached(8, 11, 99),
+                    thresholdNotReached(51));
 
             assertThat(score.describe()).isEqualTo("mission success probability 50.0 % "
                     + "(2/4 scenarios, between 15.0 and 85.0 % at 95 % confidence)"
-                    + " | wreck found 1/2 | absence shown 1/2, mean coverage 75.0 %"
+                    + " | wreck found 1/2 | no wreck: coverage threshold reached 1/2,"
+                    + " mean coverage 75.0 %"
                     + " | estimated time 11.0 h (mean 8.0 h)"
                     + " | after 95.0 % of coverage: 3.0 h more, up to 99.0 %"
                     + " | drones lost 0.00 | drones launched 10.0 | 80.0 h in the water");
@@ -316,7 +318,8 @@ class ScoreTest {
         @Test
         void describe_noSuccess_saysThereIsNoTime() {
             assertThat(score(wreckMissed()).describe())
-                    .contains("| wreck found 0/1 | absence shown 0/0, mean coverage -")
+                    .contains("| wreck found 0/1 | no wreck: coverage threshold reached 0/0,"
+                            + " mean coverage -")
                     .contains("| estimated time - (mean -) | drones lost");
         }
     }

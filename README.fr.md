@@ -307,7 +307,7 @@ ci-dessus :
 
 ```
 mission success probability 34.3 % (103/300 scenarios, between 29.2 and 39.9 % at 95 % confidence)
-| wreck found 103/240 | absence shown 0/60, mean coverage 52.1 %
+| wreck found 103/240 | no wreck: coverage threshold reached 0/60, mean coverage 52.1 %
 | estimated time 12.0 h (mean 7.9 h) | drones lost 0.00 | drones launched 10.0 | 80.8 h in the water
 ```
 

@@ -22,7 +22,8 @@ import java.util.OptionalDouble;
  * <p>A value object: no id, never changes. Two scores with the same numbers are the same score.
  *
  * @param wreckFound                 the successes among the scenarios with a wreck
- * @param absenceShown               the successes among the scenarios with no wreck
+ * @param noWreckThresholdReached    the successes among the scenarios with no wreck: the coverage
+ *                                   threshold was reached in time
  * @param estimatedTimeSeconds       the time under which 9 successful scenarios out of 10 end,
  *                                   from the first launch to the last recovery, or empty if no
  *                                   successful fleet came back
@@ -37,8 +38,8 @@ import java.util.OptionalDouble;
  * @param meanHoursInWater           the mean hours in the water of the whole fleet, or empty if
  *                                   no scenario ran
  */
-public record Score(Share wreckFound, Share absenceShown, OptionalDouble estimatedTimeSeconds,
-                    OptionalDouble meanTimeSeconds,
+public record Score(Share wreckFound, Share noWreckThresholdReached,
+                    OptionalDouble estimatedTimeSeconds, OptionalDouble meanTimeSeconds,
                     Optional<SearchAfterThreshold> searchAfterThreshold,
                     OptionalDouble meanNoWreckCoveragePercent, double meanLostDrones,
                     OptionalDouble meanDronesLaunched, OptionalDouble meanHoursInWater) {
@@ -118,7 +119,7 @@ public record Score(Share wreckFound, Share absenceShown, OptionalDouble estimat
 
     public Score {
         Objects.requireNonNull(wreckFound, "wreckFound");
-        Objects.requireNonNull(absenceShown, "absenceShown");
+        Objects.requireNonNull(noWreckThresholdReached, "noWreckThresholdReached");
         Objects.requireNonNull(estimatedTimeSeconds, "estimatedTimeSeconds");
         Objects.requireNonNull(meanTimeSeconds, "meanTimeSeconds");
         Objects.requireNonNull(searchAfterThreshold, "searchAfterThreshold");
@@ -168,8 +169,8 @@ public record Score(Share wreckFound, Share absenceShown, OptionalDouble estimat
 
     /** Every scenario of the common set, with a wreck or not. */
     private Share total() {
-        return new Share(wreckFound.successCount() + absenceShown.successCount(),
-                wreckFound.scenarioCount() + absenceShown.scenarioCount());
+        return new Share(wreckFound.successCount() + noWreckThresholdReached.successCount(),
+                wreckFound.scenarioCount() + noWreckThresholdReached.scenarioCount());
     }
 
     public int scenarioCount() {
@@ -197,11 +198,12 @@ public record Score(Share wreckFound, Share absenceShown, OptionalDouble estimat
                 .orElse("");
         return String.format(Locale.ROOT, "mission success probability %.1f %% (%s scenarios,"
                         + " between %.1f and %.1f %% at 95 %% confidence)"
-                        + " | wreck found %s | absence shown %s, mean coverage %s"
+                        + " | wreck found %s | no wreck: coverage threshold reached %s,"
+                        + " mean coverage %s"
                         + " | estimated time %s (mean %s)%s"
                         + " | drones lost %.2f | drones launched %s | %s in the water",
                 total.percent(), total.outOf(), total.lowestPercent(), total.highestPercent(),
-                wreckFound.outOf(), absenceShown.outOf(),
+                wreckFound.outOf(), noWreckThresholdReached.outOf(),
                 oneDecimal(meanNoWreckCoveragePercent, 1, " %"),
                 oneDecimal(estimatedTimeSeconds, SECONDS_PER_HOUR, " h"),
                 oneDecimal(meanTimeSeconds, SECONDS_PER_HOUR, " h"), afterThreshold,
@@ -244,18 +246,18 @@ public record Score(Share wreckFound, Share absenceShown, OptionalDouble estimat
     // one drone less to recover, the real return cannot be compared with the possible one.
     private static Optional<SearchAfterThreshold> searchAfterThreshold(
             Mission mission, List<SimulationResult> successes) {
-        List<SimulationResult> absenceShown = successes.stream()
+        List<SimulationResult> noWreckSuccesses = successes.stream()
                 .filter(result -> !result.wreckPresent())
                 .filter(result -> result.estimatedMissionEndSeconds().isPresent())
                 .filter(result -> possibleReturnSeconds(result).isPresent())
                 .filter(result -> !lostDroneAfterThreshold(result))
                 .toList();
-        if (absenceShown.isEmpty()) {
+        if (noWreckSuccesses.isEmpty()) {
             return Optional.empty();
         }
-        double meanCoverage = absenceShown.stream()
+        double meanCoverage = noWreckSuccesses.stream()
                 .mapToDouble(SimulationResult::coveragePercent).average().orElseThrow();
-        double meanExtra = absenceShown.stream()
+        double meanExtra = noWreckSuccesses.stream()
                 .mapToDouble(result -> result.estimatedMissionEndSeconds().getAsDouble()
                         - possibleReturnSeconds(result).getAsDouble())
                 .average().orElseThrow();

@@ -1,6 +1,7 @@
-package fr.gakkel.swarmsimulator.swarmserver.domain;
+package fr.gakkel.swarmsimulator.swarmserver.domain.onboard;
 
-import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneKnowledge;
+import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
+
 
 /**
  * The way the drones move to cover the search area (Boids, lawnmower, ant colony...). It is a

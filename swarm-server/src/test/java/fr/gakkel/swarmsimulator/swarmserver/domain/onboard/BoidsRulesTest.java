@@ -1,5 +1,10 @@
-package fr.gakkel.swarmsimulator.swarmserver.domain;
+package fr.gakkel.swarmsimulator.swarmserver.domain.onboard;
 
+import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
+import fr.gakkel.swarmsimulator.swarmserver.domain.Motion;
+import fr.gakkel.swarmsimulator.swarmserver.domain.Obstacle;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
+import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -228,7 +233,7 @@ class BoidsRulesTest {
             assertEquals(0.0, force.z(), DELTA);
         }
 
-        // The world's Y axis goes from -height (seabed) to 0 (surface), see World.isInBounds.
+        // The Y axis goes from the seabed (negative) to 0 at the surface (ADR-0007).
         @Test
         void nearSurface_forcePushesDown() {
             var position = new Vector3D(50, -5, 25);

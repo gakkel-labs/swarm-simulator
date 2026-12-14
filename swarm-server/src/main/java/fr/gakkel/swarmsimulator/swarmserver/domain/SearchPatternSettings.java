@@ -1,5 +1,7 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain;
 
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.SearchPattern;
+
 import java.util.Objects;
 
 /**

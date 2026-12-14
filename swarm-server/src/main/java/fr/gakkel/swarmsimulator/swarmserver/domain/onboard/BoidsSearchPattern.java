@@ -1,6 +1,8 @@
-package fr.gakkel.swarmsimulator.swarmserver.domain;
+package fr.gakkel.swarmsimulator.swarmserver.domain.onboard;
 
-import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneKnowledge;
+
+import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
+import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 
 import java.util.Random;
 

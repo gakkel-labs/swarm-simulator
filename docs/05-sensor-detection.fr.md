@@ -112,6 +112,19 @@ fait ce calcul.
 
 Pour les deux sonars, une épave plus bas sous le drone que la portée du capteur n'est pas vue.
 
+### Couverture : la même question, pour tout le fond
+
+Pour dire « l'épave n'est pas ici », l'opérateur doit savoir quelle part du fond a été vue. Le
+moteur découpe la zone de recherche en cases d'environ 10 m. À chaque pas, il prend le centre de
+chaque case proche d'un drone et demande : le capteur aurait-il eu une chance de voir une épave
+posée là ? Si oui, la case est couverte pour de bon. Le trou du nadir reste non couvert tant qu'un
+autre passage ne l'a pas vu.
+
+La couverture est la part des cases couvertes. Elle utilise la forme du capteur mais ne tire rien
+au hasard : une case couverte peut encore cacher une épave que le tirage a ratée. Un run finit
+quand la couverture atteint le seuil de la mission, 95 % par défaut
+([ADR-0015](adr/0015-coverage-and-end-on-the-threshold.fr.md)).
+
 ## 5. Ce que le modèle laisse de côté
 
 - **Les passages répétés** : chaque nouveau passage donne une chance indépendante. En mer, une
@@ -130,7 +143,9 @@ Pour les deux sonars, une épave plus bas sous le drone que la portée du capteu
 | Notion | Classe |
 |---|---|
 | Courbe de portée latérale | `domain/DetectionCurve` |
-| Forme de chaque capteur, chance à la fin d'un pas | `domain/SensorDetection` |
+| Chance à la fin d'un pas | `domain/SensorDetection` |
+| Forme de chaque capteur pendant un pas | `domain/SensorSweep` |
+| Grille du fond couvert | `domain/SeabedCoverage` |
 | Une chance par regard | `domain/SensorLook` |
 | Vrai cap de chaque drone | `simulation/DroneOperations.headingOf` |
 | Position et cap à un instant | `domain/DronePose` |

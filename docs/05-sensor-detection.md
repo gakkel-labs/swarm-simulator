@@ -111,6 +111,18 @@ this computation.
 
 For both sonars, a wreck further below the drone than the sensor range is not seen.
 
+### Coverage: the same question, for the whole seabed
+
+To say "the wreck is not here", the operator needs to know how much seabed was seen. The engine
+cuts the search area into cells of about 10 m. At each step, it asks for the center of each cell
+near a drone: would the sensor have had a chance to see a wreck lying there? If so, the cell is
+covered, once and for all. The nadir gap is not covered until another pass sees it.
+
+The coverage is the share of covered cells. It uses the shape of the sensor but draws nothing at
+random: a covered cell can still hide a wreck that the draw missed. A run ends when the coverage
+reaches the threshold of the mission, 95% by default
+([ADR-0015](adr/0015-coverage-and-end-on-the-threshold.md)).
+
 ## 5. What the model leaves out
 
 - **Repeated passes**: each new pass gives an independent chance. At sea, a buried wreck stays hard
@@ -129,7 +141,9 @@ For both sonars, a wreck further below the drone than the sensor range is not se
 | Concept | Class |
 |---|---|
 | Lateral range curve | `domain/DetectionCurve` |
-| Shape of each sensor, chance at the end of a step | `domain/SensorDetection` |
+| Chance at the end of a step | `domain/SensorDetection` |
+| Shape of each sensor during a step | `domain/SensorSweep` |
+| Grid of the covered seabed | `domain/SeabedCoverage` |
 | One chance per look | `domain/SensorLook` |
 | True heading of each drone | `simulation/DroneOperations.headingOf` |
 | Position and heading at one moment | `domain/DronePose` |

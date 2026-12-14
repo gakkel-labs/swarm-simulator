@@ -1,0 +1,61 @@
+# ADR-0015: Compute the coverage with the detection rule, and end a run on the coverage threshold
+
+[Français](0015-coverage-and-end-on-the-threshold.fr.md)
+
+## Status
+Proposed
+Date: 2026-12-14
+
+Completes [ADR-0013](0013-simulation-events-and-end-of-a-run.md), which left the coverage
+threshold to #133.
+
+## Context
+A mission is a success in two cases ([problem sheet](../produit/problem-find-a-wreck.md), section
+4): the wreck is found, or the operator shows that it is not there, because the coverage reached
+the **coverage threshold**. By default 20% of the scenarios of the score (#82) have no wreck.
+Until now the engine did not compute the coverage, so all of them would have been failures.
+
+Two questions had to be settled: what counts as covered, and what happens when the threshold is
+reached while the wreck is there but was missed. Real searches meet this second case. The search
+for MH370 stopped in 2017 after more than 120,000 km² of seabed, without finding the aircraft.
+The wreck of flight AF447 lay in an area where earlier teams had already listened for its beacons.
+
+## Decision
+1. **A grid over the search area.** `SeabedCoverage` cuts it into cells of 10 m at most. A cell is
+   covered when a wreck at its center would have had a chance above 0 to be detected. The coverage
+   and the detection ask the same class, `SensorSweep`, so they cannot disagree. Only the drones
+   that search cover seabed, and a cell counts once.
+2. **The threshold belongs to the mission.** `Mission.coverageThresholdPercent` is 95 by default,
+   and the operator can change it. Every fleet compared on a mission has the same threshold.
+3. **The run ends on the threshold**, with the reason `COVERAGE_REACHED`, even when the wreck is
+   there and was missed. The scenario is then a **failure**: the operator concludes "no wreck
+   here" and is wrong. A wreck detected in the same step wins. A step that goes past the limit
+   time stays a failure.
+4. **Resources.** The result of a run gives the drones launched and their hours in the water,
+   from the launch to the surface or to the loss. Drones still in the water at the end count until
+   they are back up. Energy waits for a real energy use (#197).
+
+The live demo computes none of this: it never ends.
+
+## Consequences
++ A scenario with no wreck can succeed, so the score can be computed (#82).
++ The mission time is realistic: the fleet does not go on searching an area already covered.
++ The grid is ready for the overlap metric (#195).
+− A scoring takes longer. For 300 simulations with a limit time of 12 h over 7 x 7 km, on a
+  12-thread computer: 10 side-scan drones go from 7 s to 10 s, 10 hovering drones from 3 s to
+  about 14 s.
+− A fleet too small for the search area fails every scenario with no wreck. With Boids, 10
+  side-scan drones cover about 52% of 7 x 7 km in 12 h.
+− One pass at the edge of the band covers a cell as much as a pass right in it, although the
+  chance to see the wreck there is close to 0 (ADR-0011 chose this definition).
+
+## Alternatives considered
+- **Go on searching after the threshold when the wreck was missed**: rejected. The simulation
+  would use something the operator does not know, and the score would be too high.
+- **Compute the swath as a polygon and add the areas**: rejected. Overlaps and turns are hard to
+  add up exactly, and the geometry of the sensors would be written twice.
+- **Cells of 5 m or 25 m**: on a trial run the coverage was the same within 0.02 points. 5 m was
+  about 3 times slower. 25 m is close to the size of the nadir gap (30 m) and could hide a gap
+  between two regular lines (#156).
+- **Energy as full batteries used**: rejected. With a battery that drains at a constant rate, it
+  says the same thing as the hours in the water.

@@ -54,6 +54,9 @@ La démo en direct ne calcule rien de tout cela : elle ne finit jamais.
   d'une bande peut être faux d'une demi-case (5 m), et un trou de moins de 10 m de large peut
   disparaître. Avec Boids, les caps varient et l'écart se compense. Il faudra le vérifier avec les
   lignes régulières de #156.
+− La couverture est la vraie, vue par le moteur : sans erreur de position (#209), sans courant
+  (#199), et le seuil est connu tout de suite, sans délai de communication. En mer, l'opérateur ne
+  connaît qu'une couverture estimée. Les drones ne se servent pas de la grille pour se diriger.
 − La zone de recherche d'un scoring est limitée à 10 000 km².
 − Un passage au bord de la bande couvre une case autant qu'un passage en pleine bande, alors que la
   chance d'y voir l'épave est proche de 0 (l'ADR-0011 a choisi cette définition).

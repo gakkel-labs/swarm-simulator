@@ -49,6 +49,9 @@ The live demo computes none of this: it never ends.
 − A cell counts as soon as its center is covered. On a line along the grid, the edge of a band can
   be up to half a cell (5 m) off, and a gap under 10 m wide can disappear. Boids headings vary and
   average this out. The regular lines of #156 must check it.
+− The coverage is the true one, seen by the engine: no position error (#209), no current (#199), and
+  the threshold is known at once, with no delay of communication. At sea the operator only knows an
+  estimated coverage. The drones do not use the grid to steer.
 − The search area of a scoring is limited to 10,000 km².
 − One pass at the edge of the band covers a cell as much as a pass right in it, although the
   chance to see the wreck there is close to 0 (ADR-0011 chose this definition).

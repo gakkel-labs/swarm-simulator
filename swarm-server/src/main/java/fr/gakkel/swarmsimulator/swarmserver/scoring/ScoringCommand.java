@@ -5,8 +5,8 @@ import fr.gakkel.swarmsimulator.swarmserver.config.ScoringSettings;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.EndReason;
-import fr.gakkel.swarmsimulator.swarmserver.simulation.Scoring;
-import fr.gakkel.swarmsimulator.swarmserver.simulation.ScoringSummary;
+import fr.gakkel.swarmsimulator.swarmserver.evaluation.Scoring;
+import fr.gakkel.swarmsimulator.swarmserver.evaluation.ScoringSummary;
 import fr.gakkel.swarmsimulator.swarmserver.simulation.SimulationResult;
 
 import org.slf4j.Logger;

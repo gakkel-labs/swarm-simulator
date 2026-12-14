@@ -1,7 +1,9 @@
-package fr.gakkel.swarmsimulator.swarmserver.simulation;
+package fr.gakkel.swarmsimulator.swarmserver.evaluation;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.ResourcesUsed;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.EndReason;
+import fr.gakkel.swarmsimulator.swarmserver.simulation.SimulationResult;
+import fr.gakkel.swarmsimulator.swarmserver.simulation.ThresholdReached;
 
 import java.util.List;
 import java.util.Locale;
@@ -97,7 +99,13 @@ public record ScoringSummary(int simulationCount, int detectedCount,
         }
         Objects.requireNonNull(meanMissionTimeSeconds, "meanMissionTimeSeconds");
         Objects.requireNonNull(meanCoveragePercent, "meanCoveragePercent");
-        meanCoveragePercent.ifPresent(SimulationResult::requireCoverage);
+        meanCoveragePercent.ifPresent(percent -> {
+            // "!(x >= 0)" also rejects NaN, which fails every comparison.
+            if (!(percent >= 0) || percent > 100) {
+                throw new IllegalArgumentException(
+                        "mean coverage must be from 0 to 100 %, got " + percent);
+            }
+        });
         Objects.requireNonNull(threshold, "threshold");
         Objects.requireNonNull(meanDronesLaunched, "meanDronesLaunched");
         Objects.requireNonNull(meanHoursInWater, "meanHoursInWater");

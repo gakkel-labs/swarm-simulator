@@ -1,4 +1,4 @@
-package fr.gakkel.swarmsimulator.swarmserver.simulation;
+package fr.gakkel.swarmsimulator.swarmserver.evaluation;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
@@ -11,6 +11,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.EndReason;
 import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
+import fr.gakkel.swarmsimulator.swarmserver.simulation.SimulationResult;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 

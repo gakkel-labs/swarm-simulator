@@ -1,4 +1,4 @@
-package fr.gakkel.swarmsimulator.swarmserver.simulation;
+package fr.gakkel.swarmsimulator.swarmserver.evaluation;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropAndRecoveryPlan;
@@ -8,6 +8,10 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Scenario;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
+import fr.gakkel.swarmsimulator.swarmserver.simulation.DemoOptions;
+import fr.gakkel.swarmsimulator.swarmserver.simulation.Simulation;
+import fr.gakkel.swarmsimulator.swarmserver.simulation.SimulationProfile;
+import fr.gakkel.swarmsimulator.swarmserver.simulation.SimulationResult;
 
 import java.util.Collections;
 import java.util.List;

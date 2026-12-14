@@ -1,4 +1,4 @@
-package fr.gakkel.swarmsimulator.swarmserver.simulation;
+package fr.gakkel.swarmsimulator.swarmserver.evaluation;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.ResourcesUsed;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
@@ -6,6 +6,8 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.DroneLost;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.EndReason;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.LossCause;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.RunEnded;
+import fr.gakkel.swarmsimulator.swarmserver.simulation.SimulationResult;
+import fr.gakkel.swarmsimulator.swarmserver.simulation.ThresholdReached;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;

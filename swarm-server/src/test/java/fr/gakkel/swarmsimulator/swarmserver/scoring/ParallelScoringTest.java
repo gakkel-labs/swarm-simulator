@@ -9,7 +9,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
 import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
-import fr.gakkel.swarmsimulator.swarmserver.simulation.Scoring;
+import fr.gakkel.swarmsimulator.swarmserver.evaluation.Scoring;
 import fr.gakkel.swarmsimulator.swarmserver.simulation.SimulationResult;
 import org.junit.jupiter.api.Test;
 

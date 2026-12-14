@@ -1,6 +1,6 @@
 package fr.gakkel.swarmsimulator.swarmserver.scoring;
 
-import fr.gakkel.swarmsimulator.swarmserver.simulation.Scoring;
+import fr.gakkel.swarmsimulator.swarmserver.evaluation.Scoring;
 import fr.gakkel.swarmsimulator.swarmserver.simulation.SimulationResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

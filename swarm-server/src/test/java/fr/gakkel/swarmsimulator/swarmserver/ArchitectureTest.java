@@ -42,6 +42,7 @@ class ArchitectureTest {
     private static final String SIMULATION = "..swarmserver.simulation..";
     private static final String SERVER = "..swarmserver.server..";
     private static final String CONFIG = "..swarmserver.config..";
+    private static final String EVALUATION = "..swarmserver.evaluation..";
     private static final String SCORING = "..swarmserver.scoring..";
 
     private static final String GRPC = "io.grpc..";
@@ -137,6 +138,9 @@ class ArchitectureTest {
     static final ArchTests engine = ArchTests.in(EngineRules.class);
 
     @ArchTest
+    static final ArchTests evaluation = ArchTests.in(EvaluationRules.class);
+
+    @ArchTest
     static final ArchTests scoring = ArchTests.in(ScoringRules.class);
 
     @ArchTest
@@ -154,17 +158,17 @@ class ArchitectureTest {
         static final ArchRule domain_depends_on_no_other_server_package =
                 noClasses().that().resideInAPackage(DOMAIN)
                         .should().dependOnClassesThat()
-                        .resideInAnyPackage(SIMULATION, SERVER, CONFIG, SCORING);
+                        .resideInAnyPackage(SIMULATION, EVALUATION, SERVER, CONFIG, SCORING);
     }
 
     /** The engine (domain and simulation) runs alone: no adapter, framework or thread. */
     static final class EngineRules {
 
         @ArchTest
-        static final ArchRule simulation_does_not_depend_on_adapters =
+        static final ArchRule simulation_does_not_depend_on_evaluation_or_adapters =
                 noClasses().that().resideInAPackage(SIMULATION)
                         .should().dependOnClassesThat()
-                        .resideInAnyPackage(SERVER, CONFIG, SCORING);
+                        .resideInAnyPackage(EVALUATION, SERVER, CONFIG, SCORING);
 
         @ArchTest
         static final ArchRule engine_does_not_use_grpc_or_frameworks =
@@ -208,9 +212,40 @@ class ArchitectureTest {
     }
 
     /**
-     * The scoring turns the 300 runs into the score of a fleet configuration, so it must give the
-     * same score for the same seed on every machine (#206). It may read the computer clock: only
-     * to show the progress and the computation time, never in a score.
+     * The evaluation judges a fleet configuration from many simulations (#82): it may use the
+     * engine, never the reverse. It follows the rules of the engine: no adapter, no thread, and
+     * the same score for the same seed on every machine.
+     */
+    static final class EvaluationRules {
+
+        @ArchTest
+        static final ArchRule evaluation_does_not_depend_on_adapters =
+                noClasses().that().resideInAPackage(EVALUATION)
+                        .should().dependOnClassesThat()
+                        .resideInAnyPackage(SERVER, CONFIG, SCORING, GRPC, PROTOBUF, SPRING);
+
+        @ArchTest
+        static final ArchRule evaluation_does_not_use_threads_or_schedulers =
+                noClasses().that().resideInAPackage(EVALUATION)
+                        .should().dependOnClassesThat().areAssignableTo(Executor.class)
+                        .orShould().dependOnClassesThat()
+                        .belongToAnyOf(Executors.class, Thread.class, CompletableFuture.class);
+
+        @ArchTest
+        static final ArchRule evaluation_uses_no_unseeded_random_or_computer_clock =
+                noClasses().that().resideInAPackage(EVALUATION)
+                        .should().accessTargetWhere(UNSEEDED_RANDOM_OR_COMPUTER_CLOCK);
+
+        @ArchTest
+        static final ArchRule evaluation_uses_strict_math_for_non_exact_functions =
+                noClasses().that().resideInAPackage(EVALUATION)
+                        .should().accessTargetWhere(NON_EXACT_MATH_FUNCTION);
+    }
+
+    /**
+     * The scoring runs the 300 simulations of a fleet configuration on several threads, and must
+     * give the same score for the same seed on every machine (#206). It may read the computer
+     * clock: only to show the progress and the computation time, never in a score.
      */
     static final class ScoringRules {
 
@@ -238,9 +273,9 @@ class ArchitectureTest {
                         .resideInAnyPackage(GENERATED_CONTRACT);
 
         @ArchTest
-        static final ArchRule config_does_not_depend_on_server_or_scoring =
+        static final ArchRule config_does_not_depend_on_server_evaluation_or_scoring =
                 noClasses().that().resideInAPackage(CONFIG)
                         .should().dependOnClassesThat()
-                        .resideInAnyPackage(SERVER, SCORING);
+                        .resideInAnyPackage(SERVER, EVALUATION, SCORING);
     }
 }

@@ -46,6 +46,10 @@ The live demo computes none of this: it never ends.
   about 14 s.
 − A fleet too small for the search area fails every scenario with no wreck. With Boids, 10
   side-scan drones cover about 52% of 7 x 7 km in 12 h.
+− A cell counts as soon as its center is covered. On a line along the grid, the edge of a band can
+  be up to half a cell (5 m) off, and a gap under 10 m wide can disappear. Boids headings vary and
+  average this out. The regular lines of #156 must check it.
+− The search area of a scoring is limited to 10,000 km².
 − One pass at the edge of the band covers a cell as much as a pass right in it, although the
   chance to see the wreck there is close to 0 (ADR-0011 chose this definition).
 

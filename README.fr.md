@@ -220,6 +220,9 @@ threads, catalogue des messages).
   récupération** : un porte-drones dans la flotte, un point de dépôt et un temps limite dans la
   mission ; seules les heures de lancement et les heures limites d'arrivée en surface sont
   calculées d'avance, le reste est simulé ; remplace en partie les ADR-0011 et ADR-0013 (proposée).
+- [ADR-0015](docs/adr/0015-coverage-and-end-on-the-threshold.fr.md) : **Couverture et fin au
+  seuil** : le fond couvert se compte sur une grille, avec la règle de détection ; une simulation
+  s'arrête au seuil de couverture, et c'est un échec si l'épave a été ratée (proposée).
 
 ### Configuration
 

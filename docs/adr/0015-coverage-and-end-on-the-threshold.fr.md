@@ -19,7 +19,7 @@ des échecs.
 Il fallait répondre à deux questions : quel fond compte comme couvert, et que se passe-t-il quand
 le seuil est atteint alors que l'épave est là, mais ratée ? Les vraies recherches connaissent ce
 deuxième cas. Celle du MH370 s'est arrêtée en 2017 après plus de 120 000 km² de fond, sans trouver
-l'avion. L'épave du vol AF447 se trouvait dans une zone où des équipes avaient déjà écouté ses
+l'avion. L'épave du vol AF447 se trouvait dans un secteur où des équipes avaient déjà écouté ses
 balises.
 
 ## Décision
@@ -42,13 +42,19 @@ La démo en direct ne calcule rien de tout cela : elle ne finit jamais.
 
 ## Conséquences
 + Un scénario sans épave peut réussir, donc le score peut être calculé (#82).
-+ Le temps de mission est réaliste : la flotte ne continue pas à fouiller une zone déjà couverte.
++ Le temps de mission est réaliste : la flotte ne continue pas à fouiller un fond déjà
+  couvert.
 + La grille est prête pour la mesure du recouvrement (#195).
 − Un scoring prend plus de temps. Pour 300 simulations avec un temps limite de 12 h sur 7 x 7 km,
   sur un ordinateur à 12 threads : 10 drones à sonar latéral passent de 7 s à 10 s, 10 drones à 4
   propulseurs de 3 s à environ 14 s.
 − Une flotte trop petite pour la zone de recherche rate tous les scénarios sans épave. Avec Boids,
   10 drones à sonar latéral couvrent environ 52 % de 7 x 7 km en 12 h.
+− Une case compte dès que son centre est couvert. Sur une ligne parallèle à la grille, le bord
+  d'une bande peut être faux d'une demi-case (5 m), et un trou de moins de 10 m de large peut
+  disparaître. Avec Boids, les caps varient et l'écart se compense. Il faudra le vérifier avec les
+  lignes régulières de #156.
+− La zone de recherche d'un scoring est limitée à 10 000 km².
 − Un passage au bord de la bande couvre une case autant qu'un passage en pleine bande, alors que la
   chance d'y voir l'épave est proche de 0 (l'ADR-0011 a choisi cette définition).
 

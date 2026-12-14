@@ -215,6 +215,9 @@ message catalogue).
   recovery**: a drone carrier in the fleet, a drop point and a limit time in the mission; only
   the launch times and the latest surfacing times are computed in advance, the rest is simulated;
   partly supersedes ADR-0011 and ADR-0013 (proposed).
+- [ADR-0015](docs/adr/0015-coverage-and-end-on-the-threshold.md) — **Coverage and end on the
+  threshold**: the covered seabed is counted on a grid with the detection rule; a simulation stops
+  at the coverage threshold, which is a failure if the wreck was missed (proposed).
 
 ### Configuration
 

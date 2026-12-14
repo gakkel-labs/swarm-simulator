@@ -111,6 +111,45 @@ class ScoringSettingsTest {
     }
 
     @Nested
+    class NoWreckShare {
+
+        @Test
+        void noShare_takesTheDefaultOf20Percent() {
+            assertThat(load(requiredKeys()).mission().noWreckSharePercent()).isEqualTo(20.0);
+        }
+
+        @Test
+        void shareOfTheOperator_isTheOneOfTheMission() {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_NO_WRECK_SHARE_PERCENT", "0");
+
+            assertThat(load(env).mission().noWreckSharePercent()).isZero();
+        }
+
+        @Test
+        void shareInThePropertiesFile_isTheOneOfTheMission() {
+            Properties props = new Properties();
+            props.setProperty("swarm.scoring.no-wreck-share-percent", "35");
+
+            ScoringSettings settings = ScoringSettings.load(requiredKeys(), props);
+
+            assertThat(settings.mission().noWreckSharePercent()).isEqualTo(35.0);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"-1", "100", "NaN"})
+        void shareOutOfRange_throwsNamingTheKeyAndTheValue(String share) {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_NO_WRECK_SHARE_PERCENT", share);
+
+            assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("SWARM_SCORING_NO_WRECK_SHARE_PERCENT")
+                    .hasMessageContaining("swarm.scoring.no-wreck-share-percent")
+                    .hasMessageContaining(share);
+        }
+    }
+
+    @Nested
     class StopCoverage {
 
         @Test

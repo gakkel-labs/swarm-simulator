@@ -31,7 +31,8 @@ import java.util.Properties;
  * mislead the operator (#177, ADR-0014). A missing key stops the scoring with a message that
  * names it. The seed, the loss risk and the Boids weights use the same keys as the server. The
  * coverage threshold has the default value of the problem sheet, 95 % (#133), and the stop
- * coverage the one of ADR-0015, 99 % (#217).
+ * coverage the one of ADR-0015, 99 % (#217). The share of no-wreck scenarios is 20 % by default
+ * (#82).
  *
  * @param droneCarrierModel the drone carrier of the fleet, by its name in the drone catalog
  */
@@ -85,7 +86,8 @@ public record ScoringSettings(
                 Settings.resolveLossRisk(env, props),
                 Optional.of(readDropPoint(env, props, searchArea)),
                 Optional.of(readLimitTime(env, props)),
-                readCoverageGoals(env, props));
+                readCoverageGoals(env, props),
+                readNoWreckShare(env, props));
         String droneCarrier = required(env, props, "SWARM_SCORING_DRONE_CARRIER",
                 "swarm.scoring.drone-carrier");
         List<RequestedDrones> fleet = Settings.parseFleet(
@@ -212,6 +214,21 @@ public record ScoringSettings(
                     + "SWARM_SCORING_STOP_COVERAGE_PERCENT / swarm.scoring.stop-coverage-percent: "
                     + exception.getMessage(), exception);
         }
+    }
+
+    // Not read with readPercent: 0 is allowed (no doubt at all), 100 is not (no wreck to find).
+    private static double readNoWreckShare(Map<String, String> env, Properties props) {
+        String envKey = "SWARM_SCORING_NO_WRECK_SHARE_PERCENT";
+        String propKey = "swarm.scoring.no-wreck-share-percent";
+        double percent = Settings.doubleValue(env, props, envKey, propKey,
+                Mission.DEFAULT_NO_WRECK_SHARE_PERCENT);
+        // "!(x >= 0)" also refuses NaN, which fails every comparison.
+        if (!(percent >= 0) || percent >= 100) {
+            throw new IllegalArgumentException(envKey + " / " + propKey + "='"
+                    + Settings.raw(env, props, envKey, propKey).orElse("")
+                    + "' must be from 0 to less than 100");
+        }
+        return percent;
     }
 
     private static double readPercent(Map<String, String> env, Properties props, String envKey,

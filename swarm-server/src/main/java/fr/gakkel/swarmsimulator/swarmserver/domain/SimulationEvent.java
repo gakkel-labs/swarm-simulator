@@ -27,6 +27,11 @@ public sealed interface SimulationEvent {
     enum EndReason {
         TARGET_DETECTED,
         LIMIT_TIME_REACHED,
+        /**
+         * The coverage reached the threshold of the mission (#133): the operator concludes that
+         * the wreck is not in the search area, rightly or not.
+         */
+        COVERAGE_REACHED,
         NO_DRONE_LEFT,
         /** Every drone launched is back at the surface, or lost (ADR-0014). */
         ALL_DRONES_BACK,

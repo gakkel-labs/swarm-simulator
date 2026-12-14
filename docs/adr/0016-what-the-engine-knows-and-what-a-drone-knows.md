@@ -53,7 +53,7 @@ The rule: **the sea is in the engine, the decisions are in the drone.**
   took 10.2 s before and about 10.5 s now (300 simulations, 12 h limit time, 7 x 7 km).
 − Boids draws its wander force from one random generator shared by the whole swarm. A real drone
   would have its own. This tells nothing about the wreck, but losing a drone changes the draws of
-  the others. Fixing it changes the trajectories, so it is left for another issue.
+  the others. Fixing it changes the trajectories, so it has its own issue (#223).
 − A drone does not know who it is yet: `DroneKnowledge` has no launch order, no data sheet and no
   clock, because Boids does not need them. The lawnmower (#156) will add what it needs to give
   each drone its lines.

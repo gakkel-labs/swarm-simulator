@@ -54,7 +54,7 @@ La règle : **la mer est dans le moteur, les décisions sont dans le drone.**
   7 x 7 km).
 − Boids tire sa force d'errance d'un seul générateur de hasard pour tout l'essaim. Un vrai drone
   aurait le sien. Ce générateur ne dit rien sur l'épave, mais perdre un drone change les tirages
-  des autres. Le corriger change les trajectoires : ce sera une autre issue.
+  des autres. Le corriger change les trajectoires : c'est l'issue #223.
 − Un drone ne sait pas encore qui il est : `DroneKnowledge` n'a ni ordre de lancement, ni fiche
   technique, ni horloge, car Boids n'en a pas besoin. La tondeuse (#156) ajoutera ce qu'il lui faut
   pour donner ses lignes à chaque drone.

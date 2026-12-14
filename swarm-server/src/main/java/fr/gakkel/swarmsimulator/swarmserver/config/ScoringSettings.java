@@ -8,6 +8,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.DroneGroup;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
+import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SeabedCoverage;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
@@ -31,15 +32,20 @@ import java.util.Properties;
  * names it. The seed, the loss risk and the Boids weights use the same keys as the server. The
  * coverage threshold has the default value of the problem sheet, 95 % (#133), and the stop
  * coverage the one of ADR-0015, 99 % (#217). The share of no-wreck scenarios is 20 % by default
- * (#82).
+ * (#82), and the search pattern is Boids (#156).
  *
- * @param droneCarrierModel the drone carrier of the fleet, by its name in the drone catalog
+ * @param droneCarrierModel    the drone carrier of the fleet, by its name in the drone catalog
+ * @param boids                the weights and radii of Boids, read even for another pattern
+ * @param lawnmowerLineSpacing the distances between the lines of the lawnmower, or empty to take
+ *                             the ones that fit the sensors of the fleet
  */
 public record ScoringSettings(
         Mission mission,
         String droneCarrierModel,
         List<RequestedDrones> requestedFleet,
+        SearchPatternName searchPattern,
         BoidsConfig boids,
+        Optional<LineSpacing> lawnmowerLineSpacing,
         int simulationCount,
         String droneCatalogLocation,
         long seed) {
@@ -49,11 +55,14 @@ public record ScoringSettings(
 
     private static final double SECONDS_PER_HOUR = 3600.0;
     private static final double MAX_LIMIT_TIME_HOURS = 365 * 24.0;
+    private static final double MIN_LINE_SPACING_METERS = 1.0;
 
     public ScoringSettings {
         Objects.requireNonNull(mission, "mission");
         Objects.requireNonNull(droneCarrierModel, "droneCarrierModel");
+        Objects.requireNonNull(searchPattern, "searchPattern");
         Objects.requireNonNull(boids, "boids");
+        Objects.requireNonNull(lawnmowerLineSpacing, "lawnmowerLineSpacing");
         Objects.requireNonNull(droneCatalogLocation, "droneCatalogLocation");
         requestedFleet = List.copyOf(requestedFleet);
         if (requestedFleet.isEmpty()) {
@@ -96,14 +105,16 @@ public record ScoringSettings(
         // The same catalog as the demo (#204).
         String droneCatalog = Settings.raw(env, props, "SWARM_DRONE_CATALOG",
                 "swarm.drone-catalog").orElse(Settings.DEFAULT_DRONE_CATALOG);
-        return new ScoringSettings(mission, droneCarrier, fleet,
-                Settings.resolveBoids(env, props), simulationCount, droneCatalog,
+        SearchPatternName searchPattern = readSearchPattern(env, props);
+        return new ScoringSettings(mission, droneCarrier, fleet, searchPattern,
+                Settings.resolveBoids(env, props),
+                readLineSpacing(env, props, searchPattern), simulationCount, droneCatalog,
                 Settings.resolveSeed(env, props));
     }
 
     /**
      * The fleet configuration scored: the drone carrier and the drones of the settings, taken
-     * from {@code catalog}, flocking with Boids (the only search pattern for now).
+     * from {@code catalog}, with the search pattern of the settings.
      *
      * @throws fr.gakkel.swarmsimulator.swarmserver.domain.UnknownDroneModelException when the
      *         fleet names a drone model missing from {@code catalog}
@@ -123,7 +134,13 @@ public record ScoringSettings(
             }
             groups.add(new DroneGroup(specification, requested.count()));
         }
-        return new FleetConfiguration(groups, new SearchPatternSettings.Boids(boids))
+        SearchPatternSettings pattern = switch (searchPattern) {
+            case BOIDS -> new SearchPatternSettings.Boids(boids);
+            case LAWNMOWER -> lawnmowerLineSpacing
+                    .map(SearchPatternSettings.Lawnmower::new)
+                    .orElseGet(() -> SearchPatternSettings.Lawnmower.fittedTo(groups));
+        };
+        return new FleetConfiguration(groups, pattern)
                 .withDroneCarrier(catalog.droneCarrier(droneCarrierModel));
     }
 
@@ -151,6 +168,60 @@ public record ScoringSettings(
                                          String propKey) {
         required(env, props, envKey, propKey);
         return Settings.doubleValue(env, props, envKey, propKey, Double.NaN);
+    }
+
+    private static SearchPatternName readSearchPattern(Map<String, String> env,
+                                                       Properties props) {
+        String envKey = "SWARM_SCORING_SEARCH_PATTERN";
+        String propKey = "swarm.scoring.search-pattern";
+        Optional<String> value = Settings.raw(env, props, envKey, propKey);
+        if (value.isEmpty()) {
+            return SearchPatternName.BOIDS;
+        }
+        try {
+            return SearchPatternName.fromSetting(value.get());
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException(envKey + " / " + propKey + ": "
+                    + exception.getMessage(), exception);
+        }
+    }
+
+    // One distance for regular lines, or two for pairs: "within a pair,between two pairs".
+    private static Optional<LineSpacing> readLineSpacing(Map<String, String> env,
+                                                         Properties props,
+                                                         SearchPatternName searchPattern) {
+        String key = "SWARM_SCORING_LAWNMOWER_LINE_SPACING / swarm.scoring.lawnmower.line-spacing";
+        Optional<String> value = Settings.raw(env, props, "SWARM_SCORING_LAWNMOWER_LINE_SPACING",
+                "swarm.scoring.lawnmower.line-spacing");
+        if (value.isEmpty()) {
+            return Optional.empty();
+        }
+        if (searchPattern != SearchPatternName.LAWNMOWER) {
+            throw new IllegalArgumentException(key + " is only for the lawnmower, but the search"
+                    + " pattern is " + searchPattern.inSettings()
+                    + " (SWARM_SCORING_SEARCH_PATTERN / swarm.scoring.search-pattern)");
+        }
+        String expected = key + "='" + value.get() + "' must be one distance, or two separated by"
+                + " a comma, the shortest first, each of at least "
+                + (int) MIN_LINE_SPACING_METERS + " m";
+        // -1 keeps an empty last part, so "35," is refused.
+        String[] distances = value.get().split(",", -1);
+        if (distances.length > 2) {
+            throw new IllegalArgumentException(expected);
+        }
+        try {
+            double first = Double.parseDouble(distances[0].trim());
+            double last = Double.parseDouble(distances[distances.length - 1].trim());
+            // Very close lines make no sense, and millions of them would fill the memory.
+            // "!(x >= 1)" also refuses NaN, which fails every comparison.
+            if (!(first >= MIN_LINE_SPACING_METERS) || !(last >= MIN_LINE_SPACING_METERS)
+                    || Double.isInfinite(last) || first > last) {
+                throw new IllegalArgumentException(expected);
+            }
+            return Optional.of(new LineSpacing(first, last));
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException(expected, exception);
+        }
     }
 
     // Checked here, not only in the mission, so the message names the key to fix.

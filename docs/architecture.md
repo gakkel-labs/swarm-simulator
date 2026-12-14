@@ -77,7 +77,8 @@ fr.gakkel.swarmsimulator.swarmserver
 │                  # Scenario, EndConditions, SimulationEvent (domain events), SearchArea, Mission,
 │                  # SeabedCoverage (grid of the covered seabed), ResourcesUsed
 │   └── onboard    # what runs in the drone: OnboardSoftware, DroneKnowledge, SensorMeasure,
-│                  # SearchPattern, BoidsSearchPattern, BoidsRules, AscentDecision, PlannedAscent
+│                  # DroneIdentity, SearchPattern, BoidsSearchPattern, BoidsRules,
+│                  # LawnmowerSearchPattern, AscentDecision, PlannedAscent
 ├── simulation     # Simulation (the engine), SimulationProfile, SimulationResult, DemoOptions,
 │                  # PerfectKnowledge (what each drone knows), SimulatedSensors (what its sonar gives),
 │                  # WorldFactory, SimulationLoop, SimulationService,

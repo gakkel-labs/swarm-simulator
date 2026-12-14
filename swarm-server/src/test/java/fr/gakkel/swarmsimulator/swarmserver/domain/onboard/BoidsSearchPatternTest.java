@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Motion;
+import fr.gakkel.swarmsimulator.swarmserver.domain.MovementLimits;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Obstacle;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
@@ -18,6 +19,9 @@ class BoidsSearchPatternTest {
     private static final Motion NEIGHBOR = atRest(55);
     private static final Motion TOO_FAR = atRest(90);
 
+    private static final DroneIdentity IDENTITY = new DroneIdentity(0, 1,
+            new MovementLimits(1.5, 10, 1, 1.5, 15, 6000));
+
     private static Motion atRest(double east) {
         return new Motion(new Vector3D(east, -50, 25), Vector3D.ZERO);
     }
@@ -28,8 +32,8 @@ class BoidsSearchPatternTest {
 
     private static DroneKnowledge knowing(List<Motion> otherDrones, List<Obstacle> obstacles,
                                           Optional<Vector3D> threatPosition) {
-        return new DroneKnowledge(IN_THE_MIDDLE, otherDrones, new SearchArea(100, 50), 100,
-                obstacles, threatPosition);
+        return new DroneKnowledge(IDENTITY, IN_THE_MIDDLE, otherDrones,
+                new SearchArea(100, 50), 100, obstacles, threatPosition);
     }
 
     private static Vector3D steer(BoidsConfig config, DroneKnowledge knowledge) {

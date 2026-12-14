@@ -27,7 +27,9 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.Target;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.BoidsSearchPattern;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneIdentity;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneKnowledge;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.LawnmowerSearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.OnboardSoftware;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.PlannedAscent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.SearchPattern;
@@ -43,6 +45,7 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Random;
 import java.util.UUID;
+import java.util.function.Function;
 
 /**
  * The simulation engine: {@link #step} moves the world forward by a given duration of
@@ -197,15 +200,18 @@ public final class Simulation {
         LossRiskLevel lossRisk = mission.lossRisk();
         Random searchPatternRandom = new Random(masterSeed ^ SEARCH_PATTERN_SEED_SALT);
         // A factory: the configuration only names the pattern and its settings, and each run
-        // gets a new pattern object with its own random generator.
-        Simulation simulation = switch (fleet.searchPattern()) {
-            case SearchPatternSettings.Boids boids -> new Simulation(world,
-                    new BoidsSearchPattern(boids.config(), searchPatternRandom),
-                    new Random(masterSeed ^ RESPAWN_SEED_SALT), lossRisk,
-                    new Random(masterSeed ^ LOSS_RISK_SEED_SALT),
-                    new Random(masterSeed ^ DETECTION_SEED_SALT), demo.respawnEatenDrones(),
-                    endConditions, operations);
+        // gets a new pattern object with its own memory and random generator.
+        SearchPattern searchPattern = switch (fleet.searchPattern()) {
+            case SearchPatternSettings.Boids boids ->
+                    new BoidsSearchPattern(boids.config(), searchPatternRandom);
+            case SearchPatternSettings.Lawnmower lawnmower ->
+                    new LawnmowerSearchPattern(lawnmower.lineSpacing());
         };
+        Simulation simulation = new Simulation(world, searchPattern,
+                new Random(masterSeed ^ RESPAWN_SEED_SALT), lossRisk,
+                new Random(masterSeed ^ LOSS_RISK_SEED_SALT),
+                new Random(masterSeed ^ DETECTION_SEED_SALT), demo.respawnEatenDrones(),
+                endConditions, operations);
         // No random draw here: the same seed gives the same swarm with or without a wreck.
         scenario.wreckPosition().ifPresent(wreckPosition -> {
             if (!world.isInBounds(wreckPosition)) {
@@ -369,8 +375,10 @@ public final class Simulation {
      * limit and reach the display.
      */
     static List<Vector3D> checkedSteers(OnboardSoftware onboardSoftware, List<Agent> drones,
-                                        World world) {
-        List<DroneKnowledge> knowledge = PerfectKnowledge.ofEach(drones, world);
+                                        World world,
+                                        Function<Agent, DroneIdentity> identities) {
+        List<DroneKnowledge> knowledge =
+                PerfectKnowledge.ofEach(drones, world, identities);
         List<Vector3D> steers = new ArrayList<>(drones.size());
         for (int index = 0; index < drones.size(); index++) {
             Vector3D steer = onboardSoftware.steer(knowledge.get(index));

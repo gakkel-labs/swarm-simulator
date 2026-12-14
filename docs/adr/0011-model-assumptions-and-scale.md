@@ -6,6 +6,7 @@
 Proposed
 Date: 2026-11-24
 Partly superseded by [ADR-0014](0014-drop-dive-ascent-and-recovery.md): dive and ascent speeds, energy, drone carrier, drop point, sea state, current, profile name.
+Partly superseded by [ADR-0017](0017-lawnmower-lines-in-pairs.md): lawnmower line spacing (section 6).
 
 Note (2026-12-10): the engine now detects the wreck with the shape of each search sensor (#179).
 The side-scan band, nadir gap and detection curve come from the drone catalog. The chance is

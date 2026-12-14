@@ -6,6 +6,7 @@
 Proposed
 Date : 2026-11-24
 Remplacée en partie par l'[ADR-0014](0014-drop-dive-ascent-and-recovery.fr.md) : vitesses de plongée et de remontée, énergie, porte-drones, point de dépôt, état de la mer, courant, nom du profil.
+Remplacée en partie par l'[ADR-0017](0017-lawnmower-lines-in-pairs.fr.md) : espacement des lignes de la tondeuse (section 6).
 
 Note (2026-12-10) : le moteur détecte maintenant l'épave avec la forme de chaque capteur de
 recherche (#179). La bande du sonar latéral, le trou du nadir et la courbe de détection viennent

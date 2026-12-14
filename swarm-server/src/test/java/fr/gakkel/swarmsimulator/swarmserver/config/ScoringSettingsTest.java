@@ -6,9 +6,11 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
+import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LossRiskLevel;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
 import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
 import fr.gakkel.swarmsimulator.swarmserver.domain.UnknownDroneCarrierModelException;
 import org.junit.jupiter.api.Nested;
@@ -397,6 +399,83 @@ class ScoringSettingsTest {
             ScoringSettings settings = ScoringSettings.load(Map.of(), props);
 
             assertThat(settings.mission().searchArea()).isEqualTo(new SearchArea(3000, 5000));
+        }
+    }
+
+    @Nested
+    class SearchPattern {
+
+        private static SearchPatternSettings searchPattern(Map<String, String> env) {
+            DroneCatalog catalog = JsonDroneCatalogRepository
+                    .fromLocation(Settings.DEFAULT_DRONE_CATALOG).load();
+            return load(env).fleetConfiguration(catalog).searchPattern();
+        }
+
+        @Test
+        void noSearchPattern_isBoids() {
+            assertThat(searchPattern(requiredKeys()))
+                    .isInstanceOf(SearchPatternSettings.Boids.class);
+        }
+
+        @Test
+        void lawnmower_takesTheSpacingOfTheSonarOfTheFleet() {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_SEARCH_PATTERN", "Lawnmower");
+
+            assertThat(searchPattern(env)).isEqualTo(
+                    new SearchPatternSettings.Lawnmower(new LineSpacing(35, 85)));
+        }
+
+        @Test
+        void lawnmowerWithTwoDistances_takesThemAsAPair() {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_SEARCH_PATTERN", "lawnmower");
+            env.put("SWARM_SCORING_LAWNMOWER_LINE_SPACING", "30, 70.5");
+
+            assertThat(searchPattern(env)).isEqualTo(
+                    new SearchPatternSettings.Lawnmower(new LineSpacing(30, 70.5)));
+        }
+
+        @Test
+        void lawnmowerWithOneDistance_givesRegularLines() {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_SEARCH_PATTERN", "lawnmower");
+            env.put("SWARM_SCORING_LAWNMOWER_LINE_SPACING", "50");
+
+            assertThat(searchPattern(env)).isEqualTo(
+                    new SearchPatternSettings.Lawnmower(LineSpacing.regular(50)));
+        }
+
+        @Test
+        void unknownSearchPattern_throwsNamingTheKeyAndTheKnownOnes() {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_SEARCH_PATTERN", "ants");
+
+            assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("SWARM_SCORING_SEARCH_PATTERN")
+                    .hasMessageContaining("'ants'")
+                    .hasMessageContaining("boids, lawnmower");
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"35,85,35", "85,35", "wide", "0", "35,-1", "0.5", "NaN", "35,"})
+        void badLineSpacing_throwsNamingTheKey(String spacing) {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_SEARCH_PATTERN", "lawnmower");
+            env.put("SWARM_SCORING_LAWNMOWER_LINE_SPACING", spacing);
+
+            assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("SWARM_SCORING_LAWNMOWER_LINE_SPACING");
+        }
+
+        @Test
+        void lineSpacingWithBoids_isNotIgnoredWithoutAWord() {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_LAWNMOWER_LINE_SPACING", "35,85");
+
+            assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("SWARM_SCORING_LAWNMOWER_LINE_SPACING")
+                    .hasMessageContaining("SWARM_SCORING_SEARCH_PATTERN");
         }
     }
 

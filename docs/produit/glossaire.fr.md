@@ -67,7 +67,7 @@ Plus d'infos sur l'utilisateur : [`persona-operateur.fr.md`](persona-operateur.f
 | Mot | Définition | Dans le code |
 |-----|------------|:------------:|
 | **Zone de recherche** | La partie de mer à fouiller, souvent 50 à 100 km². | ✅ (*world*) |
-| **Schéma de recherche** | La façon dont les drones se déplacent pour couvrir la zone de recherche. C'est un réglage de la configuration de flotte. Schémas prévus pour l'étape 2 : **tondeuse** (lignes parallèles), **Boids** (déplacement libre en groupe), **tondeuse + Boids**, **colonies de fourmis** (les drones évitent les endroits déjà fouillés) et **colonies de fourmis + Boids**. Aujourd'hui seul Boids existe. | ✅ (`SearchPattern`, `BoidsSearchPattern`) |
+| **Schéma de recherche** | La façon dont les drones se déplacent pour couvrir la zone de recherche. C'est un réglage de la configuration de flotte. Schémas prévus pour l'étape 2 : **tondeuse** (lignes parallèles), **Boids** (déplacement libre en groupe), **tondeuse + Boids**, **colonies de fourmis** (les drones évitent les endroits déjà fouillés) et **colonies de fourmis + Boids**. Aujourd'hui, Boids et la tondeuse existent ; la tondeuse ne sert qu'au scoring. | ✅ (`SearchPattern`, `BoidsSearchPattern`, `LawnmowerSearchPattern`) |
 | **Couverture** | La partie de la zone de recherche déjà fouillée. Le but : aucun trou et aucun recouvrement. La simulation compte le fond passé au moins une fois dans la bande utile d'un capteur de recherche ([ADR-0015](../adr/0015-coverage-and-end-of-the-search.fr.md)). | ✅ (`SeabedCoverage`) |
 | **Cible** | Dans la simulation, l'objet à trouver (l'« épave »). Dans la démo en direct, l'opérateur la place d'un clic dans la vue 3D ; dans un run en lot, le scénario la pose au départ, ou il n'y en a pas. | ✅ |
 | **Contact** | Quelque chose qu'un drone a détecté et qui pourrait être la cible. Un contact doit être vérifié. Statut : *à revoir*, *confirmé*, *écarté*. | 🔜 |
@@ -76,7 +76,7 @@ Plus d'infos sur l'utilisateur : [`persona-operateur.fr.md`](persona-operateur.f
 | **Rayon de détection** | La distance à laquelle un drone peut détecter la cible (10 m dans la démo en direct). C'est la portée du capteur de recherche du drone, lue dans sa fiche technique : un côté de la bande du sonar latéral, ou la longueur de l'éventail du sonar frontal imageur (#179, [ADR-0011](../adr/0011-model-assumptions-and-scale.fr.md)). | ✅ |
 | **Sonar** | Le capteur sous-marin qui « voit » avec le son. Simulé plus tard. | 🔜 |
 | **Sonar latéral** | Le capteur de recherche d'un drone de détection. Il voit une bande de fond de chaque côté (50 m), pas juste sous le drone (trou), et sa chance de détection baisse avec la distance. | ✅ (`SearchSensor.SideScanSonar`, #179) |
-| **Fauchée** | La bande de fond qu'un capteur de recherche voit pendant que le drone avance. La tondeuse espace ses lignes à partir d'elle ([schéma](#schéma--fauchée-nadir-et-espacement-des-lignes)). | 🔜 |
+| **Fauchée** | La bande de fond qu'un capteur de recherche voit pendant que le drone avance. La tondeuse espace ses lignes à partir d'elle ([schéma](#schéma--fauchée-nadir-et-espacement-des-lignes)). | ✅ (`LineSpacing`) |
 | **Nadir** | Le point du fond juste sous le drone. Le sonar latéral ne voit pas autour du nadir : c'est le « trou » que la ligne voisine doit couvrir ([schéma](#schéma--fauchée-nadir-et-espacement-des-lignes)). | 🔜 |
 | **Altitude de travail** | La hauteur au-dessus du fond où un capteur de recherche marche bien (15 m pour le sonar latéral). | 🔜 |
 | **Suivi du fond** | Le drone garde son altitude de travail : si le fond monte, le drone monte. Le schéma de recherche ne décide que les déplacements horizontaux. | 🔜 |
@@ -100,7 +100,7 @@ Plus d'infos sur l'utilisateur : [`persona-operateur.fr.md`](persona-operateur.f
 
 ### Schéma : fauchée, nadir et espacement des lignes
 
-Pour rappel, ce que voit le sonar latéral d'un drone de détection, puis comment la tondeuse place ses lignes pour que le nadir d'une ligne soit vu par ses voisines. Détails dans l'[ADR-0011](../adr/0011-model-assumptions-and-scale.fr.md).
+Pour rappel, ce que voit le sonar latéral d'un drone de détection, puis comment la tondeuse place ses lignes pour que le nadir d'une ligne soit vu par l'autre ligne de sa paire. Détails dans l'[ADR-0011](../adr/0011-model-assumptions-and-scale.fr.md) pour le sonar et l'[ADR-0017](../adr/0017-lawnmower-lines-in-pairs.fr.md) pour les lignes.
 
 ```
           vue de face, le drone vient vers nous
@@ -116,14 +116,14 @@ Pour rappel, ce que voit le sonar latéral d'un drone de détection, puis commen
 ```
 
 ```
-Coupe en travers de trois lignes voisines (1 caractère = 5 m, # = vu par le sonar)
+Coupe en travers de deux paires de lignes, à 35 m puis 85 m (1 caractère = 5 m, # = vu par le sonar)
 
-              -50       0         50        100 m
-              |         |         |         |
-ligne C          #######                      drone à -50 m
-ligne A       #######      #######            drone à 0 m
-ligne B                 #######      #######  drone à 50 m
-                     ^^^^^^  nadir de la ligne A : vu par C et B
+                   0      35               120    155 m
+                   |      |                |      |
+ligne 1  #######      #######
+ligne 2         #######      #######
+ligne 3                          #######      #######
+ligne 4                                 #######      #######
 ```
 
 ## 5. Le comportement de l'essaim (Boids)

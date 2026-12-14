@@ -222,6 +222,9 @@ message catalogue).
 - [ADR-0016](docs/adr/0016-what-the-engine-knows-and-what-a-drone-knows.md) — **Separate what the
   engine knows from what a drone knows**: the engine plays the sea and the sonar, the onboard
   software of each drone decides, and it never knows where the wreck is (proposed).
+- [ADR-0017](docs/adr/0017-lawnmower-lines-in-pairs.md) — **Place the lawnmower lines in pairs**:
+  35 m then 85 m apart for the side-scan sonar, so each line sees the blind gap of the other;
+  replaces section 6 of ADR-0011 (proposed).
 
 ### Configuration
 
@@ -284,6 +287,8 @@ stops the scoring and names the key.
 | `SWARM_SCORING_LIMIT_TIME_HOURS` | `swarm.scoring.limit-time-hours` | **required** | How long the whole mission may last, from the first launch to the last recovery (h) |
 | `SWARM_SCORING_DRONE_CARRIER` | `swarm.scoring.drone-carrier` | **required** | The drone carrier of the fleet, by its name in the drone catalog, for example `swarm-carrier` |
 | `SWARM_SCORING_FLEET` | `swarm.scoring.fleet` | **required** | Drone models and counts, for example `side-scan-drone:10`; the drone carrier must hold them all |
+| `SWARM_SCORING_SEARCH_PATTERN` | `swarm.scoring.search-pattern` | `boids` | How the drones search: `boids` or `lawnmower` (parallel lines, [ADR-0017](docs/adr/0017-lawnmower-lines-in-pairs.md)) |
+| `SWARM_SCORING_LAWNMOWER_LINE_SPACING` | `swarm.scoring.lawnmower.line-spacing` | from the search sensors | Lawnmower only: the distances between the lines (m), `within a pair,between two pairs`, for example `35,85`; one distance gives regular lines |
 | `SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT` | `swarm.scoring.coverage-threshold-percent` | `95` | The share of the search area to cover before saying that the wreck is not there (above 0, up to 100; above 99, also set the stop coverage) |
 | `SWARM_SCORING_STOP_COVERAGE_PERCENT` | `swarm.scoring.stop-coverage-percent` | `99` | The coverage where the search stops; from the coverage threshold up to 100, an error below it |
 | `SWARM_SCORING_NO_WRECK_SHARE_PERCENT` | `swarm.scoring.no-wreck-share-percent` | `20` | The share of the scenarios with no wreck in the search area, from 0 to less than 100: how much you doubt that the wreck is there |

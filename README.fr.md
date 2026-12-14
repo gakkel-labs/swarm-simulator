@@ -227,6 +227,9 @@ threads, catalogue des messages).
 - [ADR-0016](docs/adr/0016-what-the-engine-knows-and-what-a-drone-knows.fr.md) : **Séparer ce que sait
   le moteur de ce que sait un drone** : le moteur joue la mer et le sonar, le logiciel embarqué de
   chaque drone décide, et il ne sait jamais où est l'épave (proposée).
+- [ADR-0017](docs/adr/0017-lawnmower-lines-in-pairs.fr.md) : **Placer les lignes de la tondeuse par
+  paires** : à 35 m puis 85 m pour le sonar latéral, pour que chaque ligne voie le trou de l'autre ;
+  remplace la section 6 de l'ADR-0011 (proposée).
 
 ### Configuration
 
@@ -290,6 +293,8 @@ n'a choisies serait trompeur. S'il en manque une, le scoring s'arrête et donne 
 | `SWARM_SCORING_LIMIT_TIME_HOURS` | `swarm.scoring.limit-time-hours` | **obligatoire** | Durée maximale de toute la mission, du premier lancement à la dernière récupération (h) |
 | `SWARM_SCORING_DRONE_CARRIER` | `swarm.scoring.drone-carrier` | **obligatoire** | Le porte-drones de la flotte, par son nom dans le catalogue de drones, par exemple `swarm-carrier` |
 | `SWARM_SCORING_FLEET` | `swarm.scoring.fleet` | **obligatoire** | Modèles de drones et nombre de chacun, par exemple `side-scan-drone:10` ; le porte-drones doit tous les contenir |
+| `SWARM_SCORING_SEARCH_PATTERN` | `swarm.scoring.search-pattern` | `boids` | Comment les drones cherchent : `boids` ou `lawnmower` (tondeuse, en lignes parallèles, [ADR-0017](docs/adr/0017-lawnmower-lines-in-pairs.fr.md)) |
+| `SWARM_SCORING_LAWNMOWER_LINE_SPACING` | `swarm.scoring.lawnmower.line-spacing` | selon les capteurs de recherche | Tondeuse seulement : les distances entre les lignes (m), `dans une paire,entre deux paires`, par exemple `35,85` ; une seule distance donne des lignes régulières |
 | `SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT` | `swarm.scoring.coverage-threshold-percent` | `95` | Part de la zone de recherche à couvrir avant de dire que l'épave n'y est pas (au-dessus de 0, jusqu'à 100 ; au-dessus de 99, régler aussi la couverture d'arrêt) |
 | `SWARM_SCORING_STOP_COVERAGE_PERCENT` | `swarm.scoring.stop-coverage-percent` | `99` | Couverture où la recherche s'arrête ; du seuil de couverture jusqu'à 100, erreur en dessous |
 | `SWARM_SCORING_NO_WRECK_SHARE_PERCENT` | `swarm.scoring.no-wreck-share-percent` | `20` | Part des scénarios sans épave dans la zone de recherche, de 0 à moins de 100 : à quel point tu doutes qu'elle y soit |

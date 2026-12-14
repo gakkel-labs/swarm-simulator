@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.Motion;
+import fr.gakkel.swarmsimulator.swarmserver.domain.MovementLimits;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import java.util.ArrayList;
@@ -16,12 +17,15 @@ class DroneKnowledgeTest {
 
     private static final SearchArea SEARCH_AREA = new SearchArea(100, 50);
 
+    private static final DroneIdentity IDENTITY = new DroneIdentity(0, 1,
+            new MovementLimits(1.5, 10, 1, 1.5, 15, 6000));
+
     private static Motion atRest(double east) {
         return new Motion(new Vector3D(east, -50, 25), Vector3D.ZERO);
     }
 
     private static DroneKnowledge knowledge(Motion own, List<Motion> otherDrones) {
-        return new DroneKnowledge(own, otherDrones, SEARCH_AREA, 100, List.of(),
+        return new DroneKnowledge(IDENTITY, own, otherDrones, SEARCH_AREA, 100, List.of(),
                 Optional.empty());
     }
 

@@ -5,6 +5,7 @@ import fr.gakkel.swarmsimulator.swarmserver.config.ScoringSettings;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.EndReason;
+import fr.gakkel.swarmsimulator.swarmserver.evaluation.ScenarioSet;
 import fr.gakkel.swarmsimulator.swarmserver.evaluation.Scoring;
 import fr.gakkel.swarmsimulator.swarmserver.evaluation.ScoringSummary;
 import fr.gakkel.swarmsimulator.swarmserver.simulation.SimulationResult;
@@ -37,13 +38,14 @@ public final class ScoringCommand {
         DroneCatalog catalog =
                 JsonDroneCatalogRepository.fromLocation(settings.droneCatalogLocation()).load();
         FleetConfiguration fleet = settings.fleetConfiguration(catalog);
-        Scoring scoring = new Scoring(fleet, settings.mission(), settings.wreckPosition(),
-                settings.seed());
+        ScenarioSet scenarioSet = ScenarioSet.draw(settings.mission(),
+                settings.simulationCount(), settings.seed());
+        Scoring scoring = new Scoring(fleet, settings.mission(), scenarioSet);
         int threadCount = ParallelScoring.defaultThreadCount();
-        LOG.info("Scoring - {} simulations | {} drones | drone carrier {} | search area {} ({} km2)"
+        LOG.info("Scoring - {} simulations, {} with no wreck | {} drones | drone carrier {} | search area {} ({} km2)"
                         + " | seabed {} m | drop point {} | step {} s | limit time {} h"
                         + " | coverage threshold {} %, stop at {} % | {} threads | seed {}",
-                settings.simulationCount(), fleet.droneCount(), settings.droneCarrierModel(),
+                scenarioSet.size(), scenarioSet.noWreckCount(), fleet.droneCount(), settings.droneCarrierModel(),
                 settings.mission().searchArea(),
                 format(settings.mission().searchArea().areaSquareKilometers()),
                 settings.mission().seabedDepthMeters(),
@@ -66,7 +68,7 @@ public final class ScoringCommand {
         List<SimulationResult> results;
         try {
             results = new ParallelScoring(threadCount).simulate(scoring,
-                    settings.simulationCount(), progress::simulationDone);
+                    progress::simulationDone);
         } finally {
             progress.finish();
         }

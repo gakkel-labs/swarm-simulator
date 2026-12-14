@@ -282,7 +282,6 @@ stops the scoring and names the key.
 | `SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT` | `swarm.scoring.coverage-threshold-percent` | `95` | The share of the search area to cover before saying that the wreck is not there (above 0, up to 100; above 99, also set the stop coverage) |
 | `SWARM_SCORING_STOP_COVERAGE_PERCENT` | `swarm.scoring.stop-coverage-percent` | `99` | The coverage where the search stops; from the coverage threshold up to 100, an error below it |
 | `SWARM_SCORING_SIMULATION_COUNT` | `swarm.scoring.simulation-count` | `300` | Number of simulations |
-| `SWARM_SCORING_WRECK` | `swarm.scoring.wreck` | (no wreck) | Where the wreck lies on the seabed: `east,north` in metres from the south-west corner |
 
 The seed, the loss risk and the Boids weights are the same keys as for the live demo. In each
 simulation the drone carrier launches the drones one by one at the drop point; they dive, search,

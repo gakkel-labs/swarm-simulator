@@ -11,7 +11,6 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
 import fr.gakkel.swarmsimulator.swarmserver.domain.UnknownDroneCarrierModelException;
-import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -344,13 +343,12 @@ class ScoringSettingsTest {
     }
 
     @Test
-    void defaults_threeHundredSimulationsWithTheOneCatalogAndNoWreck() {
+    void defaults_threeHundredSimulationsWithTheOneCatalog() {
         ScoringSettings settings = load(requiredKeys());
 
         assertThat(settings.simulationCount()).isEqualTo(300);
         // The demo and the scoring read the same catalog (#204).
         assertThat(settings.droneCatalogLocation()).isEqualTo("classpath:drone-catalog.json");
-        assertThat(settings.wreckPosition()).isEmpty();
         assertThat(settings.seed()).isEqualTo(42L);
     }
 
@@ -399,31 +397,6 @@ class ScoringSettingsTest {
             ScoringSettings settings = ScoringSettings.load(Map.of(), props);
 
             assertThat(settings.mission().searchArea()).isEqualTo(new SearchArea(3000, 5000));
-        }
-    }
-
-    @Nested
-    class Wreck {
-
-        @Test
-        void wreckEastAndNorth_liesOnTheSeabed() {
-            Map<String, String> env = requiredKeys();
-            env.put("SWARM_SCORING_WRECK", "3500, 2000");
-
-            ScoringSettings settings = load(env);
-
-            // Backend frame (ADR-0007): X = East, Y = Up (underwater Y < 0), Z = North.
-            assertThat(settings.wreckPosition()).contains(new Vector3D(3500, -1000, 2000));
-        }
-
-        @ParameterizedTest
-        @ValueSource(strings = {"3500", "a,b", "1,2,3"})
-        void badWreck_throwsIllegalArgumentException(String wreck) {
-            Map<String, String> env = requiredKeys();
-            env.put("SWARM_SCORING_WRECK", wreck);
-
-            assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("SWARM_SCORING_WRECK");
         }
     }
 

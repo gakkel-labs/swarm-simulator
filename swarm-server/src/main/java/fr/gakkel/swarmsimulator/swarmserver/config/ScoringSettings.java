@@ -12,7 +12,6 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SeabedCoverage;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
-import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -43,7 +42,6 @@ public record ScoringSettings(
         BoidsConfig boids,
         int simulationCount,
         String droneCatalogLocation,
-        Optional<Vector3D> wreckPosition,
         long seed) {
 
     /** How many simulations a scoring runs when none is set (the milestone of Step 2). */
@@ -57,7 +55,6 @@ public record ScoringSettings(
         Objects.requireNonNull(droneCarrierModel, "droneCarrierModel");
         Objects.requireNonNull(boids, "boids");
         Objects.requireNonNull(droneCatalogLocation, "droneCatalogLocation");
-        Objects.requireNonNull(wreckPosition, "wreckPosition");
         requestedFleet = List.copyOf(requestedFleet);
         if (requestedFleet.isEmpty()) {
             throw new IllegalArgumentException("a scoring needs a fleet configuration");
@@ -99,10 +96,8 @@ public record ScoringSettings(
         // The same catalog as the demo (#204).
         String droneCatalog = Settings.raw(env, props, "SWARM_DRONE_CATALOG",
                 "swarm.drone-catalog").orElse(Settings.DEFAULT_DRONE_CATALOG);
-        Optional<Vector3D> wreckPosition = Settings.raw(env, props, "SWARM_SCORING_WRECK",
-                "swarm.scoring.wreck").map(value -> parseWreck(value, seabedDepth));
         return new ScoringSettings(mission, droneCarrier, fleet,
-                Settings.resolveBoids(env, props), simulationCount, droneCatalog, wreckPosition,
+                Settings.resolveBoids(env, props), simulationCount, droneCatalog,
                 Settings.resolveSeed(env, props));
     }
 
@@ -244,15 +239,9 @@ public record ScoringSettings(
     }
 
     /**
-     * Reads {@code east,north} in metres from the south-west corner. The wreck lies on the flat
-     * seabed. Backend frame (ADR-0007): X = East, Y = Up (underwater Y < 0), Z = North.
+     * Reads {@code east,north} in metres from the south-west corner; {@code key} names the
+     * setting in the error.
      */
-    private static Vector3D parseWreck(String value, double seabedDepth) {
-        double[] eastNorth = parseEastNorth(value, "SWARM_SCORING_WRECK / swarm.scoring.wreck");
-        return new Vector3D(eastNorth[0], -seabedDepth, eastNorth[1]);
-    }
-
-    /** Reads {@code east,north} in metres; {@code key} names the setting in the error. */
     private static double[] parseEastNorth(String value, String key) {
         String[] eastAndNorth = value.split(",");
         String format = key + "='" + value + "' must be east,north in metres";

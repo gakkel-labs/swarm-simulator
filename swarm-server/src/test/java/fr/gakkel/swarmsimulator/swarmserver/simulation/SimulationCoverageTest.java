@@ -105,8 +105,9 @@ class SimulationCoverageTest {
             SimulationResult result = simulation.runToEnd(STEP);
 
             assertThat(result.end().reason()).isEqualTo(EndReason.COVERAGE_REACHED);
-            assertThat(simulation.coveragePercent().orElseThrow())
-                    .isGreaterThanOrEqualTo(LOW_THRESHOLD_PERCENT);
+            assertThat(result.isSuccess()).isTrue();
+            assertThat(result.coveragePercent()).isGreaterThanOrEqualTo(LOW_THRESHOLD_PERCENT)
+                    .isEqualTo(simulation.coveragePercent().orElseThrow());
             // The drones in the water still have to come back up and be recovered.
             assertThat(result.estimatedMissionEndSeconds().orElseThrow())
                     .isGreaterThan(result.end().atSeconds());
@@ -124,6 +125,7 @@ class SimulationCoverageTest {
 
             assertThat(result.end().reason()).isEqualTo(EndReason.COVERAGE_REACHED);
             assertThat(result.wreckDetectedAtSeconds()).isEmpty();
+            assertThat(result.isSuccess()).isFalse();
         }
 
         @Test

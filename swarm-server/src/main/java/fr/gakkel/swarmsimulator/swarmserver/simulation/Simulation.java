@@ -29,6 +29,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.World;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.BoidsSearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneIdentity;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneKnowledge;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.LawnmowerSearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.OnboardSoftware;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.PlannedAscent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.SearchPattern;
@@ -199,15 +200,18 @@ public final class Simulation {
         LossRiskLevel lossRisk = mission.lossRisk();
         Random searchPatternRandom = new Random(masterSeed ^ SEARCH_PATTERN_SEED_SALT);
         // A factory: the configuration only names the pattern and its settings, and each run
-        // gets a new pattern object with its own random generator.
-        Simulation simulation = switch (fleet.searchPattern()) {
-            case SearchPatternSettings.Boids boids -> new Simulation(world,
-                    new BoidsSearchPattern(boids.config(), searchPatternRandom),
-                    new Random(masterSeed ^ RESPAWN_SEED_SALT), lossRisk,
-                    new Random(masterSeed ^ LOSS_RISK_SEED_SALT),
-                    new Random(masterSeed ^ DETECTION_SEED_SALT), demo.respawnEatenDrones(),
-                    endConditions, operations);
+        // gets a new pattern object with its own memory and random generator.
+        SearchPattern searchPattern = switch (fleet.searchPattern()) {
+            case SearchPatternSettings.Boids boids ->
+                    new BoidsSearchPattern(boids.config(), searchPatternRandom);
+            case SearchPatternSettings.Lawnmower lawnmower ->
+                    new LawnmowerSearchPattern(lawnmower.lineSpacing());
         };
+        Simulation simulation = new Simulation(world, searchPattern,
+                new Random(masterSeed ^ RESPAWN_SEED_SALT), lossRisk,
+                new Random(masterSeed ^ LOSS_RISK_SEED_SALT),
+                new Random(masterSeed ^ DETECTION_SEED_SALT), demo.respawnEatenDrones(),
+                endConditions, operations);
         // No random draw here: the same seed gives the same swarm with or without a wreck.
         scenario.wreckPosition().ifPresent(wreckPosition -> {
             if (!world.isInBounds(wreckPosition)) {

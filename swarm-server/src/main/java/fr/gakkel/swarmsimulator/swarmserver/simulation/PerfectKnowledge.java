@@ -27,17 +27,24 @@ final class PerfectKnowledge {
      * other drone of {@code world}.
      */
     static List<DroneKnowledge> ofEach(List<Agent> drones, World world) {
-        List<Motion> motions = drones.stream().map(Agent::motion).toList();
+        Motion[] motions = drones.stream().map(Agent::motion).toArray(Motion[]::new);
         List<Obstacle> obstacles = List.copyOf(world.obstacles());
         Optional<Vector3D> threatPosition =
                 Optional.ofNullable(world.predator()).map(Predator::position);
         List<DroneKnowledge> knowledge = new ArrayList<>(drones.size());
         for (int index = 0; index < drones.size(); index++) {
-            List<Motion> otherDrones = new ArrayList<>(motions);
-            otherDrones.remove(index);
-            knowledge.add(new DroneKnowledge(motions.get(index), otherDrones,
+            knowledge.add(new DroneKnowledge(motions[index], allBut(index, motions),
                     world.searchArea(), world.height(), obstacles, threatPosition));
         }
         return knowledge;
+    }
+
+    // An array, then one immutable list that DroneKnowledge keeps as it is: this runs for each
+    // drone at each step.
+    private static List<Motion> allBut(int index, Motion[] motions) {
+        Motion[] others = new Motion[motions.length - 1];
+        System.arraycopy(motions, 0, others, 0, index);
+        System.arraycopy(motions, index + 1, others, index, others.length - index);
+        return List.of(others);
     }
 }

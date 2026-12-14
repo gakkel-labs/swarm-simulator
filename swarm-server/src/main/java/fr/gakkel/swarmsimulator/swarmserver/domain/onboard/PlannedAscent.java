@@ -1,5 +1,6 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain.onboard;
 
+import fr.gakkel.swarmsimulator.swarmserver.domain.MovementLimits;
 import fr.gakkel.swarmsimulator.swarmserver.domain.PlannedDrone;
 
 /**
@@ -18,8 +19,13 @@ public final class PlannedAscent implements AscentDecision {
     @Override
     public boolean mustAscendNow(PlannedDrone drone, double depthMeters, double nowSeconds,
                                  double stepSeconds) {
-        double ascentSeconds =
-                depthMeters / drone.specification().movement().ascentSpeedMetersPerSecond();
+        MovementLimits movement = drone.specification().movement();
+        // If it waits one more step, a diving drone goes on down meanwhile and then needs longer
+        // to come back. A searching drone is already at its working depth and stays there.
+        double depthAfterStepMeters = Math.min(
+                depthMeters + movement.diveSpeedMetersPerSecond() * stepSeconds,
+                drone.workingDepthMeters());
+        double ascentSeconds = depthAfterStepMeters / movement.ascentSpeedMetersPerSecond();
         // The tiny margin keeps 100.000000001 steps (a rounding error) from becoming 101.
         double ascentInWholeSteps =
                 Math.ceil(ascentSeconds / stepSeconds - WHOLE_STEP_TOLERANCE) * stepSeconds;

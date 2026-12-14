@@ -117,9 +117,7 @@ final class CarrierOperations implements DroneOperations {
         this.inLaunchOrder = List.copyOf(states);
     }
 
-    // A drone that must come back up stops where it is, diving or searching, and goes up. The
-    // decision looks at the depth the drone would have if it waited one more step: a diving drone
-    // goes on down meanwhile, and would then need longer to come back.
+    // A drone that decides to come back up stops where it is, diving or searching, and goes up.
     @Override
     public void beforeMove(World world, OnboardSoftware onboardSoftware, double nowSeconds,
                            double stepSeconds, List<SimulationEvent> events) {
@@ -129,11 +127,6 @@ final class CarrierOperations implements DroneOperations {
                 continue;
             }
             double depthMeters = -state.agent.position().y();
-            if (state.phase == DronePhase.DIVING) {
-                depthMeters = Math.min(depthMeters
-                                + state.movement().diveSpeedMetersPerSecond() * stepSeconds,
-                        state.plan.workingDepthMeters());
-            }
             if (onboardSoftware.mustAscendNow(state.plan, depthMeters, nowSeconds,
                     stepSeconds)) {
                 state.phase = DronePhase.ASCENDING;

@@ -28,6 +28,13 @@ class PlannedAscentTest {
     }
 
     @Test
+    void mustAscendNow_divingDrone_countsHowDeepItWouldBeAfterOneMoreStep() {
+        // At 150 m it needs 100 s to come up, just in time if it left one step later from there.
+        // But it dives at 1 m/s: one step later it is at 151 m and needs 101 s.
+        assertThat(PLANNED.mustAscendNow(DRONE, 150, 10_000 - 101, STEP)).isTrue();
+    }
+
+    @Test
     void mustAscendNow_shallowerDrone_canWaitLonger() {
         // The time to come up is computed from the depth where the drone is now: a drone still
         // diving (here at 150 m) needs only 100 s to come back.

@@ -13,6 +13,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Obstacle;
 import fr.gakkel.swarmsimulator.swarmserver.domain.PlannedAscent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Predator;
+import fr.gakkel.swarmsimulator.swarmserver.domain.ResourcesUsed;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Scenario;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
@@ -96,6 +97,7 @@ public final class Simulation {
     private Target lookedAtTarget;
     private RunEnded runEnd;
     private OptionalDouble estimatedMissionEnd = OptionalDouble.empty();
+    private Optional<ResourcesUsed> resourcesUsed = Optional.empty();
 
     /**
      * A live demo simulation without loss risk: it never ends, and the drones eaten by a predator
@@ -286,7 +288,7 @@ public final class Simulation {
         while (!isOver()) {
             events.addAll(step(stepSeconds));
         }
-        return new SimulationResult(runEnd, events, estimatedMissionEnd);
+        return new SimulationResult(runEnd, events, estimatedMissionEnd, resourcesUsed);
     }
 
     /** True once the run has ended: no more step is allowed. */
@@ -378,7 +380,7 @@ public final class Simulation {
         for (Agent agent : List.copyOf(world.agents())) {
             if (lossRandom.nextDouble() < lossProbability) {
                 world.removeAgent(agent);
-                operations.droneLost(agent);
+                operations.droneLost(agent, clock.elapsedSeconds());
                 lostDroneIds.add(agent.id());
                 events.add(new DroneLost(agent.id(), LossCause.LOSS_RISK, clock.elapsedSeconds()));
             }
@@ -486,6 +488,7 @@ public final class Simulation {
         reason.ifPresent(endReason -> {
             runEnd = new RunEnded(endReason, clock.elapsedSeconds());
             estimatedMissionEnd = operations.estimatedMissionEnd(world, clock.elapsedSeconds());
+            resourcesUsed = operations.resourcesUsed(clock.elapsedSeconds());
             events.add(runEnd);
         });
     }

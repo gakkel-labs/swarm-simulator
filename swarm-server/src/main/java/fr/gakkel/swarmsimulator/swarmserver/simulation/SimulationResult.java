@@ -1,5 +1,6 @@
 package fr.gakkel.swarmsimulator.swarmserver.simulation;
 
+import fr.gakkel.swarmsimulator.swarmserver.domain.ResourcesUsed;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.DroneLost;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.EndReason;
@@ -8,6 +9,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.RunEnded;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.OptionalDouble;
 
 /**
@@ -23,19 +25,23 @@ import java.util.OptionalDouble;
  * @param estimatedMissionEndSeconds when the drone carrier has recovered the last drone, in
  *                                   seconds of simulation time, or empty for a run without drone
  *                                   carrier
+ * @param resourcesUsed              the drones launched and their hours in the water (#133), or
+ *                                   empty for a run without drone carrier
  */
 public record SimulationResult(RunEnded end, List<SimulationEvent> events,
-                               OptionalDouble estimatedMissionEndSeconds) {
+                               OptionalDouble estimatedMissionEndSeconds,
+                               Optional<ResourcesUsed> resourcesUsed) {
 
     public SimulationResult {
         Objects.requireNonNull(end, "end");
         events = List.copyOf(Objects.requireNonNull(events, "events"));
         Objects.requireNonNull(estimatedMissionEndSeconds, "estimatedMissionEndSeconds");
+        Objects.requireNonNull(resourcesUsed, "resourcesUsed");
     }
 
-    /** The result of a run without drone carrier: no estimated end of the mission. */
+    /** The result of a run without drone carrier: no end of the mission, no resources. */
     public SimulationResult(RunEnded end, List<SimulationEvent> events) {
-        this(end, events, OptionalDouble.empty());
+        this(end, events, OptionalDouble.empty(), Optional.empty());
     }
 
     /**

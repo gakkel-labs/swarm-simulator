@@ -9,6 +9,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.MovementLimits;
 import fr.gakkel.swarmsimulator.swarmserver.domain.PlannedDrone;
 import fr.gakkel.swarmsimulator.swarmserver.domain.RecoveryQueue;
 import fr.gakkel.swarmsimulator.swarmserver.domain.RecoveryQueue.Surfacing;
+import fr.gakkel.swarmsimulator.swarmserver.domain.ResourcesUsed;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.AscentStarted;
@@ -49,6 +50,7 @@ final class CarrierOperations implements DroneOperations {
     private static final double TIME_TOLERANCE_SECONDS = 1e-6;
     private static final double MIN_WISH_SPEED = 1e-9;
     private static final double DEPTH_TOLERANCE_METERS = 1e-9;
+    private static final double SECONDS_PER_HOUR = 3600.0;
     private static final double FULL_TURN_RADIANS = 2 * Math.PI;
 
     /** A drone of the fleet and where it is in its dive. Only the simulation thread uses it. */
@@ -58,6 +60,9 @@ final class CarrierOperations implements DroneOperations {
         private DronePhase phase = DronePhase.ON_BOARD;
         private double headingRadians;
         private boolean lost;
+        private double launchedAtSeconds;
+        /** When it was back at the surface, or lost. */
+        private double leftWaterAtSeconds;
 
         private DroneState(PlannedDrone plan, Agent agent, double headingRadians) {
             this.plan = plan;
@@ -68,6 +73,10 @@ final class CarrierOperations implements DroneOperations {
         private boolean inWater() {
             return !lost && (phase == DronePhase.DIVING || phase == DronePhase.SEARCHING
                     || phase == DronePhase.ASCENDING);
+        }
+
+        private double ascentSeconds() {
+            return -agent.position().y() / movement().ascentSpeedMetersPerSecond();
         }
 
         private MovementLimits movement() {
@@ -175,6 +184,7 @@ final class CarrierOperations implements DroneOperations {
             if (!state.lost && state.phase == DronePhase.ASCENDING
                     && state.agent.position().y() >= 0) {
                 state.phase = DronePhase.AT_SURFACE;
+                state.leftWaterAtSeconds = nowSeconds;
                 world.removeAgent(state.agent);
                 surfacings.add(new Surfacing(state.plan.launchIndex(), nowSeconds,
                         state.plan.specification().launchAndRecovery().recoveryTime()));
@@ -185,6 +195,7 @@ final class CarrierOperations implements DroneOperations {
                 .inWaterAtSeconds() <= nowSeconds + TIME_TOLERANCE_SECONDS) {
             DroneState state = inLaunchOrder.get(nextToLaunch++);
             state.phase = DronePhase.DIVING;
+            state.launchedAtSeconds = nowSeconds;
             state.agent.update(new Vector3D(dropPoint.eastMeters(), 0, dropPoint.northMeters()),
                     Vector3D.ZERO);
             world.addAgent(state.agent);
@@ -208,10 +219,11 @@ final class CarrierOperations implements DroneOperations {
     }
 
     @Override
-    public void droneLost(Agent agent) {
+    public void droneLost(Agent agent, double nowSeconds) {
         DroneState state = byId.get(agent.id());
         if (state != null) {
             state.lost = true;
+            state.leftWaterAtSeconds = nowSeconds;
             searchingWorld.removeAgent(agent);
         }
     }
@@ -232,14 +244,26 @@ final class CarrierOperations implements DroneOperations {
         List<Surfacing> all = new ArrayList<>(surfacings);
         for (DroneState state : inLaunchOrder) {
             if (state.inWater()) {
-                double depthMeters = -state.agent.position().y();
-                double ascentSeconds = depthMeters / state.movement().ascentSpeedMetersPerSecond();
-                all.add(new Surfacing(state.plan.launchIndex(), nowSeconds + ascentSeconds,
+                all.add(new Surfacing(state.plan.launchIndex(),
+                        nowSeconds + state.ascentSeconds(),
                         state.plan.specification().launchAndRecovery().recoveryTime()));
             }
         }
         // No drone to recover (every drone lost): no mission end to average with the others.
         return RecoveryQueue.endOfLastRecovery(all, recoveryStations);
+    }
+
+    // Drones are launched in order: the first nextToLaunch ones were in the water.
+    @Override
+    public Optional<ResourcesUsed> resourcesUsed(double nowSeconds) {
+        double secondsInWater = 0;
+        for (DroneState state : inLaunchOrder.subList(0, nextToLaunch)) {
+            double leavesWaterAtSeconds = state.inWater()
+                    ? nowSeconds + state.ascentSeconds()
+                    : state.leftWaterAtSeconds;
+            secondsInWater += leavesWaterAtSeconds - state.launchedAtSeconds;
+        }
+        return Optional.of(new ResourcesUsed(nextToLaunch, secondsInWater / SECONDS_PER_HOUR));
     }
 
     private static void dive(DroneState state, double stepSeconds) {

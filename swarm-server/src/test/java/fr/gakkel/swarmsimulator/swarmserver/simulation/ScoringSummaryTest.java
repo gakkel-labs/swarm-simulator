@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.UUID;
 
@@ -74,8 +75,10 @@ class ScoringSummaryTest {
         RunEnded detected = new RunEnded(EndReason.TARGET_DETECTED, 3600);
         RunEnded allBack = new RunEnded(EndReason.ALL_DRONES_BACK, 30000);
         List<SimulationResult> results = List.of(
-                new SimulationResult(detected, List.of(detected), OptionalDouble.of(7200)),
-                new SimulationResult(allBack, List.of(allBack), OptionalDouble.of(36000)));
+                new SimulationResult(detected, List.of(detected), OptionalDouble.of(7200),
+                        Optional.empty()),
+                new SimulationResult(allBack, List.of(allBack), OptionalDouble.of(36000),
+                        Optional.empty()));
 
         ScoringSummary summary = ScoringSummary.of(results);
 

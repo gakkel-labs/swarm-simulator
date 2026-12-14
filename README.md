@@ -217,8 +217,8 @@ message catalogue).
   partly supersedes ADR-0011 and ADR-0013 (proposed).
 - [ADR-0015](docs/adr/0015-coverage-and-end-of-the-search.md) — **Coverage and end of the
   search**: the covered seabed is counted on a grid with the detection rule; the coverage
-  threshold says if a mission with no wreck succeeds, and the search goes on while there is time
-  (proposed).
+  threshold says if a mission with no wreck succeeds, and the search goes on up to the
+  stop coverage while there is time (proposed).
 
 ### Configuration
 
@@ -280,6 +280,7 @@ stops the scoring and names the key.
 | `SWARM_SCORING_DRONE_CARRIER` | `swarm.scoring.drone-carrier` | **required** | The drone carrier of the fleet, by its name in the drone catalog, for example `swarm-carrier` |
 | `SWARM_SCORING_FLEET` | `swarm.scoring.fleet` | **required** | Drone models and counts, for example `side-scan-drone:10`; the drone carrier must hold them all |
 | `SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT` | `swarm.scoring.coverage-threshold-percent` | `95` | The share of the search area to cover before saying that the wreck is not there (above 0, up to 100) |
+| `SWARM_SCORING_STOP_COVERAGE_PERCENT` | `swarm.scoring.stop-coverage-percent` | `99` | The coverage where the search stops; from the coverage threshold up to 100, an error below it |
 | `SWARM_SCORING_SIMULATION_COUNT` | `swarm.scoring.simulation-count` | `300` | Number of simulations |
 | `SWARM_SCORING_WRECK` | `swarm.scoring.wreck` | (no wreck) | Where the wreck lies on the seabed: `east,north` in metres from the south-west corner |
 
@@ -287,7 +288,7 @@ The seed, the loss risk and the Boids weights are the same keys as for the live 
 simulation the drone carrier launches the drones one by one at the drop point; they dive, search,
 come back up in time to keep their energy reserve and to be recovered before the limit time
 ([ADR-0014](docs/adr/0014-drop-dive-ascent-and-recovery.md)). A simulation ends when the wreck is
-detected, when the whole search area is covered
+detected, when the stop coverage is reached
 ([ADR-0015](docs/adr/0015-coverage-and-end-of-the-search.md)) or when every drone is back. It
 gives the detection time, the coverage, the drones launched and their hours in the water, and the
 estimated end of the mission, after the last recovery. A fleet that cannot fit in the limit time

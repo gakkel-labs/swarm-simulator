@@ -100,7 +100,7 @@ The same engine runs in two ways ([ADR-0013](adr/0013-simulation-events-and-end-
 | | Live demo (Unity), profile `demo` | Scoring simulation (score, optimizer), profile `scoring` |
 |---|---|---|
 | Wreck | placed by a click, during the run | set by the `Scenario`, or none |
-| End | never (`EndConditions.never()`) | wreck detected, whole search area covered ([ADR-0015](adr/0015-coverage-and-end-of-the-search.md)), limit time, or no drone left |
+| End | never (`EndConditions.never()`) | wreck detected, stop coverage reached ([ADR-0015](adr/0015-coverage-and-end-of-the-search.md)), limit time, or no drone left |
 | Demo options | predator, respawn and three obstacles (`DemoOptions` from the settings) | none (`DemoOptions.none()`): open, flat seabed |
 | Flocking diagnostics, CSV | in `SimulationLoop` | not run |
 

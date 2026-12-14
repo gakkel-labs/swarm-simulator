@@ -93,7 +93,8 @@ Plus d'infos sur l'utilisateur : [`persona-operateur.fr.md`](persona-operateur.f
 | **Part de scénarios sans épave** | La part du jeu de scénarios où l'épave n'est pas dans la zone de recherche. L'opérateur la règle dans la mission selon son doute (20 % par défaut). | 🔜 |
 | **Temps limite** | L'heure à laquelle la mission doit être finie, du premier lancement à la dernière récupération (énergie des drones, météo). Fixé par l'opérateur dans la mission. Le dépasser, c'est un échec. | ✅ (`Mission.limitTime`, `EndConditions`) |
 | **Temps estimé** | La durée prévue d'une mission : le temps sous lequel 9 scénarios réussis sur 10 se terminent. Le dépasser rend la mission en retard, pas en échec. | 🔜 |
-| **Seuil de couverture** | La couverture à atteindre pour démontrer que l'épave n'est pas dans la zone de recherche. Choisi par l'opérateur (95 % par défaut). C'est le minimum pour réussir : les drones continuent à chercher tant qu'il reste du temps, jusqu'à 100 %. | ✅ (`Mission.coverageThresholdPercent`) |
+| **Seuil de couverture** | La couverture à atteindre pour démontrer que l'épave n'est pas dans la zone de recherche. Choisi par l'opérateur (95 % par défaut). C'est le minimum pour réussir : les drones continuent à chercher jusqu'à la couverture d'arrêt, tant qu'il reste du temps. | ✅ (`CoverageGoals.thresholdPercent`) |
+| **Couverture d'arrêt** | La couverture où la recherche s'arrête et où les drones remontent. Choisie par l'opérateur (99 % par défaut), du seuil de couverture jusqu'à 100 %. | ✅ (`CoverageGoals.stopPercent`) |
 | **Ressources engagées** | Ce qu'une flotte a utilisé pendant une mission : les drones mis à l'eau et leurs heures dans l'eau, tous drones confondus. L'énergie viendra plus tard (#197). | ✅ (`ResourcesUsed`) |
 
 ### Schéma : fauchée, nadir et espacement des lignes

@@ -123,7 +123,8 @@ autre passage ne l'a pas vu.
 La couverture est la part des cases couvertes. Elle utilise la forme du capteur mais ne tire rien
 au hasard : une case couverte peut encore cacher une épave que le tirage a ratée. Quand la
 couverture atteint le seuil de la mission, 95 % par défaut, l'opérateur peut dire que l'épave n'est
-pas ici. Les drones continuent quand même à chercher tant qu'il reste du temps
+pas ici. Les drones continuent quand même à chercher tant qu'il reste du temps,
+jusqu'à la **couverture d'arrêt**, 99 % par défaut
 ([ADR-0015](adr/0015-coverage-and-end-of-the-search.fr.md)).
 
 ## 5. Ce que le modèle laisse de côté

@@ -9,6 +9,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.EndConditions;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LossRiskLevel;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
+import fr.gakkel.swarmsimulator.swarmserver.domain.ResourcesUsed;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Scenario;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
@@ -16,6 +17,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.SensorDetection;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.AscentStarted;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.DroneLaunched;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.DroneLost;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.DroneSurfaced;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.EndReason;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.TargetDetected;
@@ -324,6 +326,73 @@ class DropDiveAndAscentTest {
             double detectedAt = result.wreckDetectedAtSeconds().orElseThrow();
             assertThat(result.estimatedMissionEndSeconds()).hasValueCloseTo(
                     detectedAt + ASCENT_SECONDS + RECOVERY_SECONDS, within(1e-6));
+        }
+    }
+
+    /** What the fleet used: the drones launched and their hours in the water (#133). */
+    @Nested
+    class Resources {
+
+        private static final double SECONDS_PER_HOUR = 3600.0;
+
+        @Test
+        void everyDroneBack_countsEachOneFromItsLaunchToTheSurface() {
+            SimulationResult result = create(Scenario.withoutWreck(42L)).runToEnd(STEP);
+
+            double launchSeconds = eventsOf(result.events(), DroneLaunched.class).stream()
+                    .mapToDouble(DroneLaunched::atSeconds).sum();
+            double surfaceSeconds = eventsOf(result.events(), DroneSurfaced.class).stream()
+                    .mapToDouble(DroneSurfaced::atSeconds).sum();
+            ResourcesUsed resources = result.resourcesUsed().orElseThrow();
+            assertThat(resources.dronesLaunched()).isEqualTo(3);
+            assertThat(resources.hoursInWater()).isCloseTo(
+                    (surfaceSeconds - launchSeconds) / SECONDS_PER_HOUR, within(1e-9));
+        }
+
+        @Test
+        void wreckDetectedEarly_countsTheAscentButNotTheDronesStillOnBoard() {
+            Scenario wreck = Scenario.withWreckAt(besideTheFirstDroneEarlyInItsSearch(), 42L);
+
+            SimulationResult result = create(wreck).runToEnd(STEP);
+
+            double detectedAt = result.wreckDetectedAtSeconds().orElseThrow();
+            ResourcesUsed resources = result.resourcesUsed().orElseThrow();
+            assertThat(resources.dronesLaunched()).isEqualTo(1);
+            assertThat(resources.hoursInWater()).isCloseTo(
+                    (detectedAt - LAUNCH_SECONDS + ASCENT_SECONDS) / SECONDS_PER_HOUR,
+                    within(1e-9));
+        }
+
+        @Test
+        void droneLost_countsUntilItsLoss() {
+            Mission risky = new Mission(MISSION.searchArea(), 115, LossRiskLevel.EXTREME,
+                    MISSION.dropPoint(), MISSION.limitTime());
+            SimulationResult result = firstRunWithALoss(risky);
+
+            double expectedSeconds = 0;
+            for (SimulationEvent event : result.events()) {
+                expectedSeconds += switch (event) {
+                    case DroneLaunched launched -> -launched.atSeconds();
+                    case DroneSurfaced surfaced -> surfaced.atSeconds();
+                    case DroneLost lost -> lost.atSeconds();
+                    default -> 0;
+                };
+            }
+            assertThat(result.resourcesUsed().orElseThrow().hoursInWater())
+                    .isCloseTo(expectedSeconds / SECONDS_PER_HOUR, within(1e-9));
+        }
+
+        // 15 % of risk per 24 h: a few seeds are enough to lose a drone in 2 hours.
+        private static SimulationResult firstRunWithALoss(Mission risky) {
+            for (long seed = 0; seed < 1000; seed++) {
+                SimulationResult result = Simulation.create(FLEET, risky,
+                        Scenario.withoutWreck(seed), EndConditions.missionEnd(LIMIT_TIME_SECONDS),
+                        DemoOptions.none()).runToEnd(STEP);
+                if (result.lostDroneCount() > 0) {
+                    return result;
+                }
+            }
+            throw new AssertionError("no drone lost in 1000 runs");
         }
     }
 

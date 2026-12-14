@@ -124,7 +124,7 @@ pas ce qui se passe au bord.
 la paroi le repousse avec une force de **1/d** (d = distance à la paroi). La somme est normalisée.
 
 ```text
-fonction boundaryRepulsion(agent, monde):
+fonction boundaryRepulsion(agent, zoneDeRecherche, profondeurDuFond):
     poussée = (0, 0, 0)
     pour chaque paroi:                          # x : 0 / width, y : -height / 0, z : 0 / depth
         d = distance de l'agent à la paroi
@@ -205,7 +205,7 @@ donne le même début d'exécution). Son poids `wanderWeight` vaut **0 par défa
 steer = w_sep      · separation(agent, voisins)
       + w_align    · alignment(voisins)
       + w_coh      · cohesion(agent, voisins)
-      + w_boundary · boundaryRepulsion(agent, monde)
+      + w_boundary · boundaryRepulsion(agent, zoneDeRecherche, profondeurDuFond)
       + w_obstacle · obstacleAvoidance(agent, obstacles)
       + w_flee     · threatFlee(agent, prédateur)      # seulement s'il y a un prédateur
       + w_wander   · wander()

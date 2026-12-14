@@ -71,7 +71,8 @@ public final class BoidsRules {
         force = force.add(wallForce(position.y() + seabedDepthMeters, 0, 1, 0, radius));
         force = force.add(wallForce(-position.y(), 0, -1, 0, radius));
         force = force.add(wallForce(position.z(), 0, 0, 1, radius));
-        force = force.add(wallForce(searchArea.lengthNorthMeters() - position.z(), 0, 0, -1, radius));
+        force = force.add(wallForce(searchArea.lengthNorthMeters() - position.z(),
+                0, 0, -1, radius));
 
         // normalize() returns ZERO when forces cancel (e.g. agent equidistant from two opposing
         // walls in a very small world) — no repulsion is the correct silent behaviour in that case

@@ -127,7 +127,7 @@ the wall pushes it back with a strength of **1/d** (d = distance to the wall). T
 normalized.
 
 ```text
-function boundaryRepulsion(agent, world):
+function boundaryRepulsion(agent, searchArea, seabedDepth):
     push = (0, 0, 0)
     for each wall:                              # x: 0 / width, y: -height / 0, z: 0 / depth
         d = distance from agent to the wall
@@ -208,7 +208,7 @@ set (`SWARM_BOIDS_WANDER_WEIGHT`).
 steer = w_sep      · separation(agent, neighbours)
       + w_align    · alignment(neighbours)
       + w_coh      · cohesion(agent, neighbours)
-      + w_boundary · boundaryRepulsion(agent, world)
+      + w_boundary · boundaryRepulsion(agent, searchArea, seabedDepth)
       + w_obstacle · obstacleAvoidance(agent, obstacles)
       + w_flee     · threatFlee(agent, predator)      # only if there is a predator
       + w_wander   · wander()

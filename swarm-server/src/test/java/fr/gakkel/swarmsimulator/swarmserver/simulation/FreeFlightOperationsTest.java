@@ -4,7 +4,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.Agent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
-import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.SearchPattern;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.OnboardSoftware;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
@@ -15,7 +15,8 @@ import static org.assertj.core.api.Assertions.within;
 
 class FreeFlightOperationsTest {
 
-    private static final SearchPattern STAND_STILL = anyKnowledge -> Vector3D.ZERO;
+    private static final OnboardSoftware STAND_STILL =
+            new OnboardSoftware(anyKnowledge -> Vector3D.ZERO);
 
     @Nested
     class HeadingOf {

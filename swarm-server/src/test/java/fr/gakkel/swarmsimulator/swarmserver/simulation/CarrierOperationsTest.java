@@ -13,6 +13,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.OnboardSoftware;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.SearchPattern;
 
 import org.junit.jupiter.api.Test;
@@ -56,7 +57,7 @@ class CarrierOperationsTest {
         // Drone 1 is in the water at 120 s and searches from 220 s; drone 2 dives from 240 s.
         for (int second = 0; second < 300; second++) {
             operations.beforeMove(world, second, 1.0, events);
-            operations.move(world, recording, 1.0);
+            operations.move(world, new OnboardSoftware(recording), 1.0);
             operations.afterMove(world, second + 1, events);
         }
 
@@ -81,9 +82,11 @@ class CarrierOperationsTest {
         CarrierOperations operations = new CarrierOperations(plan, onBoard, DROP_POINT,
                 CARRIER.recoveryStations(), new PlannedAscent());
         List<SimulationEvent> events = new ArrayList<>();
+        OnboardSoftware northward =
+                new OnboardSoftware(anyKnowledge -> new Vector3D(0, 0, 1));
         for (int second = 0; second < SECONDS_UNTIL_ONE_SEARCHES_AND_ONE_DIVES; second++) {
             operations.beforeMove(world, second, 1.0, events);
-            operations.move(world, anyKnowledge -> new Vector3D(0, 0, 1), 1.0);
+            operations.move(world, northward, 1.0);
             operations.afterMove(world, second + 1, events);
         }
         return new TwoDrones(operations, onBoard.get(0).agent(), onBoard.get(1));

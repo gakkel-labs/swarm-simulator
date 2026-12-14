@@ -17,7 +17,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.EndReason;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
-import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.SearchPattern;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.OnboardSoftware;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -148,10 +148,10 @@ final class CarrierOperations implements DroneOperations {
     // comes up has its sonar off and no horizontal speed, so the swarm must not flock with it.
     // The drones move in the sorted order of the world (ADR-0010).
     @Override
-    public void move(World world, SearchPattern searchPattern, double stepSeconds) {
+    public void move(World world, OnboardSoftware onboardSoftware, double stepSeconds) {
         Map<UUID, Vector3D> steers = new HashMap<>();
         List<Agent> searchingDrones = world.agents().stream().filter(this::canDetect).toList();
-        List<Vector3D> wishes = Simulation.checkedSteers(searchPattern, searchingDrones, world);
+        List<Vector3D> wishes = Simulation.checkedSteers(onboardSoftware, searchingDrones, world);
         for (int index = 0; index < searchingDrones.size(); index++) {
             steers.put(searchingDrones.get(index).id(), wishes.get(index));
         }

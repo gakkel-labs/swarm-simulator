@@ -76,10 +76,12 @@ fr.gakkel.swarmsimulator.swarmserver
 │                  # Motion (position + vitesse), Target, Obstacle, TriggerSource, BoidsConfig, BoidsRules,
 │                  # Scenario, EndConditions, SimulationEvent (événements de domaine), SearchArea, Mission,
 │                  # SeabedCoverage (grille du fond couvert), ResourcesUsed
-├── simulation     # Simulation (le moteur), SimulationProfile, SimulationResult, Scoring, DemoOptions,
+├── simulation     # Simulation (le moteur), SimulationProfile, SimulationResult, DemoOptions,
 │                  # WorldFactory, SimulationLoop, SimulationService,
 │                  # SimulationConstants, FlockingDiagnostician,
 │                  # DiagnosticsConfig, CohesionMetric (dispersion sur fenêtre glissante), CohesionCsvExporter
+├── evaluation     # ScenarioSet (les scénarios communs), Scoring (une flotte sur ces scénarios),
+│                  # Score (probabilité de réussite, marge d'erreur, temps estimé)
 ├── scoring        # ParallelScoring (simulations côte à côte, sur leurs propres threads), ScoringCommand (main)
 └── server         # SwarmServer (main), SwarmServerBootstrap (assemblage), SwarmObserverImpl,
                    # SimulationControlImpl, PingServiceImpl, WorldStateBuilder, CoordinateConversions
@@ -94,7 +96,7 @@ le **risque de perte** (`LossRiskLevel`, voir l'[ADR-0012](adr/0012-loss-risk-re
 `Simulation.step()` renvoie ce qui s'est passé pendant le pas, sous forme d'événements de domaine
 (`SimulationEvent`) : `TargetDetected`, `DroneLost` (risque de perte ou prédateur de la démo),
 `DroneRespawned`, `RunEnded`. Le moteur n'écrit aucun log : la boucle en direct logue les
-événements, et le score (#82) les comptera.
+événements, et le score les compte.
 
 Le même moteur tourne de deux façons ([ADR-0013](adr/0013-simulation-events-and-end-of-a-run.fr.md)) :
 
@@ -110,8 +112,9 @@ Le même moteur tourne de deux façons ([ADR-0013](adr/0013-simulation-events-an
 Le domaine est du Java pur, au centre. Le moteur de simulation n'utilise que le domaine.
 Les adaptateurs, qui parlent au monde extérieur, restent autour : `server` (gRPC et le contrat
 généré), `config` (fichiers JSON, variables d'environnement) et `scoring` (les threads qui font
-tourner les simulations d'un scoring, et sa commande). Les flèches pointent toujours
-vers l'intérieur.
+tourner les simulations d'un scoring, et sa commande). Entre les deux, `evaluation` juge une flotte
+à partir de nombreuses simulations : il utilise le moteur, et le moteur ne le connaît pas. Les
+flèches pointent toujours vers l'intérieur.
 
 ```mermaid
 flowchart TB
@@ -121,17 +124,22 @@ flowchart TB
     SERVER -->|assemblage au démarrage| CONFIG
     CONFIG --> DOMAIN
     SIMULATION --> DOMAIN
-    SCORING[scoring<br/>threads, commande] --> SIMULATION
+    EVALUATION[evaluation<br/>scénarios, score] --> SIMULATION
+    EVALUATION --> DOMAIN
+    SCORING[scoring<br/>threads, commande] --> EVALUATION
+    SCORING --> SIMULATION
     SCORING --> CONFIG
     SCORING --> DOMAIN
 ```
 
 Un test ArchUnit vérifie cette règle à chaque `mvn verify` (donc dans la CI) :
 [`ArchitectureTest`](../swarm-server/src/test/java/fr/gakkel/swarmsimulator/swarmserver/ArchitectureTest.java).
-Ses règles sont regroupées par thème (domaine, moteur, adaptateurs) :
+Ses règles sont regroupées par thème (domaine, moteur, évaluation, scoring, adaptateurs) :
 
 - `domain` ne dépend d'aucun autre package du serveur ;
-- `simulation` ne dépend ni de `server`, ni de `config`, ni de `scoring` ;
+- `simulation` ne dépend ni de `evaluation`, ni de `server`, ni de `config`, ni de `scoring` ;
+- `evaluation` ne dépend ni de `server`, ni de `config`, ni de `scoring`, et suit les mêmes règles
+  que le moteur ci-dessous (threads, hasard, horloge, `StrictMath`) ;
 - `domain` et `simulation` n'utilisent ni gRPC, ni Protobuf, ni Spring, ni threads
   (`Thread`, tout `Executor`, `Executors`, `CompletableFuture`) ;
 - `domain` et `simulation` n'utilisent pas de hasard sans graine (`UUID.randomUUID`, un
@@ -147,7 +155,7 @@ Ses règles sont regroupées par thème (domaine, moteur, adaptateurs) :
   flotte est le même pour la même graine. Il peut lire l'horloge de l'ordinateur, mais seulement
   pour afficher l'avancement et le temps de calcul (#206) ;
 - seul `server` utilise les classes générées du contrat ;
-- `config` ne dépend ni de `server` ni de `scoring` (ils utilisent `config` pour s'assembler au démarrage) ;
+- `config` ne dépend ni de `server`, ni de `evaluation`, ni de `scoring` (ils utilisent `config` pour s'assembler au démarrage) ;
 - il n'y a pas de cycle entre les packages.
 
 Exception connue : `SimulationLoop` (l'horloge en direct qui cadence la simulation pour Unity)

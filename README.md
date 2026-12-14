@@ -257,7 +257,9 @@ the new name.
 ### Scoring a fleet configuration
 
 A **simulation** is one run of the engine, with one seed. A **scoring** runs many simulations of
-one fleet configuration on one mission, each with its own seed, side by side, with no display.
+one fleet configuration on one mission, side by side, with no display. Each simulation runs one
+**scenario**: the wreck somewhere else each time, or no wreck. The scenarios come from the mission
+and the seed, so every fleet is scored on the same ones.
 Each simulation has a **profile**: `demo` for the live demo (1/30 s steps, real time, Unity) and
 `scoring` (1 s steps, as fast as possible). The engine and its rules are the same in both
 ([ADR-0011](docs/adr/0011-model-assumptions-and-scale.md)).
@@ -281,7 +283,8 @@ stops the scoring and names the key.
 | `SWARM_SCORING_FLEET` | `swarm.scoring.fleet` | **required** | Drone models and counts, for example `side-scan-drone:10`; the drone carrier must hold them all |
 | `SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT` | `swarm.scoring.coverage-threshold-percent` | `95` | The share of the search area to cover before saying that the wreck is not there (above 0, up to 100; above 99, also set the stop coverage) |
 | `SWARM_SCORING_STOP_COVERAGE_PERCENT` | `swarm.scoring.stop-coverage-percent` | `99` | The coverage where the search stops; from the coverage threshold up to 100, an error below it |
-| `SWARM_SCORING_SIMULATION_COUNT` | `swarm.scoring.simulation-count` | `300` | Number of simulations |
+| `SWARM_SCORING_NO_WRECK_SHARE_PERCENT` | `swarm.scoring.no-wreck-share-percent` | `20` | The share of the scenarios with no wreck in the search area, from 0 to less than 100: how much you doubt that the wreck is there |
+| `SWARM_SCORING_SIMULATION_COUNT` | `swarm.scoring.simulation-count` | `300` | Number of simulations, one for each scenario; more simulations give a narrower margin of error |
 
 The seed, the loss risk and the Boids weights are the same keys as for the live demo. In each
 simulation the drone carrier launches the drones one by one at the drop point; they dive, search,
@@ -291,8 +294,23 @@ detected, when the stop coverage is reached
 ([ADR-0015](docs/adr/0015-coverage-and-end-of-the-search.md)) or when every drone is back. It
 gives the detection time, the coverage, the drones launched and their hours in the water, and the
 estimated end of the mission, after the last recovery. A fleet that cannot fit in the limit time
-is reported as "not possible". For now the command logs how the simulations ended and a summary;
-the score itself (mission success probability) comes with #82.
+is reported as "not possible".
+
+The command ends with the **score**, the mission success probability. For the mission above:
+
+```
+mission success probability 34.0 % (102/300 scenarios, between 28.9 and 39.5 % at 95 % confidence)
+| wreck found 102/240 | absence shown 0/60, mean coverage 51.9 %
+| estimated time 12.0 h (mean 7.9 h) | drones lost 0.00 | drones launched 10.0 | 80.9 h in the water
+```
+
+- A scenario is a success when the wreck is detected, or when there is none and the coverage
+  reaches its threshold, with the last drone recovered before the limit time.
+- The two values after the score are its margin of error: 300 scenarios do not give an exact
+  probability.
+- The estimated time is the one under which 9 successes out of 10 end. It is the real return of
+  the fleet. When the drones search past the coverage threshold, the line also says how many more
+  hours it took and up to which coverage.
 
 About the seed: the same seed gives the same starting positions and the same random
 choices. The simulation still runs on the real clock (for example the respawn delay

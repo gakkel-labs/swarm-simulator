@@ -3,13 +3,13 @@ package fr.gakkel.swarmsimulator.swarmserver.simulation;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.Agent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
-import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsSearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EndConditions;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LossRiskLevel;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Obstacle;
 import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.BoidsSearchPattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -57,7 +57,7 @@ class SimulationLoopTest {
 
     @Test
     void tick_runAlreadyOver_doesNotStepAgainAndDoesNotThrow() {
-        Simulation simulation = new Simulation(world, (anyDrone, anyWorld) -> Vector3D.ZERO,
+        Simulation simulation = new Simulation(world, anyKnowledge -> Vector3D.ZERO,
                 new Random(1L), LossRiskLevel.NONE, new Random(3L), false,
                 EndConditions.missionEnd(1.0));
         simulation.step(1.0);

@@ -1,23 +1,22 @@
 package fr.gakkel.swarmsimulator.swarmserver.simulation;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.Agent;
-import fr.gakkel.swarmsimulator.swarmserver.domain.AscentDecision;
-import fr.gakkel.swarmsimulator.swarmserver.domain.DropAndRecoveryPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DronePhase;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DropAndRecoveryPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
 import fr.gakkel.swarmsimulator.swarmserver.domain.MovementLimits;
 import fr.gakkel.swarmsimulator.swarmserver.domain.PlannedDrone;
-import fr.gakkel.swarmsimulator.swarmserver.domain.RecoveryQueue;
 import fr.gakkel.swarmsimulator.swarmserver.domain.RecoveryQueue.Surfacing;
+import fr.gakkel.swarmsimulator.swarmserver.domain.RecoveryQueue;
 import fr.gakkel.swarmsimulator.swarmserver.domain.ResourcesUsed;
-import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPattern;
-import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.AscentStarted;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.DroneLaunched;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.DroneSurfaced;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.EndReason;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.OnboardSoftware;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -36,7 +35,8 @@ import java.util.UUID;
  *   <li>it dives straight down to its working depth, at its dive speed;</li>
  *   <li>it searches at that depth: the search pattern only decides the horizontal moves, at its
  *       cruise speed, and it never turns faster than its max turn rate (ADR-0011);</li>
- *   <li>the {@link AscentDecision} sends it back up in time, straight up, at its ascent speed;</li>
+ *   <li>its {@link OnboardSoftware} decides to come back up in time; it goes straight up, at its
+ *       ascent speed;</li>
  *   <li>at the surface it leaves the water and waits for the drone carrier.</li>
  * </ol>
  *
@@ -88,10 +88,7 @@ final class CarrierOperations implements DroneOperations {
     private final Map<UUID, DroneState> byId = new HashMap<>();
     private final DropPoint dropPoint;
     private final int recoveryStations;
-    private final AscentDecision ascentDecision;
     private final List<Surfacing> surfacings = new ArrayList<>();
-    // The searching drones only: what the search pattern sees.
-    private final World searchingWorld;
     private int nextToLaunch;
 
     /**
@@ -99,13 +96,10 @@ final class CarrierOperations implements DroneOperations {
      * @param onBoard          the drones on board, in the same launch order, each with the
      *                         heading it takes when it starts to search
      * @param recoveryStations how many drones the drone carrier recovers at the same time
-     * @param world            the world of the run, for its size
      */
     CarrierOperations(DropAndRecoveryPlan plan, List<WorldFactory.OnBoardDrone> onBoard,
-                      DropPoint dropPoint, int recoveryStations, AscentDecision ascentDecision,
-                      World world) {
+                      DropPoint dropPoint, int recoveryStations) {
         Objects.requireNonNull(plan, "plan");
-        this.searchingWorld = new World(world.searchArea(), world.height());
         Objects.requireNonNull(onBoard, "onBoard");
         if (plan.drones().size() != onBoard.size()) {
             throw new IllegalArgumentException("the plan has " + plan.drones().size()
@@ -113,7 +107,6 @@ final class CarrierOperations implements DroneOperations {
         }
         this.dropPoint = Objects.requireNonNull(dropPoint, "dropPoint");
         this.recoveryStations = recoveryStations;
-        this.ascentDecision = Objects.requireNonNull(ascentDecision, "ascentDecision");
         List<DroneState> states = new ArrayList<>(onBoard.size());
         for (int index = 0; index < onBoard.size(); index++) {
             DroneState state = new DroneState(plan.drones().get(index), onBoard.get(index).agent(),
@@ -124,27 +117,18 @@ final class CarrierOperations implements DroneOperations {
         this.inLaunchOrder = List.copyOf(states);
     }
 
-    // A drone that must come back up stops where it is, diving or searching, and goes up. The
-    // decision looks at the depth the drone would have if it waited one more step: a diving drone
-    // goes on down meanwhile, and would then need longer to come back.
+    // A drone that decides to come back up stops where it is, diving or searching, and goes up.
     @Override
-    public void beforeMove(World world, double nowSeconds, double stepSeconds,
-                           List<SimulationEvent> events) {
+    public void beforeMove(World world, OnboardSoftware onboardSoftware, double nowSeconds,
+                           double stepSeconds, List<SimulationEvent> events) {
         for (DroneState state : inLaunchOrder) {
             if (state.lost || (state.phase != DronePhase.DIVING
                     && state.phase != DronePhase.SEARCHING)) {
                 continue;
             }
             double depthMeters = -state.agent.position().y();
-            if (state.phase == DronePhase.DIVING) {
-                depthMeters = Math.min(depthMeters
-                                + state.movement().diveSpeedMetersPerSecond() * stepSeconds,
-                        state.plan.workingDepthMeters());
-            }
-            if (ascentDecision.mustAscendNow(state.plan, depthMeters, nowSeconds, stepSeconds)) {
-                if (state.phase == DronePhase.SEARCHING) {
-                    searchingWorld.removeAgent(state.agent);
-                }
+            if (onboardSoftware.mustAscendNow(state.plan, depthMeters, nowSeconds,
+                    stepSeconds)) {
                 state.phase = DronePhase.ASCENDING;
                 events.add(new AscentStarted(state.agent.id(), nowSeconds));
             }
@@ -152,24 +136,21 @@ final class CarrierOperations implements DroneOperations {
     }
 
     // The wishes of the searching drones are computed first, from the positions at time t, like
-    // in free flight. The search pattern only sees the searching drones: a drone that dives or
+    // in free flight. A searching drone only knows the searching drones: a drone that dives or
     // comes up has its sonar off and no horizontal speed, so the swarm must not flock with it.
     // The drones move in the sorted order of the world (ADR-0010).
     @Override
-    public void move(World world, SearchPattern searchPattern, double stepSeconds) {
+    public void move(World world, OnboardSoftware onboardSoftware, double stepSeconds) {
         Map<UUID, Vector3D> steers = new HashMap<>();
-        for (Agent agent : List.copyOf(searchingWorld.agents())) {
-            steers.put(agent.id(), Simulation.checkedSteer(searchPattern, agent, searchingWorld));
+        List<Agent> searchingDrones = world.agents().stream().filter(this::canDetect).toList();
+        List<Vector3D> wishes = Simulation.checkedSteers(onboardSoftware, searchingDrones, world);
+        for (int index = 0; index < searchingDrones.size(); index++) {
+            steers.put(searchingDrones.get(index).id(), wishes.get(index));
         }
         for (Agent agent : List.copyOf(world.agents())) {
             DroneState state = byId.get(agent.id());
             switch (state.phase) {
-                case DIVING -> {
-                    dive(state, stepSeconds);
-                    if (state.phase == DronePhase.SEARCHING) {
-                        searchingWorld.addAgent(agent);
-                    }
-                }
+                case DIVING -> dive(state, stepSeconds);
                 case SEARCHING -> search(state, steers.get(agent.id()), stepSeconds, world);
                 case ASCENDING -> ascend(state, stepSeconds);
                 case ON_BOARD, AT_SURFACE -> throw new IllegalStateException(
@@ -224,7 +205,6 @@ final class CarrierOperations implements DroneOperations {
         if (state != null) {
             state.lost = true;
             state.leftWaterAtSeconds = nowSeconds;
-            searchingWorld.removeAgent(agent);
         }
     }
 

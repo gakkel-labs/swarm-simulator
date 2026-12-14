@@ -2,7 +2,6 @@ package fr.gakkel.swarmsimulator.swarmserver.simulation;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.Agent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
-import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsSearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneGroup;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DronePose;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
@@ -14,7 +13,6 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.Obstacle;
 import fr.gakkel.swarmsimulator.swarmserver.domain.PredatorConfig;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Scenario;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
-import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SensorDetection;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
@@ -22,6 +20,8 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.Target;
 import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.BoidsSearchPattern;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.SearchPattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -249,7 +249,7 @@ class SimulationTest {
             World world = new World(100, 100, 50);
             Agent drone = TestDrones.droneAt(new Vector3D(50, -50, 25));
             world.addAgent(drone);
-            SearchPattern alwaysEast = (anyDrone, anyWorld) -> new Vector3D(1, 0, 0);
+            SearchPattern alwaysEast = anyKnowledge -> new Vector3D(1, 0, 0);
             Simulation simulation = new Simulation(world, alwaysEast, new Random(1L));
 
             simulation.step(1.0);
@@ -263,7 +263,7 @@ class SimulationTest {
             Agent drone = TestDrones.droneAt(TestDrones.detectionDrone("slow-drone", 2.0, 10.0),
                     new Vector3D(50, -50, 25));
             world.addAgent(drone);
-            SearchPattern strongEast = (anyDrone, anyWorld) -> new Vector3D(100, 0, 0);
+            SearchPattern strongEast = anyKnowledge -> new Vector3D(100, 0, 0);
             Simulation simulation = new Simulation(world, strongEast, new Random(1L));
 
             simulation.step(1.0);
@@ -276,7 +276,7 @@ class SimulationTest {
             World world = new World(100, 100, 50);
             Agent drone = TestDrones.droneAt(new Vector3D(50, -50, 25));
             world.addAgent(drone);
-            SearchPattern broken = (anyDrone, anyWorld) -> new Vector3D(Double.NaN, 0, 0);
+            SearchPattern broken = anyKnowledge -> new Vector3D(Double.NaN, 0, 0);
             Simulation simulation = new Simulation(world, broken, new Random(1L));
 
             assertThrows(IllegalStateException.class, () -> simulation.step(1.0));
@@ -293,7 +293,7 @@ class SimulationTest {
                     new Vector3D(30, -20, 25));
             world.addAgent(slowDrone);
             world.addAgent(fastDrone);
-            SearchPattern strongEast = (anyDrone, anyWorld) -> new Vector3D(100, 0, 0);
+            SearchPattern strongEast = anyKnowledge -> new Vector3D(100, 0, 0);
             Simulation simulation = new Simulation(world, strongEast, new Random(1L));
 
             simulation.step(1.0);
@@ -458,7 +458,7 @@ class SimulationTest {
         @Test
         void droneLostInTheSameStep_doesNotFindTheTarget() {
             World world = new World(100, 100, 50);
-            SearchPattern standStill = (anyDrone, anyWorld) -> Vector3D.ZERO;
+            SearchPattern standStill = anyKnowledge -> Vector3D.ZERO;
             Simulation simulation = new Simulation(world, standStill, new Random(1L),
                     LossRiskLevel.EXTREME, new Random(3L), true, EndConditions.never());
             Vector3D targetPosition = new Vector3D(50, -50, 25);
@@ -510,7 +510,7 @@ class SimulationTest {
     class TargetDetection {
 
         private static final Vector3D TARGET_POSITION = new Vector3D(50, -50, 25);
-        private static final SearchPattern STAND_STILL = (anyDrone, anyWorld) -> Vector3D.ZERO;
+        private static final SearchPattern STAND_STILL = anyKnowledge -> Vector3D.ZERO;
 
         private World world;
         private Simulation simulation;
@@ -776,7 +776,7 @@ class SimulationTest {
     class Events {
 
         private static final Vector3D TARGET_POSITION = new Vector3D(50, -50, 25);
-        private static final SearchPattern STAND_STILL = (anyDrone, anyWorld) -> Vector3D.ZERO;
+        private static final SearchPattern STAND_STILL = anyKnowledge -> Vector3D.ZERO;
 
         @Test
         void step_nothingHappens_returnsNoEvent() {
@@ -842,7 +842,7 @@ class SimulationTest {
     class EndOfRun {
 
         private static final Vector3D TARGET_POSITION = new Vector3D(50, -50, 25);
-        private static final SearchPattern STAND_STILL = (anyDrone, anyWorld) -> Vector3D.ZERO;
+        private static final SearchPattern STAND_STILL = anyKnowledge -> Vector3D.ZERO;
 
         private World world;
 
@@ -1059,7 +1059,7 @@ class SimulationTest {
             world.setPredator(TestDrones.predatorAt(new Vector3D(10, -50, 25)));
             Agent drone = TestDrones.droneAt(new Vector3D(10.5, -50, 25)); // in the eat radius
             world.addAgent(drone);
-            Simulation simulation = new Simulation(world, (anyDrone, anyWorld) -> Vector3D.ZERO,
+            Simulation simulation = new Simulation(world, anyKnowledge -> Vector3D.ZERO,
                     new Random(1L), LossRiskLevel.NONE, new Random(3L), false,
                     EndConditions.never());
 

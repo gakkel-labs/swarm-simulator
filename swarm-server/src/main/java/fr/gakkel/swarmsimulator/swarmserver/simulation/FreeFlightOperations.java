@@ -3,13 +3,12 @@ package fr.gakkel.swarmsimulator.swarmserver.simulation;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Agent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Obstacle;
 import fr.gakkel.swarmsimulator.swarmserver.domain.ResourcesUsed;
-import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPattern;
-import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.EndReason;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.OnboardSoftware;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,8 +32,8 @@ final class FreeFlightOperations implements DroneOperations {
     private final Map<UUID, Double> headings = new HashMap<>();
 
     @Override
-    public void beforeMove(World world, double nowSeconds, double stepSeconds,
-                           List<SimulationEvent> events) {
+    public void beforeMove(World world, OnboardSoftware onboardSoftware, double nowSeconds,
+                           double stepSeconds, List<SimulationEvent> events) {
         // Nothing to decide: free drones never leave the water on their own.
     }
 
@@ -42,12 +41,9 @@ final class FreeFlightOperations implements DroneOperations {
     // so the order of the drones does not change the forces. A bad force is refused before
     // any drone moves: NaN would pass the speed limit and reach the display.
     @Override
-    public void move(World world, SearchPattern searchPattern, double stepSeconds) {
+    public void move(World world, OnboardSoftware onboardSoftware, double stepSeconds) {
         List<Agent> agents = List.copyOf(world.agents());
-        List<Vector3D> steers = new ArrayList<>(agents.size());
-        for (Agent agent : agents) {
-            steers.add(Simulation.checkedSteer(searchPattern, agent, world));
-        }
+        List<Vector3D> steers = Simulation.checkedSteers(onboardSoftware, agents, world);
         for (int index = 0; index < agents.size(); index++) {
             Agent agent = agents.get(index);
             Vector3D newVelocity = Simulation.clampSpeed(

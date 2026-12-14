@@ -2,10 +2,10 @@ package fr.gakkel.swarmsimulator.swarmserver.simulation;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.Agent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.ResourcesUsed;
-import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPattern;
-import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.EndReason;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.OnboardSoftware;
 
 import java.util.List;
 import java.util.Optional;
@@ -26,15 +26,18 @@ import java.util.OptionalDouble;
  */
 interface DroneOperations {
 
-    /** At the start of a step, before any drone moves: decisions taken at {@code nowSeconds}. */
-    void beforeMove(World world, double nowSeconds, double stepSeconds,
-                    List<SimulationEvent> events);
+    /**
+     * At the start of a step, before any drone moves: the drones that {@code onboardSoftware}
+     * sends back up at {@code nowSeconds}.
+     */
+    void beforeMove(World world, OnboardSoftware onboardSoftware, double nowSeconds,
+                    double stepSeconds, List<SimulationEvent> events);
 
     /**
-     * Moves every drone in the water by {@code stepSeconds}. {@code searchPattern} says where a
+     * Moves every drone in the water by {@code stepSeconds}. {@code onboardSoftware} says where a
      * searching drone wants to go; every wish is computed before any drone moves.
      */
-    void move(World world, SearchPattern searchPattern, double stepSeconds);
+    void move(World world, OnboardSoftware onboardSoftware, double stepSeconds);
 
     /** After the clock advanced to {@code nowSeconds}: drones that leave or enter the water. */
     void afterMove(World world, double nowSeconds, List<SimulationEvent> events);

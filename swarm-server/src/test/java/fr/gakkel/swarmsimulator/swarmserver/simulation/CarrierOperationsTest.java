@@ -7,13 +7,13 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.DropAndRecoveryPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LossRiskLevel;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
-import fr.gakkel.swarmsimulator.swarmserver.domain.PlannedAscent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
-import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.OnboardSoftware;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.PlannedAscent;
 
 import org.junit.jupiter.api.Test;
 
@@ -35,7 +35,7 @@ class CarrierOperationsTest {
             new DroneCarrierSpecification("swarm-carrier", 20, 1, 1);
 
     @Test
-    void move_theSearchPatternOnlySeesTheDronesThatSearch() {
+    void move_aSearchingDroneOnlyKnowsTheDronesThatSearch() {
         // Boids must not flock with a drone that still dives under the drop point: its sonar is
         // off and it has no horizontal speed.
         List<WorldFactory.OnBoardDrone> onBoard = WorldFactory.createDronesOnBoard(
@@ -45,23 +45,23 @@ class CarrierOperationsTest {
                 .map(drone -> drone.agent().specification()).toList(), CARRIER, MISSION);
         World world = new World(MISSION.searchArea(), MISSION.seabedDepthMeters());
         CarrierOperations operations = new CarrierOperations(plan, onBoard, DROP_POINT,
-                CARRIER.recoveryStations(), new PlannedAscent(), world);
-        List<Integer> dronesSeen = new ArrayList<>();
-        SearchPattern recording = (Agent drone, World seen) -> {
-            dronesSeen.add(seen.agentCount());
+                CARRIER.recoveryStations());
+        List<Integer> otherDronesKnown = new ArrayList<>();
+        OnboardSoftware recording = new OnboardSoftware(knowledge -> {
+            otherDronesKnown.add(knowledge.otherDrones().size());
             return Vector3D.ZERO;
-        };
+        }, new PlannedAscent());
         List<SimulationEvent> events = new ArrayList<>();
 
         // Drone 1 is in the water at 120 s and searches from 220 s; drone 2 dives from 240 s.
         for (int second = 0; second < 300; second++) {
-            operations.beforeMove(world, second, 1.0, events);
+            operations.beforeMove(world, recording, second, 1.0, events);
             operations.move(world, recording, 1.0);
             operations.afterMove(world, second + 1, events);
         }
 
         assertThat(world.agentCount()).isEqualTo(2);
-        assertThat(dronesSeen).isNotEmpty().containsOnly(1);
+        assertThat(otherDronesKnown).isNotEmpty().containsOnly(0);
     }
 
     // At 300 s drone 1 searches (from 220 s) and drone 2 dives (from 240 s).
@@ -79,11 +79,13 @@ class CarrierOperationsTest {
                 .map(drone -> drone.agent().specification()).toList(), CARRIER, MISSION);
         World world = new World(MISSION.searchArea(), MISSION.seabedDepthMeters());
         CarrierOperations operations = new CarrierOperations(plan, onBoard, DROP_POINT,
-                CARRIER.recoveryStations(), new PlannedAscent(), world);
+                CARRIER.recoveryStations());
         List<SimulationEvent> events = new ArrayList<>();
+        OnboardSoftware northward =
+                new OnboardSoftware(anyKnowledge -> new Vector3D(0, 0, 1), new PlannedAscent());
         for (int second = 0; second < SECONDS_UNTIL_ONE_SEARCHES_AND_ONE_DIVES; second++) {
-            operations.beforeMove(world, second, 1.0, events);
-            operations.move(world, (drone, seen) -> new Vector3D(0, 0, 1), 1.0);
+            operations.beforeMove(world, northward, second, 1.0, events);
+            operations.move(world, northward, 1.0);
             operations.afterMove(world, second + 1, events);
         }
         return new TwoDrones(operations, onBoard.get(0).agent(), onBoard.get(1));

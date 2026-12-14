@@ -1,37 +1,37 @@
 package fr.gakkel.swarmsimulator.swarmserver.simulation;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.Agent;
-import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsSearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
-import fr.gakkel.swarmsimulator.swarmserver.domain.DropAndRecoveryPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DronePose;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DropAndRecoveryPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EndConditions;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LossRiskLevel;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Obstacle;
-import fr.gakkel.swarmsimulator.swarmserver.domain.PlannedAscent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Predator;
 import fr.gakkel.swarmsimulator.swarmserver.domain.ResourcesUsed;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Scenario;
-import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPattern;
-import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
-import fr.gakkel.swarmsimulator.swarmserver.domain.SearchSensor;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SeabedCoverage;
-import fr.gakkel.swarmsimulator.swarmserver.domain.SensorDetection;
-import fr.gakkel.swarmsimulator.swarmserver.domain.SensorLook;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationClock;
-import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.DroneLost;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.DroneRespawned;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.EndReason;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.LossCause;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.RunEnded;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.TargetDetected;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Target;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.BoidsSearchPattern;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneKnowledge;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.OnboardSoftware;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.PlannedAscent;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.SearchPattern;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.SensorMeasure;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -43,7 +43,6 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Random;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 /**
  * The simulation engine: {@link #step} moves the world forward by a given duration of
@@ -78,11 +77,11 @@ public final class Simulation {
     private record PendingRespawn(Agent agent, double dueAtSeconds) {}
 
     private final World world;
-    private final SearchPattern searchPattern;
+    private final OnboardSoftware onboardSoftware;
     private final Random respawnRandom;
     private final LossRiskLevel lossRisk;
     private final Random lossRandom;
-    private final Random detectionRandom;
+    private final SimulatedSensors simulatedSensors;
     private final boolean respawnEatenDrones;
     private final EndConditions endConditions;
     private final DroneOperations operations;
@@ -91,10 +90,6 @@ public final class Simulation {
     private final SimulationClock clock = new SimulationClock();
     private final List<PendingRespawn> pendingRespawns = new ArrayList<>();
     private final List<UUID> lostDroneIds = new ArrayList<>();
-    // The drones whose search sensor is looking at the wreck now (SensorLook), by drone id.
-    private final Map<UUID, SensorLook> sensorLooks = new HashMap<>();
-    // The wreck these looks are about: a new wreck placed in the live demo starts new looks.
-    private Target lookedAtTarget;
     private RunEnded runEnd;
     private Optional<ThresholdReached> thresholdReached = Optional.empty();
     private OptionalDouble estimatedMissionEnd = OptionalDouble.empty();
@@ -138,11 +133,11 @@ public final class Simulation {
                DroneOperations operations) {
         this.operations = Objects.requireNonNull(operations, "operations");
         this.world = Objects.requireNonNull(world, "world");
-        this.searchPattern = Objects.requireNonNull(searchPattern, "searchPattern");
+        this.onboardSoftware = new OnboardSoftware(searchPattern, new PlannedAscent());
         this.respawnRandom = Objects.requireNonNull(respawnRandom, "respawnRandom");
         this.lossRisk = Objects.requireNonNull(lossRisk, "lossRisk");
         this.lossRandom = Objects.requireNonNull(lossRandom, "lossRandom");
-        this.detectionRandom = Objects.requireNonNull(detectionRandom, "detectionRandom");
+        this.simulatedSensors = new SimulatedSensors(detectionRandom);
         this.respawnEatenDrones = respawnEatenDrones;
         this.endConditions = Objects.requireNonNull(endConditions, "endConditions");
         this.coverage = endConditions instanceof EndConditions.MissionEnd
@@ -192,7 +187,7 @@ public final class Simulation {
         DroneOperations operations;
         if (fleet.droneCarrier().isPresent()) {
             world = new World(mission.searchArea(), mission.seabedDepthMeters());
-            operations = carrierOperations(fleet, mission, endConditions, world,
+            operations = carrierOperations(fleet, mission, endConditions,
                     new Random(masterSeed));
         } else {
             world = WorldFactory.createWorld(fleet.droneGroups(), mission.searchArea(),
@@ -225,7 +220,7 @@ public final class Simulation {
     // The drones wait on board, in the order of the fleet; the plan says when each one is
     // launched and when it must be back at the surface.
     private static CarrierOperations carrierOperations(FleetConfiguration fleet, Mission mission,
-                                                       EndConditions endConditions, World world,
+                                                       EndConditions endConditions,
                                                        Random droneRandom) {
         if (!(endConditions instanceof EndConditions.MissionEnd missionEnd)) {
             throw new IllegalArgumentException(
@@ -252,8 +247,7 @@ public final class Simulation {
             throw new IllegalArgumentException(
                     "the drone carrier cannot run this fleet: " + reason);
         });
-        return new CarrierOperations(plan, onBoard, dropPoint, carrier.recoveryStations(),
-                new PlannedAscent(), world);
+        return new CarrierOperations(plan, onBoard, dropPoint, carrier.recoveryStations());
     }
 
     public World world() {
@@ -350,10 +344,10 @@ public final class Simulation {
             throw new IllegalStateException("the run ended at " + runEnd.atSeconds() + " s");
         }
         List<SimulationEvent> events = new ArrayList<>();
-        operations.beforeMove(world, clock.elapsedSeconds(), stepSeconds, events);
+        operations.beforeMove(world, onboardSoftware, clock.elapsedSeconds(), stepSeconds, events);
         Target target = world.target();
         Map<UUID, Vector3D> positionsBeforeMove = positionsIfNeeded(target);
-        operations.move(world, searchPattern, stepSeconds);
+        operations.move(world, onboardSoftware, stepSeconds);
         clock.advance(stepSeconds);
         operations.afterMove(world, clock.elapsedSeconds(), events);
         loseDronesAtRisk(stepSeconds, events);
@@ -370,16 +364,23 @@ public final class Simulation {
     }
 
     /**
-     * The wish of {@code searchPattern} for {@code agent}, refused when it is not a finite
-     * vector: NaN would pass the speed limit and reach the display.
+     * The wish of {@code onboardSoftware} for each of {@code drones}, in the same order, before
+     * any of them moves. A wish that is not a finite vector is refused: NaN would pass the speed
+     * limit and reach the display.
      */
-    static Vector3D checkedSteer(SearchPattern searchPattern, Agent agent, World world) {
-        Vector3D steer = searchPattern.steer(agent, world);
-        if (!isFinite(steer)) {
-            throw new IllegalStateException("search pattern gave the force " + steer
-                    + " to drone " + agent.id());
+    static List<Vector3D> checkedSteers(OnboardSoftware onboardSoftware, List<Agent> drones,
+                                        World world) {
+        List<DroneKnowledge> knowledge = PerfectKnowledge.ofEach(drones, world);
+        List<Vector3D> steers = new ArrayList<>(drones.size());
+        for (int index = 0; index < drones.size(); index++) {
+            Vector3D steer = onboardSoftware.steer(knowledge.get(index));
+            if (!isFinite(steer)) {
+                throw new IllegalStateException("search pattern gave the force " + steer
+                        + " to drone " + drones.get(index).id());
+            }
+            steers.add(steer);
         }
-        return steer;
+        return steers;
     }
 
     // One draw per drone, in the sorted order of the world, so the same seed loses the same
@@ -437,45 +438,23 @@ public final class Simulation {
         }
     }
 
-    // The search sensor of each drone has a chance to see the wreck in this step
-    // (SensorDetection), and each look of a sensor gives one chance in all (SensorLook). Every
-    // positive chance is drawn from the detection stream, one draw per drone, in the sorted order
-    // of the world (ADR-0010): the same seed finds or misses the wreck at the same time. A drone
-    // that entered the world in this step has no start position: its beam has not moved yet.
+    // The sensors measure, and each drone says if its measure is a contact (#216). Every echo
+    // comes from the wreck for now, so the first contact is the detection, and the next drones
+    // are not asked. The drones come in the sorted order of the world (ADR-0010). A drone that
+    // entered the world in this step has no start position: its beam has not moved yet.
     private void checkTargetDetection(Target target, List<Agent> agents,
                                       Map<UUID, Vector3D> positionsBeforeMove,
                                       List<SimulationEvent> events) {
         if (target == null || target.isFound()) return;
-        if (target != lookedAtTarget) {
-            sensorLooks.clear();
-            lookedAtTarget = target;
-        }
-        // A drone that stopped searching (lost, coming up) ends its look.
-        sensorLooks.keySet().retainAll(agents.stream().map(Agent::id).collect(Collectors.toSet()));
+        simulatedSensors.startStep(target, agents);
         for (Agent agent : agents) {
             Vector3D startPosition = positionsBeforeMove.getOrDefault(agent.id(), agent.position());
             DronePose end = new DronePose(agent.position(), operations.headingOf(agent));
-            SearchSensor sensor = agent.specification().searchSensor();
-            double chanceNow =
-                    SensorDetection.chance(sensor, startPosition, end, target.position());
-            if (chanceNow == 0.0) {
-                if (!SensorDetection.keepsLooking(sensor, end, target.position())) {
-                    sensorLooks.remove(agent.id());
-                }
-                continue;
-            }
-            SensorLook look = sensorLooks.getOrDefault(agent.id(), SensorLook.NONE);
-            double chanceToDraw = look.chanceToDrawNow(chanceNow);
-            // A side-scan pass ends with its draw: the next pass is a look of its own.
-            if (SensorDetection.keepsLooking(sensor, end, target.position())) {
-                sensorLooks.put(agent.id(), look.seeing(chanceNow));
-            } else {
-                sensorLooks.remove(agent.id());
-            }
-            if (chanceToDraw > 0 && detectionRandom.nextDouble() < chanceToDraw) {
+            SensorMeasure measure = simulatedSensors.measure(agent, startPosition, end);
+            if (onboardSoftware.reportsContact(measure)) {
                 target.markFound(agent.id().toString());
                 events.add(new TargetDetected(agent.id(), clock.elapsedSeconds()));
-                break;
+                return;
             }
         }
     }

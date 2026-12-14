@@ -219,6 +219,9 @@ message catalogue).
   search**: the covered seabed is counted on a grid with the detection rule; the coverage
   threshold says if a mission with no wreck succeeds, and the search goes on up to the
   stop coverage while there is time (proposed).
+- [ADR-0016](docs/adr/0016-what-the-engine-knows-and-what-a-drone-knows.md) — **Separate what the
+  engine knows from what a drone knows**: the engine plays the sea and the sonar, the onboard
+  software of each drone decides, and it never knows where the wreck is (proposed).
 
 ### Configuration
 

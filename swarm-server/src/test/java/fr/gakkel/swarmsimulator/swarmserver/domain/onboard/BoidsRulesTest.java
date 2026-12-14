@@ -1,12 +1,16 @@
-package fr.gakkel.swarmsimulator.swarmserver.domain;
+package fr.gakkel.swarmsimulator.swarmserver.domain.onboard;
 
+import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
+import fr.gakkel.swarmsimulator.swarmserver.domain.Motion;
+import fr.gakkel.swarmsimulator.swarmserver.domain.Obstacle;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
+import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Random;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -16,12 +20,16 @@ class BoidsRulesTest {
     private static final BoidsConfig DEFAULT_CONFIG = BoidsConfig.builder().build();
 
     private BoidsRules rules;
-    private Agent agent;
+    private Vector3D dronePosition;
 
     @BeforeEach
     void setUp() {
         rules = new BoidsRules(DEFAULT_CONFIG, new Random(0L));
-        agent = TestDrones.droneAt(new Vector3D(0, 0, 0));
+        dronePosition = new Vector3D(0, 0, 0);
+    }
+
+    private static Motion atRest(Vector3D position) {
+        return new Motion(position, Vector3D.ZERO);
     }
 
     @Nested
@@ -29,21 +37,21 @@ class BoidsRulesTest {
 
         @Test
         void noNeighbors_returnsZero() {
-            assertEquals(Vector3D.ZERO, rules.separation(agent, List.of()));
+            assertEquals(Vector3D.ZERO, rules.separation(dronePosition, List.of()));
         }
 
         @Test
         void coLocatedNeighbor_returnsZero() {
-            var coLocated = TestDrones.droneAt(new Vector3D(0, 0, 0));
+            var coLocated = atRest(new Vector3D(0, 0, 0));
 
-            assertEquals(Vector3D.ZERO, rules.separation(agent, List.of(coLocated)));
+            assertEquals(Vector3D.ZERO, rules.separation(dronePosition, List.of(coLocated)));
         }
 
         @Test
         void oneNeighbor_returnsVectorAwayFromNeighbor() {
-            var neighbor = TestDrones.droneAt(new Vector3D(5, 0, 0));
+            var neighbor = atRest(new Vector3D(5, 0, 0));
 
-            var result = rules.separation(agent, List.of(neighbor));
+            var result = rules.separation(dronePosition, List.of(neighbor));
 
             assertEquals(-1.0, result.x(), DELTA);
             assertEquals(0.0,  result.y(), DELTA);
@@ -52,10 +60,10 @@ class BoidsRulesTest {
 
         @Test
         void twoSymmetricNeighbors_forcesCancel() {
-            var left  = TestDrones.droneAt(new Vector3D(-5, 0, 0));
-            var right = TestDrones.droneAt(new Vector3D( 5, 0, 0));
+            var left  = atRest(new Vector3D(-5, 0, 0));
+            var right = atRest(new Vector3D( 5, 0, 0));
 
-            var result = rules.separation(agent, List.of(left, right));
+            var result = rules.separation(dronePosition, List.of(left, right));
 
             assertEquals(Vector3D.ZERO, result);
         }
@@ -63,11 +71,11 @@ class BoidsRulesTest {
         @Test
         void twoAgentsTooClose_generateOpposingForces() {
             // A at (0,0,0), B at (5,0,0) → A pushed -x, B pushed +x
-            var a = new Agent(UUID.randomUUID(), TestDrones.DEMO_DETECTION_DRONE, new Vector3D(0, 0, 0), Vector3D.ZERO);
-            var b = new Agent(UUID.randomUUID(), TestDrones.DEMO_DETECTION_DRONE, new Vector3D(5, 0, 0), Vector3D.ZERO);
+            var a = new Vector3D(0, 0, 0);
+            var b = new Vector3D(5, 0, 0);
 
-            var forceOnA = rules.separation(a, List.of(b));
-            var forceOnB = rules.separation(b, List.of(a));
+            var forceOnA = rules.separation(a, List.of(atRest(b)));
+            var forceOnB = rules.separation(b, List.of(atRest(a)));
 
             assertEquals(-1.0, forceOnA.x(), DELTA);
             assertEquals( 1.0, forceOnB.x(), DELTA);
@@ -84,10 +92,8 @@ class BoidsRulesTest {
 
         @Test
         void neighborsWithSameVelocity_returnsThatDirection() {
-            var n1 = TestDrones.droneAt(new Vector3D(5, 0, 0));
-            n1.update(n1.position(), new Vector3D(3, 0, 0));
-            var n2 = TestDrones.droneAt(new Vector3D(-5, 0, 0));
-            n2.update(n2.position(), new Vector3D(3, 0, 0));
+            var n1 = new Motion(new Vector3D(5, 0, 0), new Vector3D(3, 0, 0));
+            var n2 = new Motion(new Vector3D(-5, 0, 0), new Vector3D(3, 0, 0));
 
             var result = rules.alignment(List.of(n1, n2));
 
@@ -98,10 +104,8 @@ class BoidsRulesTest {
 
         @Test
         void neighborsWithOppositeVelocities_forcesCancel() {
-            var n1 = TestDrones.droneAt(new Vector3D(5, 0, 0));
-            n1.update(n1.position(), new Vector3D(1, 0, 0));
-            var n2 = TestDrones.droneAt(new Vector3D(-5, 0, 0));
-            n2.update(n2.position(), new Vector3D(-1, 0, 0));
+            var n1 = new Motion(new Vector3D(5, 0, 0), new Vector3D(1, 0, 0));
+            var n2 = new Motion(new Vector3D(-5, 0, 0), new Vector3D(-1, 0, 0));
 
             var result = rules.alignment(List.of(n1, n2));
 
@@ -114,14 +118,14 @@ class BoidsRulesTest {
 
         @Test
         void noNeighbors_returnsZero() {
-            assertEquals(Vector3D.ZERO, rules.cohesion(agent, List.of()));
+            assertEquals(Vector3D.ZERO, rules.cohesion(dronePosition, List.of()));
         }
 
         @Test
         void oneNeighbor_returnsDirectionTowardNeighbor() {
-            var neighbor = TestDrones.droneAt(new Vector3D(10, 0, 0));
+            var neighbor = atRest(new Vector3D(10, 0, 0));
 
-            var result = rules.cohesion(agent, List.of(neighbor));
+            var result = rules.cohesion(dronePosition, List.of(neighbor));
 
             assertEquals(1.0, result.x(), DELTA);
             assertEquals(0.0, result.y(), DELTA);
@@ -130,10 +134,10 @@ class BoidsRulesTest {
 
         @Test
         void twoNeighbors_returnsDirectionTowardCentroid() {
-            var n1 = TestDrones.droneAt(new Vector3D(4, 0, 0));
-            var n2 = TestDrones.droneAt(new Vector3D(6, 0, 0));
+            var n1 = atRest(new Vector3D(4, 0, 0));
+            var n2 = atRest(new Vector3D(6, 0, 0));
 
-            var result = rules.cohesion(agent, List.of(n1, n2));
+            var result = rules.cohesion(dronePosition, List.of(n1, n2));
 
             assertEquals(1.0, result.x(), DELTA);
             assertEquals(0.0, result.y(), DELTA);
@@ -144,10 +148,10 @@ class BoidsRulesTest {
         void threeAgentsInLine_outerAgentPulledTowardSwarmCenter() {
             // agent A at (0,0,0), neighbours B(10,0,0) and C(20,0,0)
             // centroid of neighbours = (15,0,0) → cohesion force points +x
-            var b = TestDrones.droneAt(new Vector3D(10, 0, 0));
-            var c = TestDrones.droneAt(new Vector3D(20, 0, 0));
+            var b = atRest(new Vector3D(10, 0, 0));
+            var c = atRest(new Vector3D(20, 0, 0));
 
-            var result = rules.cohesion(agent, List.of(b, c));
+            var result = rules.cohesion(dronePosition, List.of(b, c));
 
             assertEquals(1.0, result.x(), DELTA);
             assertEquals(0.0, result.y(), DELTA);
@@ -162,10 +166,10 @@ class BoidsRulesTest {
         void onlySeparationActive_equalsWeightedSeparation() {
             var config = BoidsConfig.builder().separationWeight(2.0).alignmentWeight(0.0).cohesionWeight(0.0).boundaryRepulsionWeight(0.0).build();
             var separationOnlyRules = new BoidsRules(config, new Random(0L));
-            var neighbor = TestDrones.droneAt(new Vector3D(5, 0, 0));
+            var neighbor = atRest(new Vector3D(5, 0, 0));
 
-            var steer = separationOnlyRules.steer(agent, List.of(neighbor));
-            var expected = separationOnlyRules.separation(agent, List.of(neighbor)).scale(2.0);
+            var steer = separationOnlyRules.steer(dronePosition, List.of(neighbor));
+            var expected = separationOnlyRules.separation(dronePosition, List.of(neighbor)).scale(2.0);
 
             assertEquals(expected.x(), steer.x(), DELTA);
             assertEquals(expected.y(), steer.y(), DELTA);
@@ -183,10 +187,9 @@ class BoidsRulesTest {
                     .separationWeight(1.8).alignmentWeight(1.5).cohesionWeight(1.5)
                     .boundaryRepulsionWeight(0.0).build();
             var fixedRules = new BoidsRules(config, new Random(0L));
-            var neighbor = TestDrones.droneAt(new Vector3D(5, 0, 0));
-            neighbor.update(neighbor.position(), new Vector3D(0, 1, 0));
+            var neighbor = new Motion(new Vector3D(5, 0, 0), new Vector3D(0, 1, 0));
 
-            var steer = fixedRules.steer(agent, List.of(neighbor));
+            var steer = fixedRules.steer(dronePosition, List.of(neighbor));
 
             assertEquals(-0.3, steer.x(), DELTA);
             assertEquals( 1.5, steer.y(), DELTA);
@@ -197,22 +200,19 @@ class BoidsRulesTest {
     @Nested
     class BoundaryRepulsion {
 
-        // world is recreated per test — no shared mutable state between sibling tests
-        private World world;
-
-        @org.junit.jupiter.api.BeforeEach
-        void setUp() { world = new World(100, 100, 50); }
+        private static final SearchArea SEARCH_AREA = new SearchArea(100, 50);
+        private static final double SEABED_DEPTH = 100;
 
         @Test
         void farFromWalls_returnsZero() {
-            var a = new Agent(UUID.randomUUID(), TestDrones.DEMO_DETECTION_DRONE, new Vector3D(50, -50, 25), Vector3D.ZERO);
-            assertEquals(Vector3D.ZERO, rules.boundaryRepulsion(a, world));
+            var position = new Vector3D(50, -50, 25);
+            assertEquals(Vector3D.ZERO, rules.boundaryRepulsion(position, SEARCH_AREA, SEABED_DEPTH));
         }
 
         @Test
         void nearXMinWall_forcePushesPositiveX() {
-            var a = new Agent(UUID.randomUUID(), TestDrones.DEMO_DETECTION_DRONE, new Vector3D(5, -50, 25), Vector3D.ZERO);
-            var force = rules.boundaryRepulsion(a, world);
+            var position = new Vector3D(5, -50, 25);
+            var force = rules.boundaryRepulsion(position, SEARCH_AREA, SEABED_DEPTH);
             assertTrue(force.x() > 0, "force should push away from x=0 wall");
             assertEquals(0.0, force.y(), DELTA);
             assertEquals(0.0, force.z(), DELTA);
@@ -220,25 +220,24 @@ class BoidsRulesTest {
 
         @Test
         void atExactRadiusBoundary_returnsZero() {
-            var a = new Agent(UUID.randomUUID(), TestDrones.DEMO_DETECTION_DRONE,
-                    new Vector3D(DEFAULT_CONFIG.boundaryRepulsionRadius(), -50, 25), Vector3D.ZERO);
-            assertEquals(Vector3D.ZERO, rules.boundaryRepulsion(a, world));
+            var position = new Vector3D(DEFAULT_CONFIG.boundaryRepulsionRadius(), -50, 25);
+            assertEquals(Vector3D.ZERO, rules.boundaryRepulsion(position, SEARCH_AREA, SEABED_DEPTH));
         }
 
         @Test
         void nearXMaxWall_forcePushesNegativeX_andYZAreZero() {
-            var a = new Agent(UUID.randomUUID(), TestDrones.DEMO_DETECTION_DRONE, new Vector3D(95, -50, 25), Vector3D.ZERO);
-            var force = rules.boundaryRepulsion(a, world);
+            var position = new Vector3D(95, -50, 25);
+            var force = rules.boundaryRepulsion(position, SEARCH_AREA, SEABED_DEPTH);
             assertTrue(force.x() < 0, "force should push away from x=width wall");
             assertEquals(0.0, force.y(), DELTA);
             assertEquals(0.0, force.z(), DELTA);
         }
 
-        // The world's Y axis goes from -height (seabed) to 0 (surface), see World.isInBounds.
+        // The Y axis goes from the seabed (negative) to 0 at the surface (ADR-0007).
         @Test
         void nearSurface_forcePushesDown() {
-            var a = new Agent(UUID.randomUUID(), TestDrones.DEMO_DETECTION_DRONE, new Vector3D(50, -5, 25), Vector3D.ZERO);
-            var force = rules.boundaryRepulsion(a, world);
+            var position = new Vector3D(50, -5, 25);
+            var force = rules.boundaryRepulsion(position, SEARCH_AREA, SEABED_DEPTH);
             assertTrue(force.y() < 0, "force should push away from the surface (y = 0)");
             assertEquals(0.0, force.x(), DELTA);
             assertEquals(0.0, force.z(), DELTA);
@@ -246,8 +245,8 @@ class BoidsRulesTest {
 
         @Test
         void nearSeabed_forcePushesUp() {
-            var a = new Agent(UUID.randomUUID(), TestDrones.DEMO_DETECTION_DRONE, new Vector3D(50, -95, 25), Vector3D.ZERO);
-            var force = rules.boundaryRepulsion(a, world);
+            var position = new Vector3D(50, -95, 25);
+            var force = rules.boundaryRepulsion(position, SEARCH_AREA, SEABED_DEPTH);
             assertTrue(force.y() > 0, "force should push away from the seabed (y = -height)");
             assertEquals(0.0, force.x(), DELTA);
             assertEquals(0.0, force.z(), DELTA);
@@ -259,7 +258,7 @@ class BoidsRulesTest {
 
         @Test
         void emptyObstacles_returnsZero() {
-            assertEquals(Vector3D.ZERO, rules.obstacleAvoidance(agent, List.of()));
+            assertEquals(Vector3D.ZERO, rules.obstacleAvoidance(dronePosition, List.of()));
         }
 
         @Test
@@ -267,7 +266,7 @@ class BoidsRulesTest {
             // avoidanceRadius=8, obstacle r=2 at (20,0,0), agent at (0,0,0) → gap=18 > 8 → no force
             var obstacle = new Obstacle(new Vector3D(20, 0, 0), 2.0);
 
-            assertEquals(Vector3D.ZERO, rules.obstacleAvoidance(agent, List.of(obstacle)));
+            assertEquals(Vector3D.ZERO, rules.obstacleAvoidance(dronePosition, List.of(obstacle)));
         }
 
         @Test
@@ -275,7 +274,7 @@ class BoidsRulesTest {
             // obstacle r=2 at (5,0,0), agent at (0,0,0): gap=3, force points in -x direction
             var obstacle = new Obstacle(new Vector3D(5, 0, 0), 2.0);
 
-            var force = rules.obstacleAvoidance(agent, List.of(obstacle));
+            var force = rules.obstacleAvoidance(dronePosition, List.of(obstacle));
 
             assertTrue(force.x() < 0, "force should push agent away from obstacle along -x");
             assertEquals(0.0, force.y(), DELTA);
@@ -285,14 +284,14 @@ class BoidsRulesTest {
         @Test
         void closerAgentReceivesStrongerForce() {
             // obstacle r=2 at x=10 → surface at x=8 (left side)
-            // farAgent at x=4 → 4u from the surface; nearAgent at x=7 → 1u from the surface
+            // farPosition at x=4 → 4u from the surface; nearPosition at x=7 → 1u from the surface
             // "far"/"near" labels refer to distance from the OBSTACLE SURFACE, not from the origin
             var obstacle = new Obstacle(new Vector3D(10, 0, 0), 2.0);
-            var farAgent  = new Agent(UUID.randomUUID(), TestDrones.DEMO_DETECTION_DRONE, new Vector3D(4, 0, 0), Vector3D.ZERO);
-            var nearAgent = new Agent(UUID.randomUUID(), TestDrones.DEMO_DETECTION_DRONE, new Vector3D(7, 0, 0), Vector3D.ZERO);
+            var farPosition = new Vector3D(4, 0, 0);
+            var nearPosition = new Vector3D(7, 0, 0);
 
-            double farMag  = rules.obstacleAvoidance(farAgent,  List.of(obstacle)).magnitude();
-            double nearMag = rules.obstacleAvoidance(nearAgent, List.of(obstacle)).magnitude();
+            double farMag  = rules.obstacleAvoidance(farPosition,  List.of(obstacle)).magnitude();
+            double nearMag = rules.obstacleAvoidance(nearPosition, List.of(obstacle)).magnitude();
 
             assertTrue(nearMag > farMag,
                     "agent closer to obstacle must receive stronger force (near=" + nearMag + " far=" + farMag + ")");
@@ -302,9 +301,9 @@ class BoidsRulesTest {
         void atSurface_strengthIsOne() {
             // obstacle r=2 at (5,0,0), agent at (3,0,0) → distance=2, gap=0, t=0, exp(0)=1.0
             var obstacle = new Obstacle(new Vector3D(5, 0, 0), 2.0);
-            var surfaceAgent = new Agent(UUID.randomUUID(), TestDrones.DEMO_DETECTION_DRONE, new Vector3D(3, 0, 0), Vector3D.ZERO);
+            var surfacePosition = new Vector3D(3, 0, 0);
 
-            var force = rules.obstacleAvoidance(surfaceAgent, List.of(obstacle));
+            var force = rules.obstacleAvoidance(surfacePosition, List.of(obstacle));
 
             assertEquals(1.0, force.magnitude(), DELTA);
             assertEquals(-1.0, force.x(), DELTA);
@@ -314,9 +313,9 @@ class BoidsRulesTest {
         void agentInsideObstacle_strengthSaturatesToOne() {
             // obstacle r=5 at (10,0,0), agent at (12,0,0) → distance=2, gap=-3 → t=max(-3,0)/8=0, strength=1
             var obstacle = new Obstacle(new Vector3D(10, 0, 0), 5.0);
-            var insideAgent = new Agent(UUID.randomUUID(), TestDrones.DEMO_DETECTION_DRONE, new Vector3D(12, 0, 0), Vector3D.ZERO);
+            var insidePosition = new Vector3D(12, 0, 0);
 
-            var force = rules.obstacleAvoidance(insideAgent, List.of(obstacle));
+            var force = rules.obstacleAvoidance(insidePosition, List.of(obstacle));
 
             assertEquals(1.0, force.magnitude(), DELTA);
             assertTrue(force.x() > 0, "agent inside obstacle should be pushed outward along +x");
@@ -327,7 +326,7 @@ class BoidsRulesTest {
             // degenerate: no defined direction, skip rather than NaN
             var obstacle = new Obstacle(new Vector3D(0, 0, 0), 2.0);
 
-            assertEquals(Vector3D.ZERO, rules.obstacleAvoidance(agent, List.of(obstacle)));
+            assertEquals(Vector3D.ZERO, rules.obstacleAvoidance(dronePosition, List.of(obstacle)));
         }
 
         @Test
@@ -335,7 +334,7 @@ class BoidsRulesTest {
             var left  = new Obstacle(new Vector3D(-5, 0, 0), 1.0);
             var right = new Obstacle(new Vector3D( 5, 0, 0), 1.0);
 
-            var force = rules.obstacleAvoidance(agent, List.of(left, right));
+            var force = rules.obstacleAvoidance(dronePosition, List.of(left, right));
 
             assertEquals(0.0, force.x(), DELTA);
             assertEquals(0.0, force.y(), DELTA);
@@ -344,16 +343,16 @@ class BoidsRulesTest {
     }
 
     @Nested
-    class PredatorFlee {
+    class ThreatFlee {
 
         @Test
         void whenAgentInRange_returnsRepulsionVector() {
-            var agent    = TestDrones.droneAt(new Vector3D(5, 0, 0));
-            var predator = TestDrones.predatorAt(Vector3D.ZERO);
+            var position = new Vector3D(5, 0, 0);
+            var threat = Vector3D.ZERO;
 
-            var result = rules.predatorFlee(agent, predator);
+            var result = rules.threatFlee(position, threat);
 
-            assertTrue(result.x() > 0, "repulsion should point away from predator (x+)");
+            assertTrue(result.x() > 0, "repulsion should point away from the threat (x+)");
             assertEquals(0.0, result.y(), DELTA);
             assertEquals(0.0, result.z(), DELTA);
         }
@@ -362,20 +361,20 @@ class BoidsRulesTest {
         void whenAgentOutsideFleeRadius_returnsZero() {
             var config = BoidsConfig.builder().threatFleeRadius(15.0).build();
             var localRules = new BoidsRules(config, new Random(0L));
-            var agent    = TestDrones.droneAt(new Vector3D(20, 0, 0));
-            var predator = TestDrones.predatorAt(Vector3D.ZERO);
+            var position = new Vector3D(20, 0, 0);
+            var threat = Vector3D.ZERO;
 
-            var result = localRules.predatorFlee(agent, predator);
+            var result = localRules.threatFlee(position, threat);
 
             assertEquals(Vector3D.ZERO, result);
         }
 
         @Test
-        void coLocatedWithPredator_returnsZero() {
-            var agent    = TestDrones.droneAt(Vector3D.ZERO);
-            var predator = TestDrones.predatorAt(Vector3D.ZERO);
+        void coLocatedWithThreat_returnsZero() {
+            var position = Vector3D.ZERO;
+            var threat = Vector3D.ZERO;
 
-            var result = rules.predatorFlee(agent, predator);
+            var result = rules.threatFlee(position, threat);
 
             assertEquals(Vector3D.ZERO, result);
         }

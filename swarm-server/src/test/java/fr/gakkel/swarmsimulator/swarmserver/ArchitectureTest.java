@@ -1,5 +1,6 @@
 package fr.gakkel.swarmsimulator.swarmserver;
 
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
@@ -13,6 +14,16 @@ import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.junit.ArchTests;
 import com.tngtech.archunit.lang.ArchRule;
+import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
+import fr.gakkel.swarmsimulator.swarmserver.domain.Motion;
+import fr.gakkel.swarmsimulator.swarmserver.domain.MovementLimits;
+import fr.gakkel.swarmsimulator.swarmserver.domain.Obstacle;
+import fr.gakkel.swarmsimulator.swarmserver.domain.PlannedDrone;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
+import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.AscentDecision;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.SearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.simulation.SimulationLoop;
 import java.time.Clock;
 import java.util.Collections;
@@ -39,6 +50,7 @@ import java.util.random.RandomGenerator;
 class ArchitectureTest {
 
     private static final String DOMAIN = "..swarmserver.domain..";
+    private static final String ONBOARD = "..swarmserver.domain.onboard..";
     private static final String SIMULATION = "..swarmserver.simulation..";
     private static final String SERVER = "..swarmserver.server..";
     private static final String CONFIG = "..swarmserver.config..";
@@ -94,6 +106,23 @@ class ArchitectureTest {
                     access -> access.getTargetOwner().isEquivalentTo(Math.class)
                             && NON_EXACT_MATH_FUNCTIONS.contains(access.getName()));
 
+    /**
+     * What the software of a drone may use (#216, ADR-0016): its own package, plain Java, and the
+     * few domain classes that tell nothing about the simulated world. A list of what is allowed,
+     * not of what is forbidden: a new class of the engine is forbidden from its first day. Add a
+     * class here only if a real drone has this information on board. Checked by
+     * {@link OnboardRulesTest}.
+     */
+    static final DescribedPredicate<JavaClass> ON_BOARD_A_DRONE =
+            JavaClass.Predicates.resideInAnyPackage(ONBOARD, "java..")
+                    .or(JavaClass.Predicates.belongToAnyOf(
+                            Vector3D.class, Motion.class, SearchArea.class, Obstacle.class,
+                            BoidsConfig.class,
+                            // The plan from the drone carrier, and the drone's own data sheet.
+                            PlannedDrone.class, DroneSpecification.class,
+                            MovementLimits.class))
+                    .as("are on board a drone");
+
     private static boolean isUnseededRandom(JavaAccess<?> access) {
         JavaClass owner = access.getTargetOwner();
         String name = access.getName();
@@ -135,6 +164,9 @@ class ArchitectureTest {
     static final ArchTests domain = ArchTests.in(DomainRules.class);
 
     @ArchTest
+    static final ArchTests onboard = ArchTests.in(OnboardRules.class);
+
+    @ArchTest
     static final ArchTests engine = ArchTests.in(EngineRules.class);
 
     @ArchTest
@@ -159,6 +191,24 @@ class ArchitectureTest {
                 noClasses().that().resideInAPackage(DOMAIN)
                         .should().dependOnClassesThat()
                         .resideInAnyPackage(SIMULATION, EVALUATION, SERVER, CONFIG, SCORING);
+    }
+
+    /**
+     * A drone decides only from what a real drone knows (#216, ADR-0016): never from the wreck,
+     * the true positions or the simulated world.
+     */
+    static final class OnboardRules {
+
+        @ArchTest
+        static final ArchRule onboard_software_uses_only_what_a_drone_has =
+                classes().that().resideInAPackage(ONBOARD)
+                        .should().onlyDependOnClassesThat(ON_BOARD_A_DRONE);
+
+        @ArchTest
+        static final ArchRule search_patterns_and_ascent_decisions_are_on_board =
+                classes().that().areAssignableTo(SearchPattern.class)
+                        .or().areAssignableTo(AscentDecision.class)
+                        .should().resideInAPackage(ONBOARD);
     }
 
     /** The engine (domain and simulation) runs alone: no adapter, framework or thread. */

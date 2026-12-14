@@ -1,4 +1,6 @@
-package fr.gakkel.swarmsimulator.swarmserver.domain;
+package fr.gakkel.swarmsimulator.swarmserver.domain.onboard;
+
+import fr.gakkel.swarmsimulator.swarmserver.domain.PlannedDrone;
 
 /**
  * The ascent decision of Step 2 (ADR-0014): a drone comes back up just in time to be at the

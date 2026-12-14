@@ -10,7 +10,6 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LossRiskLevel;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Obstacle;
-import fr.gakkel.swarmsimulator.swarmserver.domain.PlannedAscent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Predator;
 import fr.gakkel.swarmsimulator.swarmserver.domain.ResourcesUsed;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Scenario;
@@ -30,6 +29,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.World;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.BoidsSearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneKnowledge;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.OnboardSoftware;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.PlannedAscent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.SearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.SensorMeasure;
 
@@ -133,7 +133,7 @@ public final class Simulation {
                DroneOperations operations) {
         this.operations = Objects.requireNonNull(operations, "operations");
         this.world = Objects.requireNonNull(world, "world");
-        this.onboardSoftware = new OnboardSoftware(searchPattern);
+        this.onboardSoftware = new OnboardSoftware(searchPattern, new PlannedAscent());
         this.respawnRandom = Objects.requireNonNull(respawnRandom, "respawnRandom");
         this.lossRisk = Objects.requireNonNull(lossRisk, "lossRisk");
         this.lossRandom = Objects.requireNonNull(lossRandom, "lossRandom");
@@ -247,8 +247,7 @@ public final class Simulation {
             throw new IllegalArgumentException(
                     "the drone carrier cannot run this fleet: " + reason);
         });
-        return new CarrierOperations(plan, onBoard, dropPoint, carrier.recoveryStations(),
-                new PlannedAscent());
+        return new CarrierOperations(plan, onBoard, dropPoint, carrier.recoveryStations());
     }
 
     public World world() {
@@ -345,7 +344,7 @@ public final class Simulation {
             throw new IllegalStateException("the run ended at " + runEnd.atSeconds() + " s");
         }
         List<SimulationEvent> events = new ArrayList<>();
-        operations.beforeMove(world, clock.elapsedSeconds(), stepSeconds, events);
+        operations.beforeMove(world, onboardSoftware, clock.elapsedSeconds(), stepSeconds, events);
         Target target = world.target();
         Map<UUID, Vector3D> positionsBeforeMove = positionsIfNeeded(target);
         operations.move(world, onboardSoftware, stepSeconds);

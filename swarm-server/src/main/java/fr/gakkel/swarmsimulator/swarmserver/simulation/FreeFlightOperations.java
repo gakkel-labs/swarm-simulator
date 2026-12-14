@@ -32,8 +32,8 @@ final class FreeFlightOperations implements DroneOperations {
     private final Map<UUID, Double> headings = new HashMap<>();
 
     @Override
-    public void beforeMove(World world, double nowSeconds, double stepSeconds,
-                           List<SimulationEvent> events) {
+    public void beforeMove(World world, OnboardSoftware onboardSoftware, double nowSeconds,
+                           double stepSeconds, List<SimulationEvent> events) {
         // Nothing to decide: free drones never leave the water on their own.
     }
 

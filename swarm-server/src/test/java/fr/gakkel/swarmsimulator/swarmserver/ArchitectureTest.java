@@ -15,10 +15,14 @@ import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.junit.ArchTests;
 import com.tngtech.archunit.lang.ArchRule;
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Motion;
+import fr.gakkel.swarmsimulator.swarmserver.domain.MovementLimits;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Obstacle;
+import fr.gakkel.swarmsimulator.swarmserver.domain.PlannedDrone;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.AscentDecision;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.SearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.simulation.SimulationLoop;
 import java.time.Clock;
@@ -113,7 +117,10 @@ class ArchitectureTest {
             JavaClass.Predicates.resideInAnyPackage(ONBOARD, "java..")
                     .or(JavaClass.Predicates.belongToAnyOf(
                             Vector3D.class, Motion.class, SearchArea.class, Obstacle.class,
-                            BoidsConfig.class))
+                            BoidsConfig.class,
+                            // The plan from the drone carrier, and the drone's own data sheet.
+                            PlannedDrone.class, DroneSpecification.class,
+                            MovementLimits.class))
                     .as("are on board a drone");
 
     private static boolean isUnseededRandom(JavaAccess<?> access) {
@@ -198,8 +205,9 @@ class ArchitectureTest {
                         .should().onlyDependOnClassesThat(ON_BOARD_A_DRONE);
 
         @ArchTest
-        static final ArchRule search_patterns_are_on_board =
+        static final ArchRule search_patterns_and_ascent_decisions_are_on_board =
                 classes().that().areAssignableTo(SearchPattern.class)
+                        .or().areAssignableTo(AscentDecision.class)
                         .should().resideInAPackage(ONBOARD);
     }
 

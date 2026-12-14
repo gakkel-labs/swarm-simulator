@@ -1,5 +1,6 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain.onboard;
 
+import fr.gakkel.swarmsimulator.swarmserver.domain.PlannedDrone;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 
 import java.util.Objects;
@@ -15,9 +16,11 @@ import java.util.Objects;
 public final class OnboardSoftware {
 
     private final SearchPattern searchPattern;
+    private final AscentDecision ascentDecision;
 
-    public OnboardSoftware(SearchPattern searchPattern) {
+    public OnboardSoftware(SearchPattern searchPattern, AscentDecision ascentDecision) {
         this.searchPattern = Objects.requireNonNull(searchPattern, "searchPattern");
+        this.ascentDecision = Objects.requireNonNull(ascentDecision, "ascentDecision");
     }
 
     /** Where the drone wants to go while it searches, as a steering force. */
@@ -31,5 +34,15 @@ public final class OnboardSoftware {
      */
     public boolean reportsContact(SensorMeasure measure) {
         return measure == SensorMeasure.ECHO;
+    }
+
+    /**
+     * True when the drone starts its ascent now. It uses its {@code plan}, given by the drone
+     * carrier before the launch, its clock and its depth, read from its pressure sensor.
+     * {@code stepSeconds} is the time until the engine asks again.
+     */
+    public boolean mustAscendNow(PlannedDrone plan, double depthMeters, double nowSeconds,
+                                 double stepSeconds) {
+        return ascentDecision.mustAscendNow(plan, depthMeters, nowSeconds, stepSeconds);
     }
 }

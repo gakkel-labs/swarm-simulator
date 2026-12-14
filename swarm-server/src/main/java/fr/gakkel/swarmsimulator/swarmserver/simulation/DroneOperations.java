@@ -26,9 +26,12 @@ import java.util.OptionalDouble;
  */
 interface DroneOperations {
 
-    /** At the start of a step, before any drone moves: decisions taken at {@code nowSeconds}. */
-    void beforeMove(World world, double nowSeconds, double stepSeconds,
-                    List<SimulationEvent> events);
+    /**
+     * At the start of a step, before any drone moves: the drones that {@code onboardSoftware}
+     * sends back up at {@code nowSeconds}.
+     */
+    void beforeMove(World world, OnboardSoftware onboardSoftware, double nowSeconds,
+                    double stepSeconds, List<SimulationEvent> events);
 
     /**
      * Moves every drone in the water by {@code stepSeconds}. {@code onboardSoftware} says where a

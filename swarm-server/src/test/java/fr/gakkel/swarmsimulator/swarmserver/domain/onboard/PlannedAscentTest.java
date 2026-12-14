@@ -1,5 +1,7 @@
-package fr.gakkel.swarmsimulator.swarmserver.domain;
+package fr.gakkel.swarmsimulator.swarmserver.domain.onboard;
 
+import fr.gakkel.swarmsimulator.swarmserver.domain.PlannedDrone;
+import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;

@@ -1,7 +1,6 @@
 package fr.gakkel.swarmsimulator.swarmserver.simulation;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.Agent;
-import fr.gakkel.swarmsimulator.swarmserver.domain.AscentDecision;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DronePhase;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropAndRecoveryPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
@@ -36,7 +35,8 @@ import java.util.UUID;
  *   <li>it dives straight down to its working depth, at its dive speed;</li>
  *   <li>it searches at that depth: the search pattern only decides the horizontal moves, at its
  *       cruise speed, and it never turns faster than its max turn rate (ADR-0011);</li>
- *   <li>the {@link AscentDecision} sends it back up in time, straight up, at its ascent speed;</li>
+ *   <li>its {@link OnboardSoftware} decides to come back up in time; it goes straight up, at its
+ *       ascent speed;</li>
  *   <li>at the surface it leaves the water and waits for the drone carrier.</li>
  * </ol>
  *
@@ -88,7 +88,6 @@ final class CarrierOperations implements DroneOperations {
     private final Map<UUID, DroneState> byId = new HashMap<>();
     private final DropPoint dropPoint;
     private final int recoveryStations;
-    private final AscentDecision ascentDecision;
     private final List<Surfacing> surfacings = new ArrayList<>();
     private int nextToLaunch;
 
@@ -99,7 +98,7 @@ final class CarrierOperations implements DroneOperations {
      * @param recoveryStations how many drones the drone carrier recovers at the same time
      */
     CarrierOperations(DropAndRecoveryPlan plan, List<WorldFactory.OnBoardDrone> onBoard,
-                      DropPoint dropPoint, int recoveryStations, AscentDecision ascentDecision) {
+                      DropPoint dropPoint, int recoveryStations) {
         Objects.requireNonNull(plan, "plan");
         Objects.requireNonNull(onBoard, "onBoard");
         if (plan.drones().size() != onBoard.size()) {
@@ -108,7 +107,6 @@ final class CarrierOperations implements DroneOperations {
         }
         this.dropPoint = Objects.requireNonNull(dropPoint, "dropPoint");
         this.recoveryStations = recoveryStations;
-        this.ascentDecision = Objects.requireNonNull(ascentDecision, "ascentDecision");
         List<DroneState> states = new ArrayList<>(onBoard.size());
         for (int index = 0; index < onBoard.size(); index++) {
             DroneState state = new DroneState(plan.drones().get(index), onBoard.get(index).agent(),
@@ -123,8 +121,8 @@ final class CarrierOperations implements DroneOperations {
     // decision looks at the depth the drone would have if it waited one more step: a diving drone
     // goes on down meanwhile, and would then need longer to come back.
     @Override
-    public void beforeMove(World world, double nowSeconds, double stepSeconds,
-                           List<SimulationEvent> events) {
+    public void beforeMove(World world, OnboardSoftware onboardSoftware, double nowSeconds,
+                           double stepSeconds, List<SimulationEvent> events) {
         for (DroneState state : inLaunchOrder) {
             if (state.lost || (state.phase != DronePhase.DIVING
                     && state.phase != DronePhase.SEARCHING)) {
@@ -136,7 +134,8 @@ final class CarrierOperations implements DroneOperations {
                                 + state.movement().diveSpeedMetersPerSecond() * stepSeconds,
                         state.plan.workingDepthMeters());
             }
-            if (ascentDecision.mustAscendNow(state.plan, depthMeters, nowSeconds, stepSeconds)) {
+            if (onboardSoftware.mustAscendNow(state.plan, depthMeters, nowSeconds,
+                    stepSeconds)) {
                 state.phase = DronePhase.ASCENDING;
                 events.add(new AscentStarted(state.agent.id(), nowSeconds));
             }

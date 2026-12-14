@@ -3,7 +3,9 @@ package fr.gakkel.swarmsimulator.swarmserver.domain.onboard;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.Motion;
+import fr.gakkel.swarmsimulator.swarmserver.domain.PlannedDrone;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
+import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import java.util.List;
 import java.util.Optional;
@@ -16,11 +18,21 @@ class OnboardSoftwareTest {
             new SearchArea(100, 50), 100, List.of(), Optional.empty());
 
     private final OnboardSoftware software =
-            new OnboardSoftware(knowledge -> knowledge.estimatedPosition().scale(2));
+            new OnboardSoftware(knowledge -> knowledge.estimatedPosition().scale(2),
+                    (drone, depthMeters, nowSeconds, stepSeconds) -> nowSeconds > 100);
 
     @Test
     void steer_followsTheSearchPattern() {
         assertThat(software.steer(KNOWLEDGE)).isEqualTo(new Vector3D(100, -100, 50));
+    }
+
+    @Test
+    void mustAscendNow_followsTheAscentDecision() {
+        PlannedDrone plan = new PlannedDrone(0, TestDrones.scoringDetectionDrone(), 0, 120,
+                10_000, 985);
+
+        assertThat(software.mustAscendNow(plan, 985, 100, 1.0)).isFalse();
+        assertThat(software.mustAscendNow(plan, 985, 101, 1.0)).isTrue();
     }
 
     @Test

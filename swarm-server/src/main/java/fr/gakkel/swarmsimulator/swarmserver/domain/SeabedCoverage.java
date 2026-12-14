@@ -68,11 +68,11 @@ public final class SeabedCoverage {
         int lastColumn = Math.min(columnCount - 1, (int) ((east + reachMeters) / cellWidthMeters));
         int firstRow = Math.max(0, (int) ((north - reachMeters) / cellLengthMeters));
         int lastRow = Math.min(rowCount - 1, (int) ((north + reachMeters) / cellLengthMeters));
+        SensorSweep sweep = new SensorSweep(sensor, startPosition, end);
         for (int row = firstRow; row <= lastRow; row++) {
             for (int column = firstColumn; column <= lastColumn; column++) {
                 int cell = row * columnCount + column;
-                if (!coveredCells.get(cell) && SensorDetection.chance(
-                        sensor, startPosition, end, centerOf(column, row)) > 0) {
+                if (!coveredCells.get(cell) && sweep.chanceAt(centerOf(column, row)) > 0) {
                     coveredCells.set(cell);
                     coveredCount++;
                 }

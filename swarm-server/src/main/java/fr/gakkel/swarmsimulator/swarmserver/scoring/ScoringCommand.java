@@ -4,6 +4,7 @@ import fr.gakkel.swarmsimulator.swarmserver.config.JsonDroneCatalogRepository;
 import fr.gakkel.swarmsimulator.swarmserver.config.ScoringSettings;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.EndReason;
 import fr.gakkel.swarmsimulator.swarmserver.evaluation.ScenarioSet;
 import fr.gakkel.swarmsimulator.swarmserver.evaluation.Score;
@@ -42,11 +43,13 @@ public final class ScoringCommand {
                 settings.simulationCount(), settings.seed());
         Scoring scoring = new Scoring(fleet, settings.mission(), scenarioSet);
         int threadCount = ParallelScoring.defaultThreadCount();
-        LOG.info("Scoring - {} simulations, {} with no wreck | {} drones | drone carrier {}"
+        LOG.info("Scoring - {} simulations, {} with no wreck | {} drones | search pattern {}"
+                        + " | drone carrier {}"
                         + " | search area {} ({} km2) | seabed {} m | drop point {} | step {} s"
                         + " | limit time {} h | coverage threshold {} %, stop at {} %"
                         + " | {} threads | seed {}",
                 scenarioSet.size(), scenarioSet.noWreckCount(), fleet.droneCount(),
+                describe(fleet.searchPattern()),
                 settings.droneCarrierModel(),
                 settings.mission().searchArea(),
                 format(settings.mission().searchArea().areaSquareKilometers()),
@@ -87,6 +90,15 @@ public final class ScoringCommand {
             counts.merge(result.end().reason(), 1L, Long::sum);
         }
         return counts;
+    }
+
+    private static String describe(SearchPatternSettings searchPattern) {
+        return switch (searchPattern) {
+            case SearchPatternSettings.Boids boids -> "Boids";
+            case SearchPatternSettings.Lawnmower lawnmower -> "lawnmower (lines "
+                    + format(lawnmower.lineSpacing().withinPairMeters()) + " m, then "
+                    + format(lawnmower.lineSpacing().betweenPairsMeters()) + " m apart)";
+        };
     }
 
     private static String format(double value) {

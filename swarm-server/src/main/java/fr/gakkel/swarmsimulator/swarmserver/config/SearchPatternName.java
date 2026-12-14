@@ -1,0 +1,26 @@
+package fr.gakkel.swarmsimulator.swarmserver.config;
+
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.stream.Collectors;
+
+/** The search patterns a setting can ask for, by their names in the configuration. */
+public enum SearchPatternName {
+    BOIDS,
+    LAWNMOWER;
+
+    String inSettings() {
+        return name().toLowerCase(Locale.ROOT);
+    }
+
+    /** @throws IllegalArgumentException when {@code value} is no search pattern, with the list */
+    static SearchPatternName fromSetting(String value) {
+        return Arrays.stream(values())
+                .filter(pattern -> pattern.inSettings().equalsIgnoreCase(value.trim()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("unknown search pattern '" + value
+                        + "', expected one of: " + Arrays.stream(values())
+                                .map(SearchPatternName::inSettings)
+                                .collect(Collectors.joining(", "))));
+    }
+}

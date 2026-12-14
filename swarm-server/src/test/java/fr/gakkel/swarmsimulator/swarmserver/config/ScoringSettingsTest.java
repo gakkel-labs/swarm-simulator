@@ -1,5 +1,6 @@
 package fr.gakkel.swarmsimulator.swarmserver.config;
 
+import fr.gakkel.swarmsimulator.swarmserver.domain.CoverageGoals;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
@@ -75,7 +76,8 @@ class ScoringSettingsTest {
 
         @Test
         void noThreshold_takesTheDefaultOf95Percent() {
-            assertThat(load(requiredKeys()).mission().coverageThresholdPercent()).isEqualTo(95.0);
+            assertThat(load(requiredKeys()).mission().coverageGoals().thresholdPercent())
+                    .isEqualTo(95.0);
         }
 
         @Test
@@ -83,7 +85,7 @@ class ScoringSettingsTest {
             Map<String, String> env = requiredKeys();
             env.put("SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT", "80");
 
-            assertThat(load(env).mission().coverageThresholdPercent()).isEqualTo(80.0);
+            assertThat(load(env).mission().coverageGoals().thresholdPercent()).isEqualTo(80.0);
         }
 
         @Test
@@ -93,7 +95,7 @@ class ScoringSettingsTest {
 
             ScoringSettings settings = ScoringSettings.load(requiredKeys(), props);
 
-            assertThat(settings.mission().coverageThresholdPercent()).isEqualTo(90.0);
+            assertThat(settings.mission().coverageGoals().thresholdPercent()).isEqualTo(90.0);
         }
 
         @ParameterizedTest
@@ -105,6 +107,60 @@ class ScoringSettingsTest {
             assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT")
                     .hasMessageContaining(threshold);
+        }
+    }
+
+    @Nested
+    class StopCoverage {
+
+        @Test
+        void noStopCoverage_takesTheDefaultOf99Percent() {
+            assertThat(load(requiredKeys()).mission().coverageGoals().stopPercent())
+                    .isEqualTo(99.0);
+        }
+
+        @Test
+        void stopCoverageOfTheOperator_isTheOneOfTheMission() {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_STOP_COVERAGE_PERCENT", "97.5");
+
+            assertThat(load(env).mission().coverageGoals()).isEqualTo(new CoverageGoals(95, 97.5));
+        }
+
+        @Test
+        void stopCoverageInThePropertiesFile_isTheOneOfTheMission() {
+            Properties props = new Properties();
+            props.setProperty("swarm.scoring.stop-coverage-percent", "100");
+
+            ScoringSettings settings = ScoringSettings.load(requiredKeys(), props);
+
+            assertThat(settings.mission().coverageGoals().stopPercent()).isEqualTo(100.0);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"0", "-1", "120", "NaN"})
+        void stopCoverageOutOfRange_throwsNamingTheKeyAndTheValue(String stopCoverage) {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_STOP_COVERAGE_PERCENT", stopCoverage);
+
+            assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("SWARM_SCORING_STOP_COVERAGE_PERCENT")
+                    .hasMessageContaining(stopCoverage);
+        }
+
+        @Test
+        void thresholdAboveTheDefaultStopCoverage_throwsNamingBothKeys() {
+            // Never corrected in silence: the operator must set both.
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT", "99.5");
+
+            assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT")
+                    .hasMessageContaining("swarm.scoring.coverage-threshold-percent")
+                    .hasMessageContaining("SWARM_SCORING_STOP_COVERAGE_PERCENT")
+                    .hasMessageContaining("swarm.scoring.stop-coverage-percent")
+                    .hasMessageContaining(
+                            "stop coverage 99.0 % is lower than the coverage threshold 99.5 %");
         }
     }
 

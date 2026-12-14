@@ -119,9 +119,10 @@ near a drone: would the sensor have had a chance to see a wreck lying there? If 
 covered, once and for all. The nadir gap is not covered until another pass sees it.
 
 The coverage is the share of covered cells. It uses the shape of the sensor but draws nothing at
-random: a covered cell can still hide a wreck that the draw missed. A run ends when the coverage
-reaches the threshold of the mission, 95% by default
-([ADR-0015](adr/0015-coverage-and-end-on-the-threshold.md)).
+random: a covered cell can still hide a wreck that the draw missed. When the coverage reaches
+the threshold of the mission, 95% by default, the operator can say that the wreck is not here. The
+drones still go on searching while there is time, up to the **stop coverage**, 99% by default
+([ADR-0015](adr/0015-coverage-and-end-of-the-search.md)).
 
 ## 5. What the model leaves out
 

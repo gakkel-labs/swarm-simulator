@@ -96,6 +96,7 @@ public final class Simulation {
     // The wreck these looks are about: a new wreck placed in the live demo starts new looks.
     private Target lookedAtTarget;
     private RunEnded runEnd;
+    private Optional<ThresholdReached> thresholdReached = Optional.empty();
     private OptionalDouble estimatedMissionEnd = OptionalDouble.empty();
     private Optional<ResourcesUsed> resourcesUsed = Optional.empty();
 
@@ -170,7 +171,7 @@ public final class Simulation {
      * @param scenario the wreck, placed at time 0 (or no wreck), and the master seed
      * @throws IllegalArgumentException if the wreck is outside the search area, if a mission
      *                                  run (end conditions {@code missionEnd}) has demo options
-     *                                  or another coverage threshold than the mission,
+     *                                  or other coverage goals than the mission,
      *                                  or if a fleet with a drone carrier lacks a mission run,
      *                                  a drop point or a limit time, or does not fit in it
      */
@@ -181,10 +182,10 @@ public final class Simulation {
                     "a mission run has no demo option (predator, respawn), got " + demo);
         }
         if (endConditions instanceof EndConditions.MissionEnd missionEnd
-                && missionEnd.coverageThresholdPercent() != mission.coverageThresholdPercent()) {
-            throw new IllegalArgumentException("the run ends at "
-                    + missionEnd.coverageThresholdPercent() + " % of coverage, but the coverage"
-                    + " threshold of the mission is " + mission.coverageThresholdPercent() + " %");
+                && !missionEnd.coverageGoals().equals(mission.coverageGoals())) {
+            throw new IllegalArgumentException("the coverage goals of the run are "
+                    + missionEnd.coverageGoals() + ", but the mission has "
+                    + mission.coverageGoals());
         }
         long masterSeed = scenario.seed();
         World world;
@@ -289,7 +290,8 @@ public final class Simulation {
             events.addAll(step(stepSeconds));
         }
         return new SimulationResult(runEnd, events, world.target() != null,
-                coveragePercent().orElseThrow(), estimatedMissionEnd, resourcesUsed);
+                coveragePercent().orElseThrow(), thresholdReached, estimatedMissionEnd,
+                resourcesUsed);
     }
 
     /** True once the run has ended: no more step is allowed. */
@@ -319,6 +321,14 @@ public final class Simulation {
         return coverage.isPresent()
                 ? OptionalDouble.of(coverage.get().percent())
                 : OptionalDouble.empty();
+    }
+
+    /**
+     * When the coverage reached the threshold of the mission, within its limit time (#217), or
+     * empty if it has not. The run goes on after it.
+     */
+    public Optional<ThresholdReached> thresholdReached() {
+        return thresholdReached;
     }
 
     /**
@@ -496,9 +506,9 @@ public final class Simulation {
     }
 
     // A wreck found within the limit time wins over the other reasons of the same step: the
-    // mission succeeded. Then comes the coverage threshold. A step that goes past the limit time
-    // is a failure, even if the wreck is seen or the threshold reached in it: the engine cannot
-    // tell when, inside the step, it happened.
+    // mission succeeded. Then comes the stop coverage. What happens in a step that goes past
+    // the limit time does not count, neither a wreck seen nor a coverage reached: the engine
+    // cannot tell when, inside the step, it happened. A threshold reached earlier still counts.
     private Optional<EndReason> missionEndReason(EndConditions.MissionEnd missionEnd,
                                                  List<SimulationEvent> events) {
         double limitTimeSeconds = missionEnd.limitTimeSeconds();
@@ -507,13 +517,16 @@ public final class Simulation {
         boolean targetDetected = events.stream()
                 .anyMatch(event -> event instanceof TargetDetected);
         boolean withinLimitTime = elapsedSeconds <= limitTimeSeconds + toleranceSeconds;
+        if (withinLimitTime) {
+            noteThresholdReached(missionEnd.coverageGoals().thresholdPercent());
+        }
         if (targetDetected && withinLimitTime) {
             return Optional.of(EndReason.TARGET_DETECTED);
         }
-        boolean coverageReached = coverage.isPresent()
-                && coverage.get().hasReached(missionEnd.coverageThresholdPercent());
-        if (coverageReached && withinLimitTime) {
-            return Optional.of(EndReason.COVERAGE_REACHED);
+        boolean stopCoverageReached = coverage.isPresent()
+                && coverage.get().hasReached(missionEnd.coverageGoals().stopPercent());
+        if (stopCoverageReached && withinLimitTime) {
+            return Optional.of(EndReason.STOP_COVERAGE_REACHED);
         }
         if (elapsedSeconds >= limitTimeSeconds - toleranceSeconds) {
             return Optional.of(EndReason.LIMIT_TIME_REACHED);
@@ -522,6 +535,15 @@ public final class Simulation {
             return operations.endWhenNoDroneSearches(world);
         }
         return Optional.empty();
+    }
+
+    private void noteThresholdReached(double thresholdPercent) {
+        if (thresholdReached.isEmpty() && coverage.isPresent()
+                && coverage.get().hasReached(thresholdPercent)) {
+            double nowSeconds = clock.elapsedSeconds();
+            thresholdReached = Optional.of(new ThresholdReached(nowSeconds,
+                    operations.estimatedMissionEnd(world, nowSeconds)));
+        }
     }
 
     private void respawn(Agent agent) {

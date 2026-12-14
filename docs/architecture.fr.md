@@ -101,7 +101,7 @@ Le même moteur tourne de deux façons ([ADR-0013](adr/0013-simulation-events-an
 | | Démo en direct (Unity), profil `demo` | Simulation de scoring (score, optimiseur), profil `scoring` |
 |---|---|---|
 | Épave | posée par un clic, pendant le run | fixée par le `Scenario`, ou aucune |
-| Fin | jamais (`EndConditions.never()`) | épave détectée, seuil de couverture atteint ([ADR-0015](adr/0015-coverage-and-end-on-the-threshold.fr.md)), temps limite atteint, ou plus aucun drone |
+| Fin | jamais (`EndConditions.never()`) | épave détectée, couverture d'arrêt atteinte ([ADR-0015](adr/0015-coverage-and-end-of-the-search.fr.md)), temps limite atteint, ou plus aucun drone |
 | Options de démo | prédateur, réapparition et trois obstacles (`DemoOptions` lu dans les réglages) | aucune (`DemoOptions.none()`) : fond plat et dégagé |
 | Diagnostics d'essaim, CSV | dans `SimulationLoop` | pas lancés |
 

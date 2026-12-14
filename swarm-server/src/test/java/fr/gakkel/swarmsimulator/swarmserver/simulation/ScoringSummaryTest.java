@@ -22,6 +22,9 @@ import static org.assertj.core.api.Assertions.within;
 
 class ScoringSummaryTest {
 
+    private static final ScoringSummary.Threshold NO_THRESHOLD = new ScoringSummary.Threshold(
+            0, 0, OptionalDouble.empty(), OptionalDouble.empty());
+
     private static SimulationResult result(EndReason reason, double endSeconds, int lostDrones) {
         List<SimulationEvent> events = new ArrayList<>();
         for (int lost = 0; lost < lostDrones; lost++) {
@@ -29,8 +32,8 @@ class ScoringSummaryTest {
         }
         RunEnded end = new RunEnded(reason, endSeconds);
         events.add(end);
-        return new SimulationResult(end, events, true, 0, OptionalDouble.empty(),
-                Optional.empty());
+        return new SimulationResult(end, events, true, 0, Optional.empty(),
+                OptionalDouble.empty(), Optional.empty());
     }
 
     @Test
@@ -70,7 +73,10 @@ class ScoringSummaryTest {
 
         assertThat(summary.describe()).isEqualTo("wreck detected 1/4 (25.0 %) | not detected 3 "
                 + "(75.0 %) | mean detection time 1.0 h | drones lost 0.25 per simulation"
-                + " | mean mission time - | mean coverage 0.0 % | drones launched -"
+                + " | mean mission time - | mean coverage 0.0 %"
+                + " | coverage threshold reached 0/3 with no detection, mean time -"
+                + " (mission could end at -)"
+                + " | drones launched -"
                 + " | - in the water");
     }
 
@@ -80,9 +86,9 @@ class ScoringSummaryTest {
         RunEnded detected = new RunEnded(EndReason.TARGET_DETECTED, 3600);
         RunEnded allBack = new RunEnded(EndReason.ALL_DRONES_BACK, 30000);
         List<SimulationResult> results = List.of(
-                new SimulationResult(detected, List.of(detected), true, 30,
+                new SimulationResult(detected, List.of(detected), true, 30, Optional.empty(),
                         OptionalDouble.of(7200), Optional.of(new ResourcesUsed(2, 4.0))),
-                new SimulationResult(allBack, List.of(allBack), true, 50,
+                new SimulationResult(allBack, List.of(allBack), true, 50, Optional.empty(),
                         OptionalDouble.of(36000), Optional.of(new ResourcesUsed(3, 24.0))));
 
         ScoringSummary summary = ScoringSummary.of(results);
@@ -92,7 +98,10 @@ class ScoringSummaryTest {
         assertThat(summary.meanDronesLaunched()).hasValue(2.5);
         assertThat(summary.meanHoursInWater()).hasValue(14.0);
         assertThat(summary.describe()).endsWith(
-                "| mean coverage 40.0 % | drones launched 2.5 | 14.0 h in the water");
+                "| mean coverage 40.0 %"
+                        + " | coverage threshold reached 0/1 with no detection, mean time -"
+                        + " (mission could end at -) | drones launched 2.5"
+                        + " | 14.0 h in the water");
         assertThat(summary.describe()).contains("| mean mission time 6.0 h |");
     }
 
@@ -120,7 +129,51 @@ class ScoringSummaryTest {
                                           OptionalDouble meanMissionTimeSeconds) {
         return new ScoringSummary(simulationCount, detectedCount, meanDetectionTimeSeconds,
                 meanLostDrones, meanMissionTimeSeconds, OptionalDouble.of(50),
-                OptionalDouble.empty(), OptionalDouble.empty());
+                NO_THRESHOLD, OptionalDouble.empty(), OptionalDouble.empty());
+    }
+
+    @Test
+    void of_thresholdReachedInSomeRuns_averagesItsTimeOverTheseRuns() {
+        List<SimulationResult> results = List.of(
+                resultWithThreshold(Optional.of(
+                        new ThresholdReached(7200, OptionalDouble.of(10800)))),
+                resultWithThreshold(Optional.of(
+                        new ThresholdReached(14400, OptionalDouble.of(18000)))),
+                resultWithThreshold(Optional.empty()));
+
+        ScoringSummary summary = ScoringSummary.of(results);
+
+        assertThat(summary.threshold().reachedCount()).isEqualTo(2);
+        assertThat(summary.threshold().meanTimeSeconds()).hasValue(10800.0);
+        assertThat(summary.threshold().meanMissionTimeSeconds()).hasValue(14400.0);
+        assertThat(summary.describe()).contains(
+                "| coverage threshold reached 2/3 with no detection,"
+                + " mean time 3.0 h (mission could end at 4.0 h) |");
+    }
+
+    @Test
+    void of_wreckDetected_leavesTheRunOutOfTheThreshold() {
+        // A detection stops the run, most often before the threshold: counted as "not reached",
+        // it would make the best fleets look slow.
+        RunEnded detected = new RunEnded(EndReason.TARGET_DETECTED, 9000);
+        List<SimulationResult> results = List.of(
+                new SimulationResult(detected, List.of(detected), true, 96,
+                        Optional.of(new ThresholdReached(8000, OptionalDouble.of(9999))),
+                        OptionalDouble.of(10800), Optional.empty()),
+                resultWithThreshold(Optional.of(
+                        new ThresholdReached(7200, OptionalDouble.of(10800)))));
+
+        ScoringSummary.Threshold threshold = ScoringSummary.of(results).threshold();
+
+        assertThat(threshold.reachedCount()).isEqualTo(1);
+        assertThat(threshold.undetectedCount()).isEqualTo(1);
+        assertThat(threshold.meanTimeSeconds()).hasValue(7200.0);
+    }
+
+    private static SimulationResult resultWithThreshold(Optional<ThresholdReached> threshold) {
+        RunEnded allBack = new RunEnded(EndReason.ALL_DRONES_BACK, 36000);
+        return new SimulationResult(allBack, List.of(allBack), false, 96, threshold,
+                OptionalDouble.of(39600), Optional.empty());
     }
 
     @Test
@@ -129,6 +182,7 @@ class ScoringSummaryTest {
                 List.of(SimulationResult.configurationNotPossible(false)));
 
         assertThat(summary.meanCoveragePercent()).isEmpty();
+        assertThat(summary.threshold().undetectedCount()).isZero();
         assertThat(summary.describe()).contains("| mean coverage - |");
     }
 
@@ -158,7 +212,7 @@ class ScoringSummaryTest {
     void constructor_impossibleCoverage_throwsIllegalArgumentException(double coveragePercent) {
         assertThatThrownBy(() -> new ScoringSummary(1, 0, OptionalDouble.empty(), 0,
                 OptionalDouble.empty(), OptionalDouble.of(coveragePercent),
-                OptionalDouble.empty(), OptionalDouble.empty()))
+                NO_THRESHOLD, OptionalDouble.empty(), OptionalDouble.empty()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("coverage");
     }

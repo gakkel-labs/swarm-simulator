@@ -19,40 +19,55 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class SimulationResultTest {
 
     private static SimulationResult result(EndReason reason, boolean wreckPresent,
-                                           double coveragePercent) {
+                                           double coveragePercent, boolean thresholdReached) {
         RunEnded end = new RunEnded(reason, 3600);
         return new SimulationResult(end, List.of(end), wreckPresent, coveragePercent,
+                thresholdReached
+                        ? Optional.of(new ThresholdReached(1800, OptionalDouble.empty()))
+                        : Optional.empty(),
                 OptionalDouble.empty(), Optional.empty());
     }
 
     @Test
     void isSuccess_wreckDetected_isTrue() {
-        assertThat(result(EndReason.TARGET_DETECTED, true, 40).isSuccess()).isTrue();
+        assertThat(result(EndReason.TARGET_DETECTED, true, 40, false).isSuccess()).isTrue();
+    }
+
+    @ParameterizedTest
+    @EnumSource(names = {"STOP_COVERAGE_REACHED", "LIMIT_TIME_REACHED", "NO_DRONE_LEFT",
+        "ALL_DRONES_BACK"})
+    void isSuccess_noWreckAndThresholdReached_isTrue(EndReason reason) {
+        assertThat(result(reason, false, 97, true).isSuccess()).isTrue();
     }
 
     @Test
-    void isSuccess_noWreckAndCoverageReached_isTrue() {
-        assertThat(result(EndReason.COVERAGE_REACHED, false, 95).isSuccess()).isTrue();
+    void isSuccess_configurationNotPossible_isFalse() {
+        assertThat(SimulationResult.configurationNotPossible(false).isSuccess()).isFalse();
+        assertThat(result(EndReason.CONFIGURATION_NOT_POSSIBLE, false, 97, true).isSuccess())
+                .isFalse();
     }
 
-    @Test
-    void isSuccess_wreckMissedAndCoverageReached_isFalse() {
+    @ParameterizedTest
+    @EnumSource(names = {"STOP_COVERAGE_REACHED", "LIMIT_TIME_REACHED", "NO_DRONE_LEFT",
+        "ALL_DRONES_BACK"})
+    void isSuccess_wreckMissedAndThresholdReached_isFalse(EndReason reason) {
         // The operator concludes "no wreck here" and is wrong.
-        assertThat(result(EndReason.COVERAGE_REACHED, true, 95).isSuccess()).isFalse();
+        assertThat(result(reason, true, 100, true).isSuccess()).isFalse();
     }
 
     @ParameterizedTest
     @EnumSource(names = {"LIMIT_TIME_REACHED", "NO_DRONE_LEFT", "ALL_DRONES_BACK",
         "CONFIGURATION_NOT_POSSIBLE"})
-    void isSuccess_anyOtherEnd_isFalse(EndReason reason) {
-        assertThat(result(reason, true, 50).isSuccess()).isFalse();
-        assertThat(result(reason, false, 50).isSuccess()).isFalse();
+    void isSuccess_thresholdNotReached_isFalse(EndReason reason) {
+        assertThat(result(reason, true, 50, false).isSuccess()).isFalse();
+        assertThat(result(reason, false, 50, false).isSuccess()).isFalse();
     }
 
     @ParameterizedTest
     @ValueSource(doubles = {-0.1, 100.1, Double.NaN})
     void constructor_impossibleCoverage_throwsIllegalArgumentException(double coveragePercent) {
-        assertThatThrownBy(() -> result(EndReason.ALL_DRONES_BACK, false, coveragePercent))
+        assertThatThrownBy(() -> result(EndReason.ALL_DRONES_BACK, false, coveragePercent,
+                false))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("coverage");
     }

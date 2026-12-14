@@ -68,7 +68,7 @@ More about the user: [`persona-operateur.md`](persona-operateur.md).
 |------|------------|:-----------:|
 | **Search area** | The part of the sea to search, often 50 to 100 km². | ✅ (*world*) |
 | **Search pattern** | The way the drones move to cover the search area. It is a setting of the fleet configuration. Patterns planned for step 2: **lawnmower** (parallel lines), **Boids** (free flocking), **lawnmower + Boids**, **ant colony** (drones avoid places already searched) and **ant colony + Boids**. Today only Boids exists. | ✅ (`SearchPattern`, `BoidsSearchPattern`) |
-| **Coverage** | The part of the search area already searched. The goal is no gaps and no overlaps. The simulation counts the seabed that went through the useful band of a search sensor at least once ([ADR-0015](../adr/0015-coverage-and-end-on-the-threshold.md)). | ✅ (`SeabedCoverage`) |
+| **Coverage** | The part of the search area already searched. The goal is no gaps and no overlaps. The simulation counts the seabed that went through the useful band of a search sensor at least once ([ADR-0015](../adr/0015-coverage-and-end-of-the-search.md)). | ✅ (`SeabedCoverage`) |
 | **Target** | In the simulation, the object to find (the "wreck"). In the live demo the operator places it with a click in the viewer; in a batch run the scenario sets it at the start, or there is none. | ✅ |
 | **Contact** | Something a drone has detected and that could be the target. A contact must be checked. Status: *to review*, *confirmed*, *dismissed*. | 🔜 |
 | **Detection** | The moment the search sensor of a drone "sees" the target: its beam passes over the target, or the target comes into its fan, and the detection chance is drawn (#179). | ✅ (`SensorDetection`) |
@@ -93,7 +93,8 @@ More about the user: [`persona-operateur.md`](persona-operateur.md).
 | **Share of no-wreck scenarios** | The share of the scenario set where the wreck is not in the search area. The operator sets it in the mission, depending on their doubt (20% by default). | 🔜 |
 | **Limit time** | The time when the mission must be over, from the first launch to the last recovery (drone energy, weather). Set by the operator in the mission. Going over it is a failure. | ✅ (`Mission.limitTime`, `EndConditions`) |
 | **Estimated time** | The expected duration of a mission: the time under which 9 successful scenarios out of 10 end. Going over it makes the mission late, not failed. | 🔜 |
-| **Coverage threshold** | The coverage to reach to show that the wreck is not in the search area. Chosen by the operator (95% by default). A simulation stops there, even if the wreck was missed. | ✅ (`Mission.coverageThresholdPercent`) |
+| **Coverage threshold** | The coverage to reach to show that the wreck is not in the search area. Chosen by the operator (95% by default). It is the least for a success: the drones go on searching up to the stop coverage, while there is time. | ✅ (`CoverageGoals.thresholdPercent`) |
+| **Stop coverage** | The coverage where the search stops and the drones come back up. Chosen by the operator (99% by default), from the coverage threshold up to 100%. | ✅ (`CoverageGoals.stopPercent`) |
 | **Resources used** | What a fleet used during a mission: the drones launched and their hours in the water, all drones together. Energy comes later (#197). | ✅ (`ResourcesUsed`) |
 
 ### Diagram: swath, nadir and line spacing

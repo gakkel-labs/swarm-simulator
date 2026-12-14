@@ -55,10 +55,7 @@ public record Mission(SearchArea searchArea, double seabedDepthMeters, LossRiskL
                 throw new IllegalArgumentException("limit time must be positive, got " + limit);
             }
         });
-        if (!(coverageThresholdPercent > 0) || coverageThresholdPercent > FULL_COVERAGE_PERCENT) {
-            throw new IllegalArgumentException("coverage threshold must be above 0 and up to 100 %,"
-                    + " got " + coverageThresholdPercent);
-        }
+        requireCoverageThreshold(coverageThresholdPercent);
     }
 
     /** A mission with the default coverage threshold. */
@@ -66,6 +63,15 @@ public record Mission(SearchArea searchArea, double seabedDepthMeters, LossRiskL
                    Optional<DropPoint> dropPoint, Optional<Duration> limitTime) {
         this(searchArea, seabedDepthMeters, lossRisk, dropPoint, limitTime,
                 DEFAULT_COVERAGE_THRESHOLD_PERCENT);
+    }
+
+    /** Above 0 and up to 100: the rule of every coverage threshold of the domain. */
+    static void requireCoverageThreshold(double percent) {
+        // "!(x > 0)" also rejects NaN, which fails every comparison.
+        if (!(percent > 0) || percent > FULL_COVERAGE_PERCENT) {
+            throw new IllegalArgumentException(
+                    "coverage threshold must be above 0 and up to 100 %, got " + percent);
+        }
     }
 
     /** A mission of the live demo: no drone carrier, so no drop point, and no limit time. */

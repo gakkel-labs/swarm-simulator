@@ -28,10 +28,7 @@ public sealed interface EndConditions {
                 throw new IllegalArgumentException(
                         "limit time must be positive and finite, got " + limitTimeSeconds);
             }
-            if (!(coverageThresholdPercent > 0) || coverageThresholdPercent > 100) {
-                throw new IllegalArgumentException("coverage threshold must be above 0 and up to"
-                        + " 100 %, got " + coverageThresholdPercent);
-            }
+            Mission.requireCoverageThreshold(coverageThresholdPercent);
         }
     }
 

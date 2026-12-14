@@ -26,6 +26,8 @@ import java.util.OptionalDouble;
  * @param wreckPresent               whether the scenario had a wreck in the search area
  * @param coveragePercent            the share of the search area covered at the end, from 0 to
  *                                   100 (#133)
+ * @param thresholdReached           when the coverage reached the threshold of the mission
+ *                                   (#217), or empty if it never did
  * @param estimatedMissionEndSeconds when the drone carrier has recovered the last drone, in
  *                                   seconds of simulation time, or empty for a run without drone
  *                                   carrier
@@ -34,6 +36,7 @@ import java.util.OptionalDouble;
  */
 public record SimulationResult(RunEnded end, List<SimulationEvent> events,
                                boolean wreckPresent, double coveragePercent,
+                               Optional<ThresholdReached> thresholdReached,
                                OptionalDouble estimatedMissionEndSeconds,
                                Optional<ResourcesUsed> resourcesUsed) {
 
@@ -41,6 +44,7 @@ public record SimulationResult(RunEnded end, List<SimulationEvent> events,
         Objects.requireNonNull(end, "end");
         events = List.copyOf(Objects.requireNonNull(events, "events"));
         requireCoverage(coveragePercent);
+        Objects.requireNonNull(thresholdReached, "thresholdReached");
         Objects.requireNonNull(estimatedMissionEndSeconds, "estimatedMissionEndSeconds");
         Objects.requireNonNull(resourcesUsed, "resourcesUsed");
     }
@@ -51,8 +55,8 @@ public record SimulationResult(RunEnded end, List<SimulationEvent> events,
      */
     public static SimulationResult configurationNotPossible(boolean wreckPresent) {
         RunEnded end = new RunEnded(EndReason.CONFIGURATION_NOT_POSSIBLE, 0);
-        return new SimulationResult(end, List.of(end), wreckPresent, 0, OptionalDouble.empty(),
-                Optional.empty());
+        return new SimulationResult(end, List.of(end), wreckPresent, 0, Optional.empty(),
+                OptionalDouble.empty(), Optional.empty());
     }
 
     /** From 0 to 100: the rule of the coverage of one run and of a mean coverage. */
@@ -65,16 +69,13 @@ public record SimulationResult(RunEnded end, List<SimulationEvent> events,
 
     /**
      * Whether the scenario is a success (problem sheet, section 4): the wreck was detected, or
-     * there was none and the coverage reached its threshold. A threshold reached with a wreck in
-     * the search area is a failure: the operator concludes that it is not there, and is wrong.
+     * there was none and the coverage reached its threshold. A wreck in the search area that was
+     * never detected is a failure, even with the whole area covered: the operator concludes that
+     * it is not there, and is wrong.
      */
     public boolean isSuccess() {
-        return switch (end.reason()) {
-            case TARGET_DETECTED -> true;
-            case COVERAGE_REACHED -> !wreckPresent;
-            case LIMIT_TIME_REACHED, NO_DRONE_LEFT, ALL_DRONES_BACK,
-                    CONFIGURATION_NOT_POSSIBLE -> false;
-        };
+        return wreckDetectedAtSeconds().isPresent()
+                || (!wreckPresent && thresholdReached.isPresent());
     }
 
     /**

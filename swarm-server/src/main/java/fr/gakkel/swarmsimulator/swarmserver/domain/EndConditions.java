@@ -2,7 +2,7 @@ package fr.gakkel.swarmsimulator.swarmserver.domain;
 
 /**
  * When a run stops. The live demo never stops: the operator places a new target and the swarm
- * goes on. A scoring simulation stops like a mission: wreck detected, coverage threshold reached,
+ * goes on. A scoring simulation stops like a mission: wreck detected, whole search area covered,
  * limit time reached, or no drone left.
  *
  * <p>The list is sealed: a new kind of end shows every {@code switch} that must handle it.
@@ -13,8 +13,9 @@ public sealed interface EndConditions {
     record Never() implements EndConditions {}
 
     /**
-     * The run of a mission scenario. It stops at the coverage threshold even when the wreck is
-     * there and was missed: in a real mission, the operator does not know it (#133).
+     * The run of a mission scenario. The coverage threshold does not stop it: the threshold is
+     * the least coverage for a success, and the drones go on searching while there is time
+     * (#217). The run notes when it was reached.
      *
      * @param limitTimeSeconds         the limit time of the mission, in seconds of simulation time
      * @param coverageThresholdPercent the coverage threshold of the mission, above 0 and up to 100

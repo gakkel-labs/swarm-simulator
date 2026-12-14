@@ -106,6 +106,11 @@ public final class SeabedCoverage {
         return percent() >= thresholdPercent;
     }
 
+    /** True once the whole search area is covered. */
+    public boolean isFull() {
+        return coveredCount == columnCount * rowCount;
+    }
+
     private Vector3D centerOf(int column, int row) {
         return new Vector3D((column + 0.5) * cellWidthMeters, seabedY,
                 (row + 0.5) * cellLengthMeters);

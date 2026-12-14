@@ -24,6 +24,7 @@ import java.util.OptionalDouble;
  *                                    that have one (with a drone carrier), or empty if none has
  * @param meanCoveragePercent         the mean coverage at the end of a simulation, from 0 to
  *                                    100, over the simulations that ran, or empty if none did
+ * @param threshold                   how often and when the coverage threshold was reached (#217)
  * @param meanDronesLaunched          the mean number of drones launched, over the simulations
  *                                    with a drone carrier that ran, or empty if there is none
  * @param meanHoursInWater            the mean hours in the water of the whole fleet, over the
@@ -34,10 +35,43 @@ public record ScoringSummary(int simulationCount, int detectedCount,
                              double meanLostDronesPerSimulation,
                              OptionalDouble meanMissionTimeSeconds,
                              OptionalDouble meanCoveragePercent,
+                             Threshold threshold,
                              OptionalDouble meanDronesLaunched,
                              OptionalDouble meanHoursInWater) {
 
     private static final double SECONDS_PER_HOUR = 3600.0;
+
+    /**
+     * How often and when the coverage threshold was reached. A fleet that goes on searching until
+     * the limit time always ends late: this is what tells a fast fleet from a slow one.
+     *
+     * @param reachedCount           how many simulations reached it
+     * @param meanTimeSeconds        the mean time when they reached it, or empty if none did
+     * @param meanMissionTimeSeconds the mean end of the mission if the search had stopped there,
+     *                               ascent and recovery included, or empty if none did
+     */
+    public record Threshold(int reachedCount, OptionalDouble meanTimeSeconds,
+                            OptionalDouble meanMissionTimeSeconds) {
+
+        public Threshold {
+            if (reachedCount < 0) {
+                throw new IllegalArgumentException(
+                        "reached count must be >= 0, got " + reachedCount);
+            }
+            Objects.requireNonNull(meanTimeSeconds, "meanTimeSeconds");
+            Objects.requireNonNull(meanMissionTimeSeconds, "meanMissionTimeSeconds");
+        }
+
+        private static Threshold of(List<SimulationResult> results) {
+            List<ThresholdReached> reached = results.stream()
+                    .flatMap(result -> result.thresholdReached().stream())
+                    .toList();
+            return new Threshold(reached.size(),
+                    reached.stream().mapToDouble(ThresholdReached::atSeconds).average(),
+                    averageOfPresent(reached.stream()
+                            .map(ThresholdReached::estimatedMissionEndSeconds).toList()));
+        }
+    }
 
     public ScoringSummary {
         if (simulationCount < 1) {
@@ -56,6 +90,11 @@ public record ScoringSummary(int simulationCount, int detectedCount,
         Objects.requireNonNull(meanMissionTimeSeconds, "meanMissionTimeSeconds");
         Objects.requireNonNull(meanCoveragePercent, "meanCoveragePercent");
         meanCoveragePercent.ifPresent(SimulationResult::requireCoverage);
+        Objects.requireNonNull(threshold, "threshold");
+        if (threshold.reachedCount() > simulationCount) {
+            throw new IllegalArgumentException("threshold reached in " + threshold.reachedCount()
+                    + " simulations out of " + simulationCount);
+        }
         Objects.requireNonNull(meanDronesLaunched, "meanDronesLaunched");
         Objects.requireNonNull(meanHoursInWater, "meanHoursInWater");
     }
@@ -84,7 +123,7 @@ public record ScoringSummary(int simulationCount, int detectedCount,
                 .flatMap(result -> result.resourcesUsed().stream())
                 .toList();
         return new ScoringSummary(results.size(), detectedCount, meanDetectionTime,
-                meanLostDrones, meanMissionTime, meanCoverage,
+                meanLostDrones, meanMissionTime, meanCoverage, Threshold.of(results),
                 resources.stream().mapToInt(ResourcesUsed::dronesLaunched).average(),
                 resources.stream().mapToDouble(ResourcesUsed::hoursInWater).average());
     }
@@ -99,12 +138,17 @@ public record ScoringSummary(int simulationCount, int detectedCount,
         int notDetected = simulationCount - detectedCount;
         return String.format(Locale.ROOT, "wreck detected %d/%d (%.1f %%) | not detected %d "
                         + "(%.1f %%) | mean detection time %s | drones lost %.2f per simulation"
-                        + " | mean mission time %s | mean coverage %s | drones launched %s"
+                        + " | mean mission time %s | mean coverage %s"
+                        + " | coverage threshold reached %d/%d, mean time %s (mission could end"
+                        + " at %s) | drones launched %s"
                         + " | %s in the water",
                 detectedCount, simulationCount, 100 * detectionRate(), notDetected,
                 100.0 * notDetected / simulationCount, secondsAsHours(meanDetectionTimeSeconds),
                 meanLostDronesPerSimulation, secondsAsHours(meanMissionTimeSeconds),
-                oneDecimal(meanCoveragePercent, " %"), oneDecimal(meanDronesLaunched, ""),
+                oneDecimal(meanCoveragePercent, " %"), threshold.reachedCount(), simulationCount,
+                secondsAsHours(threshold.meanTimeSeconds()),
+                secondsAsHours(threshold.meanMissionTimeSeconds()),
+                oneDecimal(meanDronesLaunched, ""),
                 oneDecimal(meanHoursInWater, " h"));
     }
 

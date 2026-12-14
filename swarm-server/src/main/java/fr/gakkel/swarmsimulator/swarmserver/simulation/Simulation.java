@@ -288,7 +288,8 @@ public final class Simulation {
         while (!isOver()) {
             events.addAll(step(stepSeconds));
         }
-        return new SimulationResult(runEnd, events, estimatedMissionEnd, resourcesUsed);
+        return new SimulationResult(runEnd, events, world.target() != null,
+                coveragePercent().orElseThrow(), estimatedMissionEnd, resourcesUsed);
     }
 
     /** True once the run has ended: no more step is allowed. */

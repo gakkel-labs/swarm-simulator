@@ -115,7 +115,7 @@ public final class Scoring {
     public SimulationResult simulate(int simulationIndex) {
         long seed = seedOf(simulationIndex);
         if (!plan.isPossible()) {
-            return SimulationResult.configurationNotPossible();
+            return SimulationResult.configurationNotPossible(wreckPosition.isPresent());
         }
         Scenario scenario = wreckPosition
                 .map(position -> Scenario.withWreckAt(position, seed))

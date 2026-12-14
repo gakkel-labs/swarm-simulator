@@ -97,8 +97,8 @@ class ScoringSummaryTest {
     @Test
     void of_configurationNotPossible_isNeverDetectedAndHasNoMissionTime() {
         ScoringSummary summary = ScoringSummary.of(List.of(
-                SimulationResult.configurationNotPossible(),
-                SimulationResult.configurationNotPossible()));
+                SimulationResult.configurationNotPossible(true),
+                SimulationResult.configurationNotPossible(true)));
 
         assertThat(summary.detectedCount()).isZero();
         assertThat(summary.meanMissionTimeSeconds()).isEmpty();

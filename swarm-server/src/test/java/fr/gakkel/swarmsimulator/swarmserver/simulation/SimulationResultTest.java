@@ -34,7 +34,7 @@ class SimulationResultTest {
     }
 
     @ParameterizedTest
-    @EnumSource(names = {"FULL_COVERAGE", "LIMIT_TIME_REACHED", "NO_DRONE_LEFT",
+    @EnumSource(names = {"STOP_COVERAGE_REACHED", "LIMIT_TIME_REACHED", "NO_DRONE_LEFT",
         "ALL_DRONES_BACK"})
     void isSuccess_noWreckAndThresholdReached_isTrue(EndReason reason) {
         assertThat(result(reason, false, 97, true).isSuccess()).isTrue();
@@ -48,7 +48,7 @@ class SimulationResultTest {
     }
 
     @ParameterizedTest
-    @EnumSource(names = {"FULL_COVERAGE", "LIMIT_TIME_REACHED", "NO_DRONE_LEFT",
+    @EnumSource(names = {"STOP_COVERAGE_REACHED", "LIMIT_TIME_REACHED", "NO_DRONE_LEFT",
         "ALL_DRONES_BACK"})
     void isSuccess_wreckMissedAndThresholdReached_isFalse(EndReason reason) {
         // The operator concludes "no wreck here" and is wrong.

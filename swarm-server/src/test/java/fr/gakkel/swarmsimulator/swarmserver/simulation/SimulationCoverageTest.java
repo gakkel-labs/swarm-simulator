@@ -2,6 +2,7 @@ package fr.gakkel.swarmsimulator.swarmserver.simulation;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.Agent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
+import fr.gakkel.swarmsimulator.swarmserver.domain.CoverageGoals;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
@@ -39,7 +40,7 @@ class SimulationCoverageTest {
     private static Mission missionWithThreshold(double coverageThresholdPercent) {
         return new Mission(new SearchArea(2000, 2000), 115, LossRiskLevel.NONE,
                 Optional.of(new DropPoint(1000, 1000)), Optional.of(Duration.ofHours(2)),
-                coverageThresholdPercent);
+                new CoverageGoals(coverageThresholdPercent, 99));
     }
 
     private static Simulation create(DroneSpecification drone, Mission mission,
@@ -48,7 +49,7 @@ class SimulationCoverageTest {
                         new SearchPatternSettings.Boids(BoidsConfig.builder().build()))
                 .withDroneCarrier(new DroneCarrierSpecification("swarm-carrier", 20, 1, 1));
         return Simulation.create(fleet, mission, scenario, EndConditions.missionEnd(
-                LIMIT_TIME_SECONDS, mission.coverageThresholdPercent()), DemoOptions.none());
+                LIMIT_TIME_SECONDS, mission.coverageGoals()), DemoOptions.none());
     }
 
     @Nested
@@ -126,8 +127,8 @@ class SimulationCoverageTest {
         }
 
         @Test
-        void runToEnd_everythingCovered_bringsTheDronesBackAtOnce() {
-            // 40 x 40 m: a few passes of 3 drones cover everything long before the 2 hours.
+        void runToEnd_stopCoverageReached_bringsTheDronesBackAtOnce() {
+            // 40 x 40 m: a few passes of 3 drones cover 99 % long before the 2 hours.
             Mission smallMission = new Mission(new SearchArea(40, 40), 115, LossRiskLevel.NONE,
                     Optional.of(new DropPoint(20, 20)), Optional.of(Duration.ofHours(2)));
             Simulation simulation = create(TestDrones.scoringHoveringDrone(), smallMission,
@@ -135,8 +136,9 @@ class SimulationCoverageTest {
 
             SimulationResult result = simulation.runToEnd(STEP);
 
-            assertThat(result.end().reason()).isEqualTo(EndReason.FULL_COVERAGE);
+            assertThat(result.end().reason()).isEqualTo(EndReason.STOP_COVERAGE_REACHED);
             assertThat(result.isSuccess()).isTrue();
+            assertThat(result.coveragePercent()).isGreaterThanOrEqualTo(99.0);
             // The drones in the water still have to come back up and be recovered.
             assertThat(result.estimatedMissionEndSeconds().orElseThrow())
                     .isGreaterThan(result.end().atSeconds());
@@ -170,16 +172,16 @@ class SimulationCoverageTest {
         }
 
         @Test
-        void create_thresholdOtherThanTheOneOfTheMission_throwsIllegalArgumentException() {
+        void create_coverageGoalsOtherThanTheOnesOfTheMission_throwsIllegalArgumentException() {
             FleetConfiguration fleet = FleetConfiguration.ofOneModel(
                     TestDrones.scoringDetectionDrone(), 3,
                     new SearchPatternSettings.Boids(BoidsConfig.builder().build()));
 
             assertThatThrownBy(() -> Simulation.create(fleet, missionWithThreshold(80),
                     Scenario.withoutWreck(42L),
-                    EndConditions.missionEnd(LIMIT_TIME_SECONDS, 95), DemoOptions.none()))
+                    EndConditions.missionEnd(LIMIT_TIME_SECONDS), DemoOptions.none()))
                     .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("coverage threshold");
+                    .hasMessageContaining("coverage goals");
         }
     }
 
@@ -191,14 +193,14 @@ class SimulationCoverageTest {
     @Nested
     class OneStep {
 
-        private static final double THRESHOLD_PERCENT = 5.0;
+        private static final CoverageGoals SUCCESS_AT_FIVE_PERCENT = new CoverageGoals(5, 99);
 
         private static Simulation afterOneStep(World world, Vector3D dronePosition,
-                                               double limitTimeSeconds,
+                                               double limitTimeSeconds, CoverageGoals goals,
                                                Optional<Vector3D> wreck) {
             Simulation simulation = new Simulation(world, (anyDrone, anyWorld) -> Vector3D.ZERO,
                     new Random(1L), LossRiskLevel.NONE, new Random(3L), false,
-                    EndConditions.missionEnd(limitTimeSeconds, THRESHOLD_PERCENT));
+                    EndConditions.missionEnd(limitTimeSeconds, goals));
             world.addAgent(new Agent(UUID.randomUUID(), TestDrones.DEMO_DETECTION_DRONE,
                     dronePosition, new Vector3D(5, 0, 0)));
             wreck.ifPresent(position ->
@@ -209,13 +211,13 @@ class SimulationCoverageTest {
 
         private static Simulation withSixPercentCovered(double limitTimeSeconds) {
             return afterOneStep(new World(100, 100, 50), new Vector3D(20, -95, 25),
-                    limitTimeSeconds, Optional.empty());
+                    limitTimeSeconds, SUCCESS_AT_FIVE_PERCENT, Optional.empty());
         }
 
         private static Simulation withEverythingCovered(double limitTimeSeconds,
                                                         Optional<Vector3D> wreck) {
             return afterOneStep(new World(10, 100, 10), new Vector3D(3, -95, 5),
-                    limitTimeSeconds, wreck);
+                    limitTimeSeconds, SUCCESS_AT_FIVE_PERCENT, wreck);
         }
 
         private static EndReason reasonOf(Simulation simulation) {
@@ -256,11 +258,20 @@ class SimulationCoverageTest {
         }
 
         @Test
+        void step_stopCoverageOfTheOperatorReached_endsTheRun() {
+            Simulation simulation = afterOneStep(new World(100, 100, 50),
+                    new Vector3D(20, -95, 25), 3600, new CoverageGoals(5, 6), Optional.empty());
+
+            assertThat(simulation.coveragePercent().orElseThrow()).isEqualTo(6.0);
+            assertThat(reasonOf(simulation)).isEqualTo(EndReason.STOP_COVERAGE_REACHED);
+        }
+
+        @Test
         void step_everythingCovered_endsTheRun() {
             Simulation simulation = withEverythingCovered(3600, Optional.empty());
 
             assertThat(simulation.coveragePercent()).hasValue(100.0);
-            assertThat(reasonOf(simulation)).isEqualTo(EndReason.FULL_COVERAGE);
+            assertThat(reasonOf(simulation)).isEqualTo(EndReason.STOP_COVERAGE_REACHED);
         }
 
         @Test

@@ -101,34 +101,23 @@ class MissionTest {
     }
 
     @Nested
-    class CoverageThreshold {
+    class Coverage {
 
         @Test
-        void constructor_noThresholdGiven_takesTheDefaultOf95Percent() {
+        void constructor_noCoverageGoalsGiven_takesTheDefaultOnes() {
             Mission mission = new Mission(SEARCH_AREA, 1000, LossRiskLevel.NONE);
 
-            assertThat(mission.coverageThresholdPercent()).isEqualTo(95.0);
+            assertThat(mission.coverageGoals()).isEqualTo(CoverageGoals.DEFAULT);
         }
 
-        @ParameterizedTest
-        @ValueSource(doubles = {0.1, 80, 100})
-        void constructor_thresholdChosenByTheOperator_keepsIt(double thresholdPercent) {
-            assertThat(missionWithThreshold(thresholdPercent).coverageThresholdPercent())
-                    .isEqualTo(thresholdPercent);
-        }
+        @Test
+        void constructor_goalsChosenByTheOperator_keepsThem() {
+            CoverageGoals goals = new CoverageGoals(80, 90);
 
-        @ParameterizedTest
-        @ValueSource(doubles = {0, -5, 100.1, Double.NaN})
-        void constructor_thresholdOutOfRange_throwsIllegalArgumentException(
-                double thresholdPercent) {
-            assertThatThrownBy(() -> missionWithThreshold(thresholdPercent))
-                    .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("coverage threshold");
-        }
+            Mission mission = new Mission(SEARCH_AREA, 1000, LossRiskLevel.NONE, Optional.empty(),
+                    Optional.empty(), goals);
 
-        private static Mission missionWithThreshold(double thresholdPercent) {
-            return new Mission(SEARCH_AREA, 1000, LossRiskLevel.NONE, Optional.empty(),
-                    Optional.empty(), thresholdPercent);
+            assertThat(mission.coverageGoals()).isEqualTo(goals);
         }
     }
 }

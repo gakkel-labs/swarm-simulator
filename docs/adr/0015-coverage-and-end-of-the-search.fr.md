@@ -1,10 +1,10 @@
-# ADR-0015 : Calculer la couverture avec la règle de détection, et finir un run au seuil de couverture
+# ADR-0015 : Calculer la couverture avec la règle de détection, et continuer à chercher après le seuil
 
-[English](0015-coverage-and-end-on-the-threshold.md)
+[English](0015-coverage-and-end-of-the-search.md)
 
 ## Status
 Proposed
-Date : 2026-12-14
+Date : 2026-12-14. Décision 3 modifiée le même jour avec #217 : avant, le run finissait au seuil.
 
 Complète l'[ADR-0013](0013-simulation-events-and-end-of-a-run.fr.md), qui laissait le seuil de
 couverture à #133.
@@ -30,24 +30,33 @@ balises.
    case ne compte qu'une fois.
 2. **Le seuil appartient à la mission.** `Mission.coverageThresholdPercent` vaut 95 par défaut, et
    l'opérateur peut le changer. Toutes les flottes comparées sur une mission ont le même seuil.
-3. **Le run finit au seuil**, avec la raison `COVERAGE_REACHED`, même quand l'épave est là et a été
-   ratée. Le scénario est alors un **échec** : l'opérateur conclut « pas d'épave ici » et se
-   trompe. Une épave détectée dans le même pas l'emporte. Un pas qui dépasse le temps limite reste
-   un échec.
+3. **Le seuil dit si un scénario est réussi, il n'arrête pas la recherche** (#217). L'épave peut
+   être dans les 5 % restants, ou avoir été ratée au premier passage. Les drones remontent dès que
+   l'un de ces cas arrive : l'épave est détectée, toute la zone de recherche est couverte
+   (`FULL_COVERAGE`), ou il ne reste plus assez de temps ou d'énergie.
+   - Sans épave, le scénario est réussi si la couverture a atteint le seuil dans le temps limite.
+   - Avec une épave jamais détectée, c'est un échec, même à 100 % : l'opérateur conclut « pas
+     d'épave ici » et se trompe.
+   - `ThresholdReached` garde l'heure où le seuil a été atteint, et l'heure où la mission aurait
+     fini si la recherche s'était arrêtée là, remontée et récupération comprises. Cette heure sert
+     à comparer deux flottes qui cherchent toutes les deux jusqu'au temps limite.
 4. **Les ressources.** Le résultat d'un run donne les drones mis à l'eau et leurs heures dans
    l'eau, du lancement jusqu'à la surface ou jusqu'à la perte. Les drones encore dans l'eau à la
-   fin comptent jusqu'à leur retour en surface. L'énergie attend une vraie consommation (#197).
+   fin comptent jusqu'à leur retour en surface. Les heures sont comptées jusqu'à la vraie fin du
+   run, pas jusqu'au seuil. L'énergie attend une vraie consommation (#197).
 
 La démo en direct ne calcule rien de tout cela : elle ne finit jamais.
 
 ## Conséquences
 + Un scénario sans épave peut réussir, donc le score peut être calculé (#82).
-+ Le temps de mission est réaliste : la flotte ne continue pas à fouiller un fond déjà
-  couvert.
++ La flotte utilise le temps qui reste pour chercher une épave encore cachée.
 + La grille est prête pour la mesure du recouvrement (#195).
 − Un scoring prend plus de temps. Pour 300 simulations avec un temps limite de 12 h sur 7 x 7 km,
   sur un ordinateur à 12 threads : 10 drones à sonar latéral passent de 7 s à 10 s, 10 drones à 4
   propulseurs de 3 s à environ 14 s.
+− La plupart des missions sans épave durent jusqu'à ce que les drones doivent remonter. Avec Boids,
+  10 drones à sonar latéral atteignent 95 % de 2 x 2 km en 3,8 h en moyenne, puis restent autour de
+  99,9 % jusqu'à la fin : ils ne voient jamais les dernières cases.
 − Une flotte trop petite pour la zone de recherche rate tous les scénarios sans épave. Avec Boids,
   10 drones à sonar latéral couvrent environ 52 % de 7 x 7 km en 12 h.
 − Une case compte dès que son centre est couvert. Sur une ligne parallèle à la grille, le bord
@@ -62,8 +71,11 @@ La démo en direct ne calcule rien de tout cela : elle ne finit jamais.
   chance d'y voir l'épave est proche de 0 (l'ADR-0011 a choisi cette définition).
 
 ## Alternatives considérées
-- **Continuer à chercher après le seuil quand l'épave a été ratée** : rejeté. La simulation se
-  servirait d'une information que l'opérateur n'a pas, et le score serait trop haut.
+- **Finir le run au seuil** : premier choix, abandonné avec #217. La mission était plus courte,
+  mais il restait du temps inutilisé alors qu'une épave pouvait encore être trouvée.
+- **Continuer après le seuil seulement quand l'épave a été ratée** : rejeté. La simulation se
+  servirait d'une information que l'opérateur n'a pas, et le score serait trop haut. La recherche
+  continue maintenant dans tous les scénarios, avec ou sans épave.
 - **Calculer la fauchée comme un polygone et additionner les surfaces** : rejeté. Les
   recouvrements et les virages sont difficiles à additionner exactement, et la géométrie des
   capteurs serait écrite deux fois.

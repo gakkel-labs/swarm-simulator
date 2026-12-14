@@ -215,9 +215,10 @@ message catalogue).
   recovery**: a drone carrier in the fleet, a drop point and a limit time in the mission; only
   the launch times and the latest surfacing times are computed in advance, the rest is simulated;
   partly supersedes ADR-0011 and ADR-0013 (proposed).
-- [ADR-0015](docs/adr/0015-coverage-and-end-on-the-threshold.md) — **Coverage and end on the
-  threshold**: the covered seabed is counted on a grid with the detection rule; a simulation stops
-  at the coverage threshold, which is a failure if the wreck was missed (proposed).
+- [ADR-0015](docs/adr/0015-coverage-and-end-of-the-search.md) — **Coverage and end of the
+  search**: the covered seabed is counted on a grid with the detection rule; the coverage
+  threshold says if a mission with no wreck succeeds, and the search goes on while there is time
+  (proposed).
 
 ### Configuration
 
@@ -286,12 +287,12 @@ The seed, the loss risk and the Boids weights are the same keys as for the live 
 simulation the drone carrier launches the drones one by one at the drop point; they dive, search,
 come back up in time to keep their energy reserve and to be recovered before the limit time
 ([ADR-0014](docs/adr/0014-drop-dive-ascent-and-recovery.md)). A simulation ends when the wreck is
-detected, when the coverage threshold is reached
-([ADR-0015](docs/adr/0015-coverage-and-end-on-the-threshold.md)) or when every drone is back. It
+detected, when the whole search area is covered
+([ADR-0015](docs/adr/0015-coverage-and-end-of-the-search.md)) or when every drone is back. It
 gives the detection time, the coverage, the drones launched and their hours in the water, and the
-estimated end of the mission, after the last recovery. A fleet that cannot fit in the limit time is reported as "not
-possible". For now the command logs how the simulations ended and a summary; the score itself
-(mission success probability) comes with #82.
+estimated end of the mission, after the last recovery. A fleet that cannot fit in the limit time
+is reported as "not possible". For now the command logs how the simulations ended and a summary;
+the score itself (mission success probability) comes with #82.
 
 About the seed: the same seed gives the same starting positions and the same random
 choices. The simulation still runs on the real clock (for example the respawn delay

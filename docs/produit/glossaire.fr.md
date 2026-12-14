@@ -68,7 +68,7 @@ Plus d'infos sur l'utilisateur : [`persona-operateur.fr.md`](persona-operateur.f
 |-----|------------|:------------:|
 | **Zone de recherche** | La partie de mer à fouiller, souvent 50 à 100 km². | ✅ (*world*) |
 | **Schéma de recherche** | La façon dont les drones se déplacent pour couvrir la zone de recherche. C'est un réglage de la configuration de flotte. Schémas prévus pour l'étape 2 : **tondeuse** (lignes parallèles), **Boids** (déplacement libre en groupe), **tondeuse + Boids**, **colonies de fourmis** (les drones évitent les endroits déjà fouillés) et **colonies de fourmis + Boids**. Aujourd'hui seul Boids existe. | ✅ (`SearchPattern`, `BoidsSearchPattern`) |
-| **Couverture** | La partie de la zone de recherche déjà fouillée. Le but : aucun trou et aucun recouvrement. La simulation compte le fond passé au moins une fois dans la bande utile d'un capteur de recherche ([ADR-0015](../adr/0015-coverage-and-end-on-the-threshold.fr.md)). | ✅ (`SeabedCoverage`) |
+| **Couverture** | La partie de la zone de recherche déjà fouillée. Le but : aucun trou et aucun recouvrement. La simulation compte le fond passé au moins une fois dans la bande utile d'un capteur de recherche ([ADR-0015](../adr/0015-coverage-and-end-of-the-search.fr.md)). | ✅ (`SeabedCoverage`) |
 | **Cible** | Dans la simulation, l'objet à trouver (l'« épave »). Dans la démo en direct, l'opérateur la place d'un clic dans la vue 3D ; dans un run en lot, le scénario la pose au départ, ou il n'y en a pas. | ✅ |
 | **Contact** | Quelque chose qu'un drone a détecté et qui pourrait être la cible. Un contact doit être vérifié. Statut : *à revoir*, *confirmé*, *écarté*. | 🔜 |
 | **Détection** | Le moment où le capteur de recherche d'un drone « voit » la cible : son faisceau passe sur la cible, ou la cible entre dans son éventail, et la chance de détection est tirée (#179). | ✅ (`SensorDetection`) |
@@ -93,7 +93,7 @@ Plus d'infos sur l'utilisateur : [`persona-operateur.fr.md`](persona-operateur.f
 | **Part de scénarios sans épave** | La part du jeu de scénarios où l'épave n'est pas dans la zone de recherche. L'opérateur la règle dans la mission selon son doute (20 % par défaut). | 🔜 |
 | **Temps limite** | L'heure à laquelle la mission doit être finie, du premier lancement à la dernière récupération (énergie des drones, météo). Fixé par l'opérateur dans la mission. Le dépasser, c'est un échec. | ✅ (`Mission.limitTime`, `EndConditions`) |
 | **Temps estimé** | La durée prévue d'une mission : le temps sous lequel 9 scénarios réussis sur 10 se terminent. Le dépasser rend la mission en retard, pas en échec. | 🔜 |
-| **Seuil de couverture** | La couverture à atteindre pour démontrer que l'épave n'est pas dans la zone de recherche. Choisi par l'opérateur (95 % par défaut). Une simulation s'y arrête, même si l'épave a été ratée. | ✅ (`Mission.coverageThresholdPercent`) |
+| **Seuil de couverture** | La couverture à atteindre pour démontrer que l'épave n'est pas dans la zone de recherche. Choisi par l'opérateur (95 % par défaut). C'est le minimum pour réussir : les drones continuent à chercher tant qu'il reste du temps, jusqu'à 100 %. | ✅ (`Mission.coverageThresholdPercent`) |
 | **Ressources engagées** | Ce qu'une flotte a utilisé pendant une mission : les drones mis à l'eau et leurs heures dans l'eau, tous drones confondus. L'énergie viendra plus tard (#197). | ✅ (`ResourcesUsed`) |
 
 ### Schéma : fauchée, nadir et espacement des lignes

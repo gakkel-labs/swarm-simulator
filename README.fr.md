@@ -220,9 +220,10 @@ threads, catalogue des messages).
   récupération** : un porte-drones dans la flotte, un point de dépôt et un temps limite dans la
   mission ; seules les heures de lancement et les heures limites d'arrivée en surface sont
   calculées d'avance, le reste est simulé ; remplace en partie les ADR-0011 et ADR-0013 (proposée).
-- [ADR-0015](docs/adr/0015-coverage-and-end-on-the-threshold.fr.md) : **Couverture et fin au
-  seuil** : le fond couvert se compte sur une grille, avec la règle de détection ; une simulation
-  s'arrête au seuil de couverture, et c'est un échec si l'épave a été ratée (proposée).
+- [ADR-0015](docs/adr/0015-coverage-and-end-of-the-search.fr.md) : **Couverture et fin de la
+  recherche** : le fond couvert se compte sur une grille, avec la règle de détection ; le seuil de
+  couverture dit si une mission sans épave est réussie, et la recherche continue tant qu'il reste
+  du temps (proposée).
 
 ### Configuration
 
@@ -292,8 +293,8 @@ La graine, le risque de perte et les poids Boids utilisent les mêmes clés que 
 Dans chaque simulation, le porte-drones met les drones à l'eau un par un au point de dépôt ; ils
 plongent, cherchent, puis remontent à temps pour garder leur réserve d'énergie et être récupérés
 avant le temps limite ([ADR-0014](docs/adr/0014-drop-dive-ascent-and-recovery.fr.md)). Une
-simulation s'arrête quand l'épave est détectée, quand le seuil de couverture est atteint
-([ADR-0015](docs/adr/0015-coverage-and-end-on-the-threshold.fr.md)) ou quand tous les drones sont
+simulation s'arrête quand l'épave est détectée, quand toute la zone de recherche est couverte
+([ADR-0015](docs/adr/0015-coverage-and-end-of-the-search.fr.md)) ou quand tous les drones sont
 revenus. Elle donne l'heure de détection, la couverture, les drones mis à l'eau et leurs heures
 dans l'eau, et la fin de mission estimée, après la dernière récupération. Une flotte qui
 ne tient pas dans le temps limite est signalée « impossible ». Pour l'instant, la commande affiche

@@ -60,15 +60,15 @@ public final class SeabedCoverage {
      * {@code end} in one step.
      */
     public void sweep(SearchSensor sensor, Vector3D startPosition, DronePose end) {
-        // A side-scan beam also covers what it crossed since the start of the step.
-        double reachMeters = sensor.maxRangeMeters() + startPosition.distanceTo(end.position());
+        SensorSweep sweep = new SensorSweep(sensor, startPosition, end);
+        double reachEast = sweep.reachEastMeters();
+        double reachNorth = sweep.reachNorthMeters();
         double east = end.position().x();
         double north = end.position().z();
-        int firstColumn = Math.max(0, (int) ((east - reachMeters) / cellWidthMeters));
-        int lastColumn = Math.min(columnCount - 1, (int) ((east + reachMeters) / cellWidthMeters));
-        int firstRow = Math.max(0, (int) ((north - reachMeters) / cellLengthMeters));
-        int lastRow = Math.min(rowCount - 1, (int) ((north + reachMeters) / cellLengthMeters));
-        SensorSweep sweep = new SensorSweep(sensor, startPosition, end);
+        int firstColumn = Math.max(0, (int) ((east - reachEast) / cellWidthMeters));
+        int lastColumn = Math.min(columnCount - 1, (int) ((east + reachEast) / cellWidthMeters));
+        int firstRow = Math.max(0, (int) ((north - reachNorth) / cellLengthMeters));
+        int lastRow = Math.min(rowCount - 1, (int) ((north + reachNorth) / cellLengthMeters));
         for (int row = firstRow; row <= lastRow; row++) {
             for (int column = firstColumn; column <= lastColumn; column++) {
                 int cell = row * columnCount + column;

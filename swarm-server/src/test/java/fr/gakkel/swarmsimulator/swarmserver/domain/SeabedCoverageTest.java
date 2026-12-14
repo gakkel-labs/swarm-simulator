@@ -4,6 +4,9 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -127,6 +130,35 @@ class SeabedCoverageTest {
             sweep(FORWARD, at(0, 100), at(0, 100), WEST);
 
             assertThat(coverage.percent()).isZero();
+        }
+    }
+
+    /**
+     * The coverage only looks at the cells a sensor can reach, to go faster: whatever the
+     * heading, it must find the same cells as the detection rule asked for every cell.
+     */
+    @ParameterizedTest
+    @ValueSource(doubles = {0, 0.4, 1.1, 1.5707963267948966, 2.5, 3.9, 5.6})
+    void percent_anyHeading_matchesTheDetectionRuleOnEveryCell(double heading) {
+        for (SearchSensor sensor : List.of(SIDE_SCAN, FORWARD)) {
+            SeabedCoverage swept = new SeabedCoverage(SEARCH_AREA, SEABED_DEPTH);
+            Vector3D start = at(48, 97);
+            DronePose end = new DronePose(start.add(new Vector3D(
+                    30 * Math.cos(heading), 0, 30 * Math.sin(heading))), heading);
+
+            swept.sweep(sensor, start, end);
+
+            int expectedCells = 0;
+            for (double east = 5; east < 100; east += 10) {
+                for (double north = 5; north < 200; north += 10) {
+                    Vector3D center = new Vector3D(east, -SEABED_DEPTH, north);
+                    if (SensorDetection.chance(sensor, start, end, center) > 0) {
+                        expectedCells++;
+                    }
+                }
+            }
+            assertThat(expectedCells).isPositive();
+            assertThat(swept.percent()).isCloseTo(expectedCells / 2.0, within(1e-9));
         }
     }
 

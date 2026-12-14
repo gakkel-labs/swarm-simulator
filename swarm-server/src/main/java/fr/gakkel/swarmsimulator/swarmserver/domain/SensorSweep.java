@@ -41,6 +41,30 @@ final class SensorSweep {
         };
     }
 
+    /**
+     * How far towards the East or the West of the end position the sensor can see in this step.
+     * The line of a side-scan beam only reaches its full range straight to the side of the drone:
+     * looking no farther saves most of the points to check.
+     */
+    double reachEastMeters() {
+        return reachMeters(leftDirection.x());
+    }
+
+    /** How far towards the North or the South of the end position, like the East. */
+    double reachNorthMeters() {
+        return reachMeters(leftDirection.z());
+    }
+
+    // The side-scan beam also covers what it crossed since the start of the step.
+    private double reachMeters(double leftComponent) {
+        return switch (sensor) {
+            case SearchSensor.SideScanSonar sideScan ->
+                    sideScan.rangePerSideMeters() * Math.abs(leftComponent)
+                            + startPosition.distanceTo(endPosition);
+            case SearchSensor.ForwardImagingSonar forward -> forward.rangeMeters();
+        };
+    }
+
     /** True when {@code point} is within the sensor range, whatever the side the drone faces. */
     boolean isWithinRange(Vector3D point) {
         return isWithinHeightReach(point)

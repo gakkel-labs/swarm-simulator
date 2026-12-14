@@ -29,7 +29,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** The coverage of a mission run, and the run that ends on its coverage threshold (#133). */
+/** The coverage of a mission run (#133), and the search that goes on after its threshold (#217). */
 class SimulationCoverageTest {
 
     private static final double STEP = 1.0;
@@ -93,49 +93,62 @@ class SimulationCoverageTest {
     }
 
     @Nested
-    class EndOnTheThreshold {
+    class SearchAfterTheThreshold {
 
         private static final double LOW_THRESHOLD_PERCENT = 2.0;
 
         @Test
-        void runToEnd_noWreckAndThresholdReached_endsOnTheCoverage() {
+        void runToEnd_noWreckAndThresholdReached_goesOnUntilTheDronesComeBack() {
             Simulation simulation = create(TestDrones.scoringDetectionDrone(),
                     missionWithThreshold(LOW_THRESHOLD_PERCENT), Scenario.withoutWreck(42L));
 
             SimulationResult result = simulation.runToEnd(STEP);
 
-            assertThat(result.end().reason()).isEqualTo(EndReason.COVERAGE_REACHED);
+            assertThat(result.end().reason()).isEqualTo(EndReason.ALL_DRONES_BACK);
             assertThat(result.isSuccess()).isTrue();
-            assertThat(result.coveragePercent()).isGreaterThanOrEqualTo(LOW_THRESHOLD_PERCENT)
+            assertThat(result.coveragePercent()).isGreaterThan(2 * LOW_THRESHOLD_PERCENT)
                     .isEqualTo(simulation.coveragePercent().orElseThrow());
-            // The drones in the water still have to come back up and be recovered.
-            assertThat(result.estimatedMissionEndSeconds().orElseThrow())
-                    .isGreaterThan(result.end().atSeconds());
         }
 
         @Test
-        void runToEnd_wreckMissed_endsOnTheCoverageToo() {
-            // Right under the drop point: the drones never see it. The operator does not know
-            // it was missed, so the mission stops as if there were no wreck.
-            Scenario missedWreck = Scenario.withWreckAt(new Vector3D(1000, -115, 1000), 42L);
+        void runToEnd_thresholdReached_saysWhenTheMissionCouldHaveEnded() {
+            Simulation simulation = create(TestDrones.scoringDetectionDrone(),
+                    missionWithThreshold(LOW_THRESHOLD_PERCENT), Scenario.withoutWreck(42L));
+
+            SimulationResult result = simulation.runToEnd(STEP);
+
+            ThresholdReached reached = result.thresholdReached().orElseThrow();
+            assertThat(reached.atSeconds()).isPositive().isLessThan(result.end().atSeconds());
+            // The drones still in the water had to come back up and be recovered.
+            assertThat(reached.estimatedMissionEndSeconds().orElseThrow())
+                    .isGreaterThan(reached.atSeconds())
+                    .isLessThan(result.estimatedMissionEndSeconds().orElseThrow());
+        }
+
+        @Test
+        void runToEnd_wreckMissed_isAFailureEvenWithTheThresholdReached() {
+            // In a corner, far from the drop point: the drones never see it.
+            Scenario missedWreck = Scenario.withWreckAt(new Vector3D(5, -115, 5), 42L);
             Simulation simulation = create(TestDrones.scoringDetectionDrone(),
                     missionWithThreshold(LOW_THRESHOLD_PERCENT), missedWreck);
 
             SimulationResult result = simulation.runToEnd(STEP);
 
-            assertThat(result.end().reason()).isEqualTo(EndReason.COVERAGE_REACHED);
             assertThat(result.wreckDetectedAtSeconds()).isEmpty();
+            assertThat(result.thresholdReached()).isPresent();
             assertThat(result.isSuccess()).isFalse();
         }
 
         @Test
-        void runToEnd_thresholdOutOfReach_endsAsBefore() {
+        void runToEnd_thresholdOutOfReach_isAFailure() {
             Simulation simulation = create(TestDrones.scoringDetectionDrone(),
                     missionWithThreshold(95), Scenario.withoutWreck(42L));
 
             SimulationResult result = simulation.runToEnd(STEP);
 
             assertThat(result.end().reason()).isEqualTo(EndReason.ALL_DRONES_BACK);
+            assertThat(result.thresholdReached()).isEmpty();
+            assertThat(result.isSuccess()).isFalse();
         }
 
         @Test
@@ -153,26 +166,38 @@ class SimulationCoverageTest {
     }
 
     /**
-     * One step of 1 s of one drone that goes East, 5 m above the seabed of a 100 x 50 m search
-     * area: its beam covers 3 cells out of 50, so 6 %.
+     * One step of 1 s of one drone that goes East, 5 m above the seabed. In a search area of
+     * 100 x 50 m its beam covers 3 cells out of 50, so 6 %. In one of 10 x 10 m it covers the
+     * only cell, so 100 %.
      */
     @Nested
-    class SeveralReasonsInTheSameStep {
+    class OneStep {
 
         private static final double THRESHOLD_PERCENT = 5.0;
 
-        private final World world = new World(100, 100, 50);
-
-        private Simulation afterOneStep(double limitTimeSeconds, Optional<Vector3D> wreck) {
+        private static Simulation afterOneStep(World world, Vector3D dronePosition,
+                                               double limitTimeSeconds,
+                                               Optional<Vector3D> wreck) {
             Simulation simulation = new Simulation(world, (anyDrone, anyWorld) -> Vector3D.ZERO,
                     new Random(1L), LossRiskLevel.NONE, new Random(3L), false,
                     EndConditions.missionEnd(limitTimeSeconds, THRESHOLD_PERCENT));
             world.addAgent(new Agent(UUID.randomUUID(), TestDrones.DEMO_DETECTION_DRONE,
-                    new Vector3D(20, -95, 25), new Vector3D(5, 0, 0)));
+                    dronePosition, new Vector3D(5, 0, 0)));
             wreck.ifPresent(position ->
                     world.setTarget(new Target(position, simulation.clock())));
             simulation.step(STEP);
             return simulation;
+        }
+
+        private static Simulation withSixPercentCovered(double limitTimeSeconds) {
+            return afterOneStep(new World(100, 100, 50), new Vector3D(20, -95, 25),
+                    limitTimeSeconds, Optional.empty());
+        }
+
+        private static Simulation withEverythingCovered(double limitTimeSeconds,
+                                                        Optional<Vector3D> wreck) {
+            return afterOneStep(new World(10, 100, 10), new Vector3D(3, -95, 5),
+                    limitTimeSeconds, wreck);
         }
 
         private static EndReason reasonOf(Simulation simulation) {
@@ -180,22 +205,57 @@ class SimulationCoverageTest {
         }
 
         @Test
-        void step_wreckDetectedAndThresholdReached_endsAsDetected() {
-            Simulation simulation = afterOneStep(3600, Optional.of(new Vector3D(23, -100, 30)));
+        void step_thresholdReached_goesOnAndKeepsTheTime() {
+            Simulation simulation = withSixPercentCovered(3600);
+
+            assertThat(simulation.isOver()).isFalse();
+            assertThat(simulation.thresholdReached().orElseThrow().atSeconds()).isEqualTo(STEP);
+        }
+
+        @Test
+        void step_thresholdReachedEarlier_keepsTheFirstTime() {
+            Simulation simulation = withSixPercentCovered(3600);
+
+            simulation.step(STEP);
+
+            assertThat(simulation.thresholdReached().orElseThrow().atSeconds()).isEqualTo(STEP);
+        }
+
+        @Test
+        void step_thresholdReachedAtTheLimitTime_counts() {
+            Simulation simulation = withSixPercentCovered(STEP);
+
+            assertThat(reasonOf(simulation)).isEqualTo(EndReason.LIMIT_TIME_REACHED);
+            assertThat(simulation.thresholdReached()).isPresent();
+        }
+
+        @Test
+        void step_thresholdReachedInAStepThatGoesPastTheLimitTime_doesNotCount() {
+            Simulation simulation = withSixPercentCovered(STEP / 2);
+
+            assertThat(reasonOf(simulation)).isEqualTo(EndReason.LIMIT_TIME_REACHED);
+            assertThat(simulation.thresholdReached()).isEmpty();
+        }
+
+        @Test
+        void step_everythingCovered_endsTheRun() {
+            Simulation simulation = withEverythingCovered(3600, Optional.empty());
+
+            assertThat(simulation.coveragePercent()).hasValue(100.0);
+            assertThat(reasonOf(simulation)).isEqualTo(EndReason.FULL_COVERAGE);
+        }
+
+        @Test
+        void step_everythingCoveredAndWreckDetected_endsAsDetected() {
+            Simulation simulation =
+                    withEverythingCovered(3600, Optional.of(new Vector3D(6, -100, 8)));
 
             assertThat(reasonOf(simulation)).isEqualTo(EndReason.TARGET_DETECTED);
         }
 
         @Test
-        void step_thresholdReachedAtTheLimitTime_endsOnTheCoverage() {
-            Simulation simulation = afterOneStep(STEP, Optional.empty());
-
-            assertThat(reasonOf(simulation)).isEqualTo(EndReason.COVERAGE_REACHED);
-        }
-
-        @Test
-        void step_thresholdReachedInAStepThatGoesPastTheLimitTime_endsAsLimitTimeReached() {
-            Simulation simulation = afterOneStep(STEP / 2, Optional.empty());
+        void step_everythingCoveredInAStepThatGoesPastTheLimitTime_endsAsLimitTimeReached() {
+            Simulation simulation = withEverythingCovered(STEP / 2, Optional.empty());
 
             assertThat(reasonOf(simulation)).isEqualTo(EndReason.LIMIT_TIME_REACHED);
         }

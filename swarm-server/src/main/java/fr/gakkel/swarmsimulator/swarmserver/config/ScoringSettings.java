@@ -27,7 +27,8 @@ import java.util.Properties;
  * <p>The search area, the seabed depth, the drop point, the limit time, the drone carrier and
  * the fleet have <strong>no default</strong>: a score computed on values nobody chose would
  * mislead the operator (#177, ADR-0014). A missing key stops the scoring with a message that
- * names it. The seed, the loss risk and the Boids weights use the same keys as the server.
+ * names it. The seed, the loss risk and the Boids weights use the same keys as the server. The
+ * coverage threshold has the default value of the problem sheet, 95 % (#133).
  *
  * @param droneCarrierModel the drone carrier of the fleet, by its name in the drone catalog
  */
@@ -79,7 +80,8 @@ public record ScoringSettings(
         Mission mission = new Mission(searchArea, seabedDepth,
                 Settings.resolveLossRisk(env, props),
                 Optional.of(readDropPoint(env, props, searchArea)),
-                Optional.of(readLimitTime(env, props)));
+                Optional.of(readLimitTime(env, props)),
+                readCoverageThreshold(env, props));
         String droneCarrier = required(env, props, "SWARM_SCORING_DRONE_CARRIER",
                 "swarm.scoring.drone-carrier");
         List<RequestedDrones> fleet = Settings.parseFleet(
@@ -178,6 +180,21 @@ public record ScoringSettings(
                     + "' must be from 1 s to " + (int) MAX_LIMIT_TIME_HOURS + " h (one year)");
         }
         return Duration.ofSeconds(Math.round(hours * SECONDS_PER_HOUR));
+    }
+
+    // Checked here, not only in the mission, so the message names the key to fix.
+    private static double readCoverageThreshold(Map<String, String> env, Properties props) {
+        String envKey = "SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT";
+        String propKey = "swarm.scoring.coverage-threshold-percent";
+        double thresholdPercent = Settings.doubleValue(env, props, envKey, propKey,
+                Mission.DEFAULT_COVERAGE_THRESHOLD_PERCENT);
+        // "!(x > 0)" also refuses NaN, which fails every comparison.
+        if (!(thresholdPercent > 0) || thresholdPercent > 100) {
+            throw new IllegalArgumentException(envKey + " / " + propKey + "='"
+                    + Settings.raw(env, props, envKey, propKey).orElse("")
+                    + "' must be above 0 and up to 100");
+        }
+        return thresholdPercent;
     }
 
     /**

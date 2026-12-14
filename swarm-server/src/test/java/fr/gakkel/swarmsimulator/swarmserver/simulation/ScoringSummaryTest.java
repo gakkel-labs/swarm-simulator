@@ -7,6 +7,8 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.EndReason;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.LossCause;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.RunEnded;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -86,7 +88,7 @@ class ScoringSummaryTest {
         ScoringSummary summary = ScoringSummary.of(results);
 
         assertThat(summary.meanMissionTimeSeconds()).hasValue(21600.0);
-        assertThat(summary.meanCoveragePercent()).isEqualTo(40.0);
+        assertThat(summary.meanCoveragePercent()).hasValue(40.0);
         assertThat(summary.meanDronesLaunched()).hasValue(2.5);
         assertThat(summary.meanHoursInWater()).hasValue(14.0);
         assertThat(summary.describe()).endsWith(
@@ -117,8 +119,17 @@ class ScoringSummaryTest {
                                           double meanLostDrones,
                                           OptionalDouble meanMissionTimeSeconds) {
         return new ScoringSummary(simulationCount, detectedCount, meanDetectionTimeSeconds,
-                meanLostDrones, meanMissionTimeSeconds, 50, OptionalDouble.empty(),
-                OptionalDouble.empty());
+                meanLostDrones, meanMissionTimeSeconds, OptionalDouble.of(50),
+                OptionalDouble.empty(), OptionalDouble.empty());
+    }
+
+    @Test
+    void of_configurationNotPossible_hasNoCoverageToAverage() {
+        ScoringSummary summary = ScoringSummary.of(
+                List.of(SimulationResult.configurationNotPossible(false)));
+
+        assertThat(summary.meanCoveragePercent()).isEmpty();
+        assertThat(summary.describe()).contains("| mean coverage - |");
     }
 
     @Test
@@ -140,6 +151,16 @@ class ScoringSummaryTest {
         assertThatThrownBy(() -> summary(1, 0, OptionalDouble.empty(), -1,
                 OptionalDouble.empty()))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {-5, 250, Double.NaN})
+    void constructor_impossibleCoverage_throwsIllegalArgumentException(double coveragePercent) {
+        assertThatThrownBy(() -> new ScoringSummary(1, 0, OptionalDouble.empty(), 0,
+                OptionalDouble.empty(), OptionalDouble.of(coveragePercent),
+                OptionalDouble.empty(), OptionalDouble.empty()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("coverage");
     }
 
     @Test

@@ -61,6 +61,19 @@ class ScoringSettingsTest {
     class CoverageThreshold {
 
         @Test
+        void searchAreaTooLargeForTheCoverage_namesTheKeysToFix() {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_SEARCH_AREA_WIDTH", "200000");
+            env.put("SWARM_SCORING_SEARCH_AREA_LENGTH", "100000");
+
+            assertThatThrownBy(() -> load(env))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("SWARM_SCORING_SEARCH_AREA_WIDTH")
+                    .hasMessageContaining("SWARM_SCORING_SEARCH_AREA_LENGTH")
+                    .hasMessageContaining("too large");
+        }
+
+        @Test
         void noThreshold_takesTheDefaultOf95Percent() {
             assertThat(load(requiredKeys()).mission().coverageThresholdPercent()).isEqualTo(95.0);
         }

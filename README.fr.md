@@ -306,7 +306,7 @@ La commande finit par le **score**, la probabilité de réussite de la mission. 
 ci-dessus :
 
 ```
-mission success probability 34.3 % (103/300 scenarios, between 29.2 and 39.9 % at 95 % confidence)
+mission success probability 34.3 % (103/300 scenarios, margin of error: 29.2 to 39.9 %)
 | wreck found 103/240 | no wreck: coverage threshold reached 0/60, mean coverage 52.1 %
 | estimated time 12.0 h (mean 7.9 h) | drones lost 0.00 | drones launched 10.0 | 80.8 h in the water
 ```
@@ -314,7 +314,7 @@ mission success probability 34.3 % (103/300 scenarios, between 29.2 and 39.9 % a
 - Un scénario est réussi quand l'épave est détectée, ou quand il n'y en a pas et que la couverture
   atteint son seuil. Le dernier drone doit être récupéré avant le temps limite.
 - Les deux valeurs après le score sont sa marge d'erreur : 300 scénarios ne donnent pas une
-  probabilité exacte.
+  probabilité exacte. La vraie se trouve entre les deux, 95 fois sur 100.
 - Le temps estimé est celui sous lequel 9 réussites sur 10 se terminent. C'est le vrai retour de la
   flotte. Quand les drones cherchent au-delà du seuil de couverture, la ligne dit aussi combien
   d'heures de plus ils y ont passé, et jusqu'à quelle couverture.

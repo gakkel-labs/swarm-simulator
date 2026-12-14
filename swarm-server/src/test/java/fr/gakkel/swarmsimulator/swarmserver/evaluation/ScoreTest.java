@@ -307,7 +307,7 @@ class ScoreTest {
                     thresholdNotReached(51));
 
             assertThat(score.describe()).isEqualTo("mission success probability 50.0 % "
-                    + "(2/4 scenarios, between 15.0 and 85.0 % at 95 % confidence)"
+                    + "(2/4 scenarios, margin of error: 15.0 to 85.0 %)"
                     + " | wreck found 1/2 | no wreck: coverage threshold reached 1/2,"
                     + " mean coverage 75.0 %"
                     + " | estimated time 11.0 h (mean 8.0 h)"

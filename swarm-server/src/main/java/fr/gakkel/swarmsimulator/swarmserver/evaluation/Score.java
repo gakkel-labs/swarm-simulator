@@ -197,7 +197,7 @@ public record Score(Share wreckFound, Share noWreckThresholdReached,
                         search.meanCoveragePercent()))
                 .orElse("");
         return String.format(Locale.ROOT, "mission success probability %.1f %% (%s scenarios,"
-                        + " between %.1f and %.1f %% at 95 %% confidence)"
+                        + " margin of error: %.1f to %.1f %%)"
                         + " | wreck found %s | no wreck: coverage threshold reached %s,"
                         + " mean coverage %s"
                         + " | estimated time %s (mean %s)%s"

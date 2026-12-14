@@ -299,7 +299,7 @@ is reported as "not possible".
 The command ends with the **score**, the mission success probability. For the mission above:
 
 ```
-mission success probability 34.3 % (103/300 scenarios, between 29.2 and 39.9 % at 95 % confidence)
+mission success probability 34.3 % (103/300 scenarios, margin of error: 29.2 to 39.9 %)
 | wreck found 103/240 | no wreck: coverage threshold reached 0/60, mean coverage 52.1 %
 | estimated time 12.0 h (mean 7.9 h) | drones lost 0.00 | drones launched 10.0 | 80.8 h in the water
 ```
@@ -307,7 +307,7 @@ mission success probability 34.3 % (103/300 scenarios, between 29.2 and 39.9 % a
 - A scenario is a success when the wreck is detected, or when there is none and the coverage
   reaches its threshold, with the last drone recovered before the limit time.
 - The two values after the score are its margin of error: 300 scenarios do not give an exact
-  probability.
+  probability. The true one lies between them 95 times out of 100.
 - The estimated time is the one under which 9 successes out of 10 end. It is the real return of
   the fleet. When the drones search past the coverage threshold, the line also says how many more
   hours it took and up to which coverage.

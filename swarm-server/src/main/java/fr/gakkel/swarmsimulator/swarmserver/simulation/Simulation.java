@@ -182,10 +182,10 @@ public final class Simulation {
                     "a mission run has no demo option (predator, respawn), got " + demo);
         }
         if (endConditions instanceof EndConditions.MissionEnd missionEnd
-                && missionEnd.coverageThresholdPercent() != mission.coverageThresholdPercent()) {
-            throw new IllegalArgumentException("the run ends at "
-                    + missionEnd.coverageThresholdPercent() + " % of coverage, but the coverage"
-                    + " threshold of the mission is " + mission.coverageThresholdPercent() + " %");
+                && !missionEnd.coverageGoals().equals(mission.coverageGoals())) {
+            throw new IllegalArgumentException("the coverage goals of the run are "
+                    + missionEnd.coverageGoals() + ", but the mission has "
+                    + mission.coverageGoals());
         }
         long masterSeed = scenario.seed();
         World world;
@@ -506,9 +506,9 @@ public final class Simulation {
     }
 
     // A wreck found within the limit time wins over the other reasons of the same step: the
-    // mission succeeded. Then comes the full coverage: nothing is left to search. A step that goes
-    // past the limit time is a failure, even if the wreck is seen or the coverage threshold
-    // reached in it: the engine cannot tell when, inside the step, it happened.
+    // mission succeeded. Then comes the stop coverage. A step that goes past the limit time
+    // is a failure, even if the wreck is seen or the coverage threshold reached in it: the engine
+    // cannot tell when, inside the step, it happened.
     private Optional<EndReason> missionEndReason(EndConditions.MissionEnd missionEnd,
                                                  List<SimulationEvent> events) {
         double limitTimeSeconds = missionEnd.limitTimeSeconds();
@@ -518,13 +518,15 @@ public final class Simulation {
                 .anyMatch(event -> event instanceof TargetDetected);
         boolean withinLimitTime = elapsedSeconds <= limitTimeSeconds + toleranceSeconds;
         if (withinLimitTime) {
-            noteThresholdReached(missionEnd.coverageThresholdPercent());
+            noteThresholdReached(missionEnd.coverageGoals().thresholdPercent());
         }
         if (targetDetected && withinLimitTime) {
             return Optional.of(EndReason.TARGET_DETECTED);
         }
-        if (coverage.isPresent() && coverage.get().isFull() && withinLimitTime) {
-            return Optional.of(EndReason.FULL_COVERAGE);
+        boolean stopCoverageReached = coverage.isPresent()
+                && coverage.get().hasReached(missionEnd.coverageGoals().stopPercent());
+        if (stopCoverageReached && withinLimitTime) {
+            return Optional.of(EndReason.STOP_COVERAGE_REACHED);
         }
         if (elapsedSeconds >= limitTimeSeconds - toleranceSeconds) {
             return Optional.of(EndReason.LIMIT_TIME_REACHED);

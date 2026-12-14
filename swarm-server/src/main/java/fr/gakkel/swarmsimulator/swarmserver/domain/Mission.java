@@ -22,17 +22,12 @@ import java.util.Optional;
  * @param dropPoint         where the drone carrier drops the swarm, in the search area
  * @param limitTime         how long the mission may last, from the first launch to the last
  *                          recovery
- * @param coverageThresholdPercent the coverage that shows the wreck is not in the search area,
- *                          above 0 and up to 100 (#133)
+ * @param coverageGoals     the coverage that shows the wreck is not in the search area, and the
+ *                          one where the search stops (#133, #217)
  */
 public record Mission(SearchArea searchArea, double seabedDepthMeters, LossRiskLevel lossRisk,
                       Optional<DropPoint> dropPoint, Optional<Duration> limitTime,
-                      double coverageThresholdPercent) {
-
-    /** The coverage threshold when the operator sets none (problem sheet, section 4). */
-    public static final double DEFAULT_COVERAGE_THRESHOLD_PERCENT = 95.0;
-
-    private static final double FULL_COVERAGE_PERCENT = 100.0;
+                      CoverageGoals coverageGoals) {
 
     public Mission {
         Objects.requireNonNull(searchArea, "searchArea");
@@ -55,23 +50,14 @@ public record Mission(SearchArea searchArea, double seabedDepthMeters, LossRiskL
                 throw new IllegalArgumentException("limit time must be positive, got " + limit);
             }
         });
-        requireCoverageThreshold(coverageThresholdPercent);
+        Objects.requireNonNull(coverageGoals, "coverageGoals");
     }
 
-    /** A mission with the default coverage threshold. */
+    /** A mission with the default coverage goals. */
     public Mission(SearchArea searchArea, double seabedDepthMeters, LossRiskLevel lossRisk,
                    Optional<DropPoint> dropPoint, Optional<Duration> limitTime) {
         this(searchArea, seabedDepthMeters, lossRisk, dropPoint, limitTime,
-                DEFAULT_COVERAGE_THRESHOLD_PERCENT);
-    }
-
-    /** Above 0 and up to 100: the rule of every coverage threshold of the domain. */
-    static void requireCoverageThreshold(double percent) {
-        // "!(x > 0)" also rejects NaN, which fails every comparison.
-        if (!(percent > 0) || percent > FULL_COVERAGE_PERCENT) {
-            throw new IllegalArgumentException(
-                    "coverage threshold must be above 0 and up to 100 %, got " + percent);
-        }
+                CoverageGoals.DEFAULT);
     }
 
     /** A mission of the live demo: no drone carrier, so no drop point, and no limit time. */

@@ -1,8 +1,10 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain;
 
+import java.util.Objects;
+
 /**
  * When a run stops. The live demo never stops: the operator places a new target and the swarm
- * goes on. A scoring simulation stops like a mission: wreck detected, whole search area covered,
+ * goes on. A scoring simulation stops like a mission: wreck detected, stop coverage reached,
  * limit time reached, or no drone left.
  *
  * <p>The list is sealed: a new kind of end shows every {@code switch} that must handle it.
@@ -14,13 +16,13 @@ public sealed interface EndConditions {
 
     /**
      * The run of a mission scenario. The coverage threshold does not stop it: the threshold is
-     * the least coverage for a success, and the drones go on searching while there is time
-     * (#217). The run notes when it was reached.
+     * the least coverage for a success, and the drones go on searching until the stop coverage,
+     * while there is time (#217). The run notes when the threshold was reached.
      *
-     * @param limitTimeSeconds         the limit time of the mission, in seconds of simulation time
-     * @param coverageThresholdPercent the coverage threshold of the mission, above 0 and up to 100
+     * @param limitTimeSeconds the limit time of the mission, in seconds of simulation time
+     * @param coverageGoals    the coverage goals of the mission
      */
-    record MissionEnd(double limitTimeSeconds, double coverageThresholdPercent)
+    record MissionEnd(double limitTimeSeconds, CoverageGoals coverageGoals)
             implements EndConditions {
 
         public MissionEnd {
@@ -29,7 +31,7 @@ public sealed interface EndConditions {
                 throw new IllegalArgumentException(
                         "limit time must be positive and finite, got " + limitTimeSeconds);
             }
-            Mission.requireCoverageThreshold(coverageThresholdPercent);
+            Objects.requireNonNull(coverageGoals, "coverageGoals");
         }
     }
 
@@ -37,12 +39,12 @@ public sealed interface EndConditions {
         return new Never();
     }
 
-    /** The end of a mission with the default coverage threshold. */
+    /** The end of a mission with the default coverage goals. */
     static EndConditions missionEnd(double limitTimeSeconds) {
-        return missionEnd(limitTimeSeconds, Mission.DEFAULT_COVERAGE_THRESHOLD_PERCENT);
+        return missionEnd(limitTimeSeconds, CoverageGoals.DEFAULT);
     }
 
-    static EndConditions missionEnd(double limitTimeSeconds, double coverageThresholdPercent) {
-        return new MissionEnd(limitTimeSeconds, coverageThresholdPercent);
+    static EndConditions missionEnd(double limitTimeSeconds, CoverageGoals coverageGoals) {
+        return new MissionEnd(limitTimeSeconds, coverageGoals);
     }
 }

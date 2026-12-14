@@ -121,7 +121,7 @@ public final class Scoring {
                 .map(position -> Scenario.withWreckAt(position, seed))
                 .orElseGet(() -> Scenario.withoutWreck(seed));
         Simulation simulation = Simulation.create(fleet, mission, scenario,
-                EndConditions.missionEnd(limitTimeSeconds(), mission.coverageThresholdPercent()),
+                EndConditions.missionEnd(limitTimeSeconds(), mission.coverageGoals()),
                 DemoOptions.none());
         return simulation.runToEnd(PROFILE.stepSeconds());
     }

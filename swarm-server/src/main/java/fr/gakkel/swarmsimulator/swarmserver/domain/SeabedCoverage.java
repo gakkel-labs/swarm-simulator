@@ -101,14 +101,9 @@ public final class SeabedCoverage {
         return 100.0 * coveredCount / (columnCount * rowCount);
     }
 
-    /** True once the coverage is at least {@code thresholdPercent} of the search area. */
-    public boolean hasReached(double thresholdPercent) {
-        return percent() >= thresholdPercent;
-    }
-
-    /** True once the whole search area is covered. */
-    public boolean isFull() {
-        return coveredCount == columnCount * rowCount;
+    /** True once the coverage is at least {@code goalPercent} of the search area. */
+    public boolean hasReached(double goalPercent) {
+        return percent() >= goalPercent;
     }
 
     private Vector3D centerOf(int column, int row) {

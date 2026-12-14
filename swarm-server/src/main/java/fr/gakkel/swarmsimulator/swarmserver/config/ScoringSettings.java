@@ -2,6 +2,7 @@ package fr.gakkel.swarmsimulator.swarmserver.config;
 
 import fr.gakkel.swarmsimulator.swarmserver.config.Settings.RequestedDrones;
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
+import fr.gakkel.swarmsimulator.swarmserver.domain.CoverageGoals;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneGroup;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
@@ -83,7 +84,7 @@ public record ScoringSettings(
                 Settings.resolveLossRisk(env, props),
                 Optional.of(readDropPoint(env, props, searchArea)),
                 Optional.of(readLimitTime(env, props)),
-                readCoverageThreshold(env, props));
+                readCoverageGoals(env, props));
         String droneCarrier = required(env, props, "SWARM_SCORING_DRONE_CARRIER",
                 "swarm.scoring.drone-carrier");
         List<RequestedDrones> fleet = Settings.parseFleet(
@@ -194,19 +195,32 @@ public record ScoringSettings(
         }
     }
 
-    // Checked here, not only in the mission, so the message names the key to fix.
-    private static double readCoverageThreshold(Map<String, String> env, Properties props) {
-        String envKey = "SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT";
-        String propKey = "swarm.scoring.coverage-threshold-percent";
-        double thresholdPercent = Settings.doubleValue(env, props, envKey, propKey,
-                Mission.DEFAULT_COVERAGE_THRESHOLD_PERCENT);
+    // Checked here, not only in the mission, so the message names the keys to fix.
+    private static CoverageGoals readCoverageGoals(Map<String, String> env, Properties props) {
+        double thresholdPercent = readPercent(env, props,
+                "SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT",
+                "swarm.scoring.coverage-threshold-percent",
+                CoverageGoals.DEFAULT.thresholdPercent());
+        double stopPercent = readPercent(env, props, "SWARM_SCORING_STOP_COVERAGE_PERCENT",
+                "swarm.scoring.stop-coverage-percent", CoverageGoals.DEFAULT.stopPercent());
+        try {
+            return new CoverageGoals(thresholdPercent, stopPercent);
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException("SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT / "
+                    + "SWARM_SCORING_STOP_COVERAGE_PERCENT: " + exception.getMessage(), exception);
+        }
+    }
+
+    private static double readPercent(Map<String, String> env, Properties props, String envKey,
+                                      String propKey, double defaultPercent) {
+        double percent = Settings.doubleValue(env, props, envKey, propKey, defaultPercent);
         // "!(x > 0)" also refuses NaN, which fails every comparison.
-        if (!(thresholdPercent > 0) || thresholdPercent > 100) {
+        if (!(percent > 0) || percent > 100) {
             throw new IllegalArgumentException(envKey + " / " + propKey + "='"
                     + Settings.raw(env, props, envKey, propKey).orElse("")
                     + "' must be above 0 and up to 100");
         }
-        return thresholdPercent;
+        return percent;
     }
 
     /**

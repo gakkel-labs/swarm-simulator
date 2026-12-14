@@ -28,10 +28,10 @@ public sealed interface SimulationEvent {
         TARGET_DETECTED,
         LIMIT_TIME_REACHED,
         /**
-         * The whole search area is covered (#217): nothing is left to search, so the drones come
-         * back up. A coverage threshold below 100 % does not end a run.
+         * The coverage reached the stop coverage of the mission (#217): the operator stops the
+         * search and the drones come back up. The coverage threshold alone does not end a run.
          */
-        FULL_COVERAGE,
+        STOP_COVERAGE_REACHED,
         NO_DRONE_LEFT,
         /** Every drone launched is back at the surface, or lost (ADR-0014). */
         ALL_DRONES_BACK,

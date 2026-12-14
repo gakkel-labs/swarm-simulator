@@ -70,14 +70,14 @@ public record SimulationResult(RunEnded end, List<SimulationEvent> events,
     /**
      * Whether the scenario is a success (problem sheet, section 4): the wreck was detected, or
      * there was none and the coverage reached its threshold. A wreck in the search area that was
-     * never detected is a failure, even with the whole area covered: the operator concludes that
-     * it is not there, and is wrong.
+     * never detected is a failure, even with the whole search area covered: the operator concludes
+     * that it is not there, and is wrong.
      */
     public boolean isSuccess() {
         // A switch with no default: a new end reason must say if it can be a success.
         return switch (end.reason()) {
             case TARGET_DETECTED -> true;
-            case FULL_COVERAGE, LIMIT_TIME_REACHED, NO_DRONE_LEFT, ALL_DRONES_BACK ->
+            case STOP_COVERAGE_REACHED, LIMIT_TIME_REACHED, NO_DRONE_LEFT, ALL_DRONES_BACK ->
                     !wreckPresent && thresholdReached.isPresent();
             case CONFIGURATION_NOT_POSSIBLE -> false;
         };

@@ -19,7 +19,6 @@ import org.slf4j.LoggerFactory;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 /**
@@ -59,11 +58,41 @@ public final class OptimizerCommand {
                 settings.successThresholdPercent(), threadCount, settings.seed());
 
         long startNanos = System.nanoTime();
-        AtomicInteger fleetNumber = new AtomicInteger();
-        OptimizerResult result = new FleetOptimizer(new ParallelScoring(threadCount)).optimize(
-                fleetsToTry, settings.mission(), scenarioSet, settings.successThresholdPercent(),
-                rated -> LOG.info("Fleet {}/{} - {} - {}", fleetNumber.incrementAndGet(),
-                        fleetCount, describe(rated.fleet()), rated.score().describe()));
+        // One bar for all the simulations of all the fleets, with the fleet being scored (#231).
+        ProgressDisplay progress =
+                new ProgressDisplay(fleetCount * scenarioSet.size(), System.out);
+        // The line is redrawn only in a terminal: a log file gets the last line once.
+        if (System.console() != null) {
+            progress.start();
+        }
+        OptimizerResult result;
+        try {
+            result = new FleetOptimizer(new ParallelScoring(threadCount)).optimize(fleetsToTry,
+                    settings.mission(), scenarioSet, settings.successThresholdPercent(),
+                    new OptimizerProgress() {
+                        @Override
+                        public void fleetStarted(int fleetNumber, int fleets,
+                                                 FleetConfiguration fleet) {
+                            progress.step("fleet " + fleetNumber + "/" + fleets + " - "
+                                    + describe(fleet));
+                        }
+
+                        @Override
+                        public void simulationsDone(int doneSoFar, int simulationCount) {
+                            progress.simulationDone(doneSoFar);
+                        }
+
+                        @Override
+                        public void fleetRated(int fleetNumber, RatedFleet rated) {
+                            progress.printAbove(() -> LOG.info("Fleet {}/{} - {} - {}",
+                                    fleetNumber, fleetCount, describe(rated.fleet()),
+                                    rated.score().describe()));
+                        }
+                    });
+        } finally {
+            progress.step("");
+            progress.finish();
+        }
         LOG.info("Optimizer done in {} s", String.format(Locale.ROOT, "%.1f",
                 (System.nanoTime() - startNanos) / 1e9));
         logProposals(result.proposed(), settings.successThresholdPercent());

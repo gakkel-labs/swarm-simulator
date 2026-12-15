@@ -55,7 +55,7 @@ Sur 4 × 4 km, 1000 m de fond, 12 h, 300 scénarios, graine 42 : 20 flottes en 1
 | La plus rapide | 20 × hovering-drone, tondeuse tous les 109 m | 90,0 % | 5,2 h | 51,2 h |
 | La plus économe | 10 × hovering-drone, tondeuse tous les 109 m | 86,7 % | 6,0 h | 35,8 h |
 
-+ L'opérateur obtient trois flottes avec une seule commande, et voit ce que la sûreté coûte en
++ L'opérateur obtient trois flottes avec une seule commande, et voit ce que la sûreté demande en
   temps et en drones.
 + L'objectif de 2 minutes de #83 est tenu sans accélérer le moteur (#173 peut attendre).
 − La plus sûre est choisie sur son seul score. 20 drones stationnaires en Boids font 94,0 % en
@@ -74,5 +74,5 @@ Sur 4 × 4 km, 1000 m de fond, 12 h, 300 scénarios, graine 42 : 20 flottes en 1
   dit comment.
 - **Plusieurs écarts de lignes en réglage** : inutile pour l'instant, les deux écarts ci-dessus
   couvrent les deux cas.
-- **La plus économe au nombre de drones** : rejetée, 20 drones pendant 5 heures peuvent coûter
-  moins que 10 drones pendant 12 heures.
+- **La plus économe au nombre de drones** : rejetée, 20 drones pendant 5 heures passent moins
+  d'heures dans l'eau que 10 drones pendant 12 heures.

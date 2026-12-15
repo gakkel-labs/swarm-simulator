@@ -12,6 +12,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * The fleets of the first version of the optimizer (#83), built from the drone catalog: one drone
@@ -49,8 +50,18 @@ public final class CatalogFleets implements FleetsToTry {
                 throw new IllegalArgumentException("a drone count must be >= 1, got " + count);
             }
         }
+        if (Set.copyOf(this.droneCounts).size() != this.droneCounts.size()) {
+            throw new IllegalArgumentException("a drone count is given twice in "
+                    + this.droneCounts + ": the same fleets would be scored twice");
+        }
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * @throws IllegalArgumentException when no fleet can be built: every drone count is above
+     *         the capacity of the drone carrier, or the catalog has only demo-only models
+     */
     @Override
     public List<FleetConfiguration> fleets() {
         List<FleetConfiguration> fleets = new ArrayList<>();
@@ -68,6 +79,12 @@ public final class CatalogFleets implements FleetsToTry {
                             .withDroneCarrier(droneCarrier));
                 }
             }
+        }
+        if (fleets.isEmpty()) {
+            throw new IllegalArgumentException("no fleet to try: drone carrier '"
+                    + droneCarrier.model() + "' carries " + droneCarrier.capacity()
+                    + " drones, the drone counts are " + droneCounts
+                    + ", and the catalog needs a model that is not for the live demo only");
         }
         return List.copyOf(fleets);
     }

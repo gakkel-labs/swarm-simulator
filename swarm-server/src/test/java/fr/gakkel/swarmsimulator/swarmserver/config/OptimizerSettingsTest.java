@@ -72,6 +72,17 @@ class OptimizerSettingsTest {
     }
 
     @Test
+    void load_sameDroneCountTwice_throwsNamingTheKey() {
+        Map<String, String> env = requiredKeys();
+        env.put("SWARM_OPTIMIZER_DRONE_COUNTS", "10,10,20");
+
+        assertThatThrownBy(() -> load(env))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("SWARM_OPTIMIZER_DRONE_COUNTS")
+                .hasMessageContaining("twice");
+    }
+
+    @Test
     void load_thresholdAbove100_throwsNamingTheKey() {
         Map<String, String> env = requiredKeys();
         env.put("SWARM_OPTIMIZER_SUCCESS_THRESHOLD_PERCENT", "120");

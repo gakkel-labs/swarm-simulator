@@ -2,12 +2,15 @@ package fr.gakkel.swarmsimulator.swarmserver.config;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
+import java.util.Set;
 
 /**
  * The settings of the optimizer (#83), read from the environment and
@@ -40,6 +43,8 @@ public record OptimizerSettings(
     /** The success threshold when none is set (#83). */
     public static final double DEFAULT_SUCCESS_THRESHOLD_PERCENT = 80.0;
 
+    private static final Logger LOG = LoggerFactory.getLogger(OptimizerSettings.class);
+
     private static final String DRONE_COUNTS_KEYS =
             "SWARM_OPTIMIZER_DRONE_COUNTS / swarm.optimizer.drone-counts";
 
@@ -61,6 +66,7 @@ public record OptimizerSettings(
     }
 
     static OptimizerSettings load(Map<String, String> env, Properties props) {
+        warnAboutScoringFleetKeys(env, props);
         return new OptimizerSettings(ScoringSettings.readMission(env, props),
                 ScoringSettings.readDroneCarrierModel(env, props),
                 readDroneCounts(env, props),
@@ -69,6 +75,18 @@ public record OptimizerSettings(
                 ScoringSettings.readSimulationCount(env, props),
                 ScoringSettings.readDroneCatalogLocation(env, props),
                 Settings.resolveSeed(env, props));
+    }
+
+    // The optimizer builds its fleets itself: a fleet or a search pattern set for a scoring would
+    // be ignored, and the operator would think the optimizer used it.
+    private static void warnAboutScoringFleetKeys(Map<String, String> env, Properties props) {
+        List.of(new String[] {"SWARM_SCORING_FLEET", "swarm.scoring.fleet"},
+                new String[] {"SWARM_SCORING_SEARCH_PATTERN", "swarm.scoring.search-pattern"},
+                new String[] {"SWARM_SCORING_LAWNMOWER_LINE_SPACING",
+                        "swarm.scoring.lawnmower.line-spacing"})
+                .forEach(keys -> Settings.raw(env, props, keys[0], keys[1]).ifPresent(value ->
+                        LOG.warn("{} / {} is ignored by the optimizer: it tries every fleet of"
+                                + " the drone catalog", keys[0], keys[1])));
     }
 
     private static List<Integer> readDroneCounts(Map<String, String> env, Properties props) {
@@ -90,6 +108,10 @@ public record OptimizerSettings(
         if (counts.stream().anyMatch(count -> count < 1)) {
             throw new IllegalArgumentException(
                     DRONE_COUNTS_KEYS + "='" + value + "': each number must be >= 1");
+        }
+        if (Set.copyOf(counts).size() != counts.size()) {
+            throw new IllegalArgumentException(DRONE_COUNTS_KEYS + "='" + value
+                    + "': a number is given twice, the same fleets would be scored twice");
         }
         return counts;
     }

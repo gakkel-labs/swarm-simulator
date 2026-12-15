@@ -76,6 +76,25 @@ class CatalogFleetsTest {
     }
 
     @Test
+    void fleets_noFleetFitsTheCarrier_throwsNamingTheCapacity() {
+        DroneCarrierSpecification smallCarrier = new DroneCarrierSpecification("small", 4, 1, 1);
+
+        assertThatThrownBy(() ->
+                new CatalogFleets(CATALOG, smallCarrier, List.of(5, 10), BOIDS).fleets())
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("'small' carries 4 drones")
+                .hasMessageContaining("[5, 10]");
+    }
+
+    @Test
+    void create_sameDroneCountTwice_throwsIllegalArgumentException() {
+        // The same fleets would be scored twice, for nothing.
+        assertThatThrownBy(() -> new CatalogFleets(CATALOG, CARRIER, List.of(10, 10), BOIDS))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("twice");
+    }
+
+    @Test
     void create_noDroneCount_throwsIllegalArgumentException() {
         assertThatThrownBy(() -> new CatalogFleets(CATALOG, CARRIER, List.of(), BOIDS))
                 .isInstanceOf(IllegalArgumentException.class)

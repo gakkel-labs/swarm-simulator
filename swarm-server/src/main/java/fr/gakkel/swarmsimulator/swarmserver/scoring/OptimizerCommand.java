@@ -51,7 +51,8 @@ public final class OptimizerCommand {
                 fleetCount, scenarioSet.size(), scenarioSet.noWreckCount(),
                 settings.droneCounts(), settings.droneCarrierModel(),
                 settings.mission().searchArea(), settings.mission().seabedDepthMeters(),
-                settings.mission().limitTime().orElseThrow().toHours(),
+                String.format(Locale.ROOT, "%.1f",
+                        settings.mission().limitTime().orElseThrow().toMillis() / 3_600_000.0),
                 settings.successThresholdPercent(), threadCount, settings.seed());
 
         long startNanos = System.nanoTime();
@@ -74,12 +75,17 @@ public final class OptimizerCommand {
             return;
         }
         LOG.info("Safest fleet - {} - {}", describe(safest.fleet()), safest.score().describe());
-        logAgainstSafest("Fastest fleet", proposed.fastest(), safest);
-        logAgainstSafest("Most economical fleet", proposed.mostEconomical(), safest);
+        logAgainstSafest("Fastest fleet", "estimated time", proposed.fastest(), safest);
+        logAgainstSafest("Most economical fleet", "hours in the water",
+                proposed.mostEconomical(), safest);
     }
 
-    private static void logAgainstSafest(String label, Optional<RatedFleet> fleet,
-                                         RatedFleet safest) {
+    private static void logAgainstSafest(String label, String criterion,
+                                         Optional<RatedFleet> fleet, RatedFleet safest) {
+        if (fleet.isEmpty()) {
+            LOG.info("{} - none: no fleet above the threshold has an {}", label, criterion);
+            return;
+        }
         fleet.ifPresent(rated -> LOG.info("{} - {} - {} | against the safest fleet: {}", label,
                 describe(rated.fleet()), rated.score().describe(),
                 rated.equals(safest) ? "the same fleet" : rated.comparedWith(safest).describe()));

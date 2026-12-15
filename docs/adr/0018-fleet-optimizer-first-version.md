@@ -52,7 +52,7 @@ On 4 x 4 km, 1000 m deep, 12 h, 300 scenarios, seed 42: 20 fleets in 133 s on 12
 | Fastest | 20 x hovering-drone, lawnmower every 109 m | 90.0 % | 5.2 h | 51.2 h |
 | Most economical | 10 x hovering-drone, lawnmower every 109 m | 86.7 % | 6.0 h | 35.8 h |
 
-+ The operator gets three fleets with one command, and sees what safety costs in time and drones.
++ The operator gets three fleets with one command, and sees what safety takes in time and drones.
 + The 2-minute target of #83 is met without making the engine faster (#173 can wait).
 − The safest fleet is picked on its score alone. 20 hovering drones with Boids score 94.0 % in
   6.8 h, a difference with the safest that may be luck; the operator only sees it in the list.
@@ -67,5 +67,5 @@ On 4 x 4 km, 1000 m deep, 12 h, 300 scenarios, seed 42: 20 fleets in 133 s on 12
 - **The safest fleet among those "not really different" from the best**: a better rule, kept for
   later; it needs a choice between those fleets that the operator has not made yet.
 - **Several line spacings as a setting**: not needed now, the two spacings above cover both cases.
-- **The economical fleet by the number of drones**: rejected, 20 drones for 5 hours can use less
-  than 10 drones for 12 hours.
+- **The economical fleet by the number of drones**: rejected, 20 drones for 5 hours spend fewer
+  hours in the water than 10 drones for 12 hours.

@@ -1,6 +1,7 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain.onboard;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.Motion;
 import fr.gakkel.swarmsimulator.swarmserver.domain.MovementLimits;
@@ -24,13 +25,12 @@ class AntColonySearchPatternTest {
     private static final double CELL_METERS = 10;
     private static final double MINIMUM_LEG_METERS = 200;
     private static final Duration HALF_LIFE = Duration.ofHours(6);
-    private static final Duration MESSAGE_INTERVAL = Duration.ofMinutes(2);
     private static final DroneIdentity FIRST_OF_TWO = new DroneIdentity(0, 2, MOVEMENT);
     private static final Vector3D NORTH = new Vector3D(0, 0, 1.5);
 
     private static AntColonySearchPattern pattern(long seed) {
         return new AntColonySearchPattern(CELL_METERS, BAND, MINIMUM_LEG_METERS, HALF_LIFE,
-                MESSAGE_INTERVAL, new Random(seed));
+                new Random(seed));
     }
 
     /**
@@ -51,19 +51,33 @@ class AntColonySearchPatternTest {
                 SEARCH_AREA, 100, List.of(), Optional.empty(), clockSeconds, heard);
     }
 
+    private static DroneMessage.Leg leg(int sequence, double fromEast, double fromNorth,
+                                        double toEast, double toNorth) {
+        return new DroneMessage.Leg(1, sequence, fromEast, fromNorth, toEast, toNorth);
+    }
+
     /**
-     * What the second drone tells when it has searched the east half: back and forth along
-     * lines 40 m apart, from 520 to 1000 m from the west side.
+     * What the second drone announces when it searches from {@code westEast} to
+     * {@code eastEast} m from the west side: back and forth along lines 40 m apart, one leg per
+     * line and one per step to the next line. A last leg confirms the last line.
      */
-    private static List<DroneMessage> eastHalfSearchedBySecondDrone() {
-        List<DroneMessage> messages = new ArrayList<>();
+    private static List<DroneMessage> searchedBySecondDrone(double westEast, double eastEast) {
+        List<Vector3D> corners = new ArrayList<>();
         boolean goingNorth = true;
-        for (double east = 520; east <= 1000; east += 40) {
-            messages.add(new DroneMessage.Position(1, east, goingNorth ? 0 : 1000));
-            messages.add(new DroneMessage.Position(1, east, goingNorth ? 1000 : 0));
+        for (double east = westEast; east <= eastEast; east += 40) {
+            corners.add(at(east, goingNorth ? 0 : 1000));
+            corners.add(at(east, goingNorth ? 1000 : 0));
             goingNorth = !goingNorth;
         }
-        return messages;
+        Vector3D last = corners.getLast();
+        corners.add(at(last.x(), last.z() == 0 ? 100 : 900));
+        List<DroneMessage> legs = new ArrayList<>();
+        for (int sequence = 0; sequence + 1 < corners.size(); sequence++) {
+            Vector3D from = corners.get(sequence);
+            Vector3D to = corners.get(sequence + 1);
+            legs.add(leg(sequence, from.x(), from.z(), to.x(), to.z()));
+        }
+        return legs;
     }
 
     @Test
@@ -72,13 +86,20 @@ class AntColonySearchPatternTest {
     }
 
     @Test
-    void messageOf_afterTheFirstSteer_tellsThePositionOfTheDrone() {
+    void messageOf_afterTheFirstSteer_announcesTheFirstLegFromTheDrone() {
         AntColonySearchPattern antColony = pattern(1);
 
         antColony.steer(knowledge(at(300, 400), 0, List.of()));
+        Optional<DroneMessage> message = antColony.messageOf(FIRST_OF_TWO);
 
-        assertThat(antColony.messageOf(FIRST_OF_TWO))
-                .contains(new DroneMessage.Position(0, 300, 400));
+        assertThat(message).containsInstanceOf(DroneMessage.Leg.class);
+        DroneMessage.Leg first = (DroneMessage.Leg) message.orElseThrow();
+        assertThat(first.senderLaunchIndex()).isZero();
+        assertThat(first.sequence()).isZero();
+        assertThat(first.fromEastMeters()).isEqualTo(300);
+        assertThat(first.fromNorthMeters()).isEqualTo(400);
+        assertThat(Math.hypot(first.toEastMeters() - 300, first.toNorthMeters() - 400))
+                .isCloseTo(MINIMUM_LEG_METERS, within(1e-6));
     }
 
     @Test
@@ -93,18 +114,71 @@ class AntColonySearchPatternTest {
     }
 
     @Test
-    void messageOf_beforeTheInterval_isEmptyThenTellsAgain() {
+    void messageOf_duringTheLeg_isEmpty() {
         AntColonySearchPattern antColony = pattern(1);
         antColony.steer(knowledge(at(300, 400), 0, List.of()));
         antColony.messageOf(FIRST_OF_TWO);
 
-        antColony.steer(knowledge(at(300, 490), 60, List.of()));
-        Optional<DroneMessage> tooEarly = antColony.messageOf(FIRST_OF_TWO);
-        antColony.steer(knowledge(at(300, 580), 120, List.of()));
-        Optional<DroneMessage> onTime = antColony.messageOf(FIRST_OF_TWO);
+        antColony.steer(knowledge(at(300, 401), 1, List.of()));
 
-        assertThat(tooEarly).isEmpty();
-        assertThat(onTime).contains(new DroneMessage.Position(0, 300, 580));
+        assertThat(antColony.messageOf(FIRST_OF_TWO)).isEmpty();
+    }
+
+    @Test
+    void messageOf_atTheEndOfTheLeg_announcesTheNextLegFromWhereTheDroneIs() {
+        AntColonySearchPattern antColony = pattern(1);
+        antColony.steer(knowledge(at(300, 400), 0, List.of()));
+        DroneMessage.Leg first = (DroneMessage.Leg) antColony.messageOf(FIRST_OF_TWO)
+                .orElseThrow();
+        Vector3D nearTheEnd = at(first.toEastMeters() + 1, first.toNorthMeters());
+
+        antColony.steer(knowledge(nearTheEnd, 150, List.of()));
+        DroneMessage.Leg second = (DroneMessage.Leg) antColony.messageOf(FIRST_OF_TWO)
+                .orElseThrow();
+
+        assertThat(second.sequence()).isEqualTo(1);
+        assertThat(second.fromEastMeters()).isEqualTo(nearTheEnd.x());
+        assertThat(second.fromNorthMeters()).isEqualTo(nearTheEnd.z());
+    }
+
+    @Test
+    void hear_nextLegOfAnotherDrone_marksTheLegItFinished() {
+        AntColonySearchPattern antColony = pattern(1);
+
+        antColony.steer(knowledge(at(100, 100), 0, List.of(
+                leg(0, 600, 0, 600, 1000), leg(1, 600, 1000, 640, 1000))));
+
+        assertThat(antColony.markAt(FIRST_OF_TWO, at(610, 500), 0)).isCloseTo(1, within(1e-6));
+    }
+
+    @Test
+    void hear_legNotFinishedYet_isNotMarkedAsSearched() {
+        AntColonySearchPattern antColony = pattern(1);
+
+        antColony.steer(knowledge(at(100, 100), 0, List.of(leg(0, 600, 0, 600, 1000))));
+
+        assertThat(antColony.markAt(FIRST_OF_TWO, at(610, 500), 0)).isZero();
+    }
+
+    @Test
+    void hear_oneAnnouncementLost_stillMarksTheLegBefore() {
+        AntColonySearchPattern antColony = pattern(1);
+
+        // Announcement 1 (from 600,1000 to 640,1000) is lost.
+        antColony.steer(knowledge(at(100, 100), 0, List.of(
+                leg(0, 600, 0, 600, 1000), leg(2, 640, 1000, 640, 0))));
+
+        assertThat(antColony.markAt(FIRST_OF_TWO, at(610, 500), 0)).isCloseTo(1, within(1e-6));
+    }
+
+    @Test
+    void hear_twoAnnouncementsLost_marksNothingItCannotKnow() {
+        AntColonySearchPattern antColony = pattern(1);
+
+        antColony.steer(knowledge(at(100, 100), 0, List.of(
+                leg(0, 600, 0, 600, 1000), leg(3, 680, 0, 680, 1000))));
+
+        assertThat(antColony.markAt(FIRST_OF_TWO, at(610, 500), 0)).isZero();
     }
 
     @Test
@@ -112,7 +186,30 @@ class AntColonySearchPatternTest {
         int headingWest = 0;
         for (long seed : fiftySeeds()) {
             Vector3D steer = pattern(seed).steer(
-                    knowledge(at(500, 500), 0, eastHalfSearchedBySecondDrone()));
+                    knowledge(at(500, 500), 0, searchedBySecondDrone(520, 1000)));
+            if (steer.x() < 0) {
+                headingWest++;
+            }
+        }
+
+        assertThat(headingWest).isGreaterThanOrEqualTo(40);
+    }
+
+    @Test
+    void steer_eastHalfAboutToBeSearchedByOthers_mostlyHeadsWest() {
+        // Twelve drones each announce one line of the east half: nothing is searched yet, but
+        // the first drone keeps away from where they are going.
+        List<DroneMessage> intentions = new ArrayList<>();
+        int sender = 1;
+        for (double east = 540; east <= 980; east += 40) {
+            intentions.add(new DroneMessage.Leg(sender++, 0, east, 0, east, 1000));
+        }
+        DroneIdentity firstOfThirteen = new DroneIdentity(0, 13, MOVEMENT);
+        int headingWest = 0;
+        for (long seed : fiftySeeds()) {
+            Vector3D steer = pattern(seed).steer(new DroneKnowledge(firstOfThirteen,
+                    new Motion(at(500, 500), NORTH), List.of(), SEARCH_AREA, 100, List.of(),
+                    Optional.empty(), 0, intentions));
             if (steer.x() < 0) {
                 headingWest++;
             }
@@ -125,16 +222,10 @@ class AntColonySearchPatternTest {
     void steer_searchedAroundAndFreeFarToTheWest_mostlyHeadsWest() {
         // Searched from 300 to 1000 m from the west side: every leg of 200 m from the drone
         // sees only marks, but looking farther, the west side is free.
-        List<DroneMessage> searched = new ArrayList<>();
-        boolean goingNorth = true;
-        for (double east = 300; east <= 1000; east += 40) {
-            searched.add(new DroneMessage.Position(1, east, goingNorth ? 0 : 1000));
-            searched.add(new DroneMessage.Position(1, east, goingNorth ? 1000 : 0));
-            goingNorth = !goingNorth;
-        }
         int headingWest = 0;
         for (long seed : fiftySeeds()) {
-            if (pattern(seed).steer(knowledge(at(500, 500), 0, searched)).x() < 0) {
+            if (pattern(seed).steer(knowledge(at(500, 500), 0, searchedBySecondDrone(300, 1000)))
+                    .x() < 0) {
                 headingWest++;
             }
         }
@@ -157,7 +248,7 @@ class AntColonySearchPatternTest {
     @Test
     void steer_searchAreaShorterThanALeg_stillGoesSomewhere() {
         AntColonySearchPattern antColony = new AntColonySearchPattern(CELL_METERS, BAND, 300,
-                HALF_LIFE, MESSAGE_INTERVAL, new Random(1));
+                HALF_LIFE, new Random(1));
         SearchArea small = new SearchArea(250, 250);
         Vector3D middle = at(125, 125);
         DroneKnowledge atTheMiddle = new DroneKnowledge(FIRST_OF_TWO, new Motion(middle, NORTH),
@@ -177,7 +268,7 @@ class AntColonySearchPatternTest {
 
         for (int minute = 0; minute < 30; minute++) {
             DroneKnowledge now = knowledge(at(100 + 20 * minute, 500), 60 * minute,
-                    minute == 0 ? eastHalfSearchedBySecondDrone() : List.of());
+                    minute == 0 ? searchedBySecondDrone(520, 1000) : List.of());
             firstForces.add(first.steer(now));
             secondForces.add(second.steer(now));
         }

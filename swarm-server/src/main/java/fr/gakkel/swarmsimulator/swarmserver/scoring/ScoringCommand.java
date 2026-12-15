@@ -107,9 +107,7 @@ public final class ScoringCommand {
             case SearchPatternSettings.AntColony antColony -> "ant colony (cells of "
                     + format(antColony.cellMeters()) + " m, legs of at least "
                     + format(antColony.minimumLegMeters()) + " m, marks fade by half in "
-                    + format(antColony.halfLife().toMillis() / 3_600_000.0) + " h, position"
-                    + " told every "
-                    + format(antColony.messageInterval().toMillis() / 60_000.0) + " min)";
+                    + format(antColony.halfLife().toMillis() / 3_600_000.0) + " h)";
         };
     }
 

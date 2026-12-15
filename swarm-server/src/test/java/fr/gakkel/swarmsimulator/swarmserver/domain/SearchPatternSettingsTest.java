@@ -47,8 +47,7 @@ class SearchPatternSettingsTest {
         AntColony antColony = AntColony.fittedTo(List.of(SIDE_SCAN));
 
         assertThat(antColony).isEqualTo(new AntColony(20, new SeenBand(15, 35),
-                AntColony.SIDE_SCAN_MINIMUM_LEG_METERS, AntColony.DEFAULT_HALF_LIFE,
-                AntColony.DEFAULT_MESSAGE_INTERVAL));
+                AntColony.SIDE_SCAN_MINIMUM_LEG_METERS, AntColony.DEFAULT_HALF_LIFE));
     }
 
     @Test
@@ -73,16 +72,15 @@ class SearchPatternSettingsTest {
     @Test
     void antColony_cellNotPositive_throwsIllegalArgumentException() {
         assertThatThrownBy(() -> new AntColony(0, new SeenBand(15, 35), 300,
-                Duration.ofHours(6), Duration.ofMinutes(2)))
+                Duration.ofHours(6)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("cell");
     }
 
     @Test
-    void antColony_messageIntervalNotPositive_throwsIllegalArgumentException() {
-        assertThatThrownBy(() -> new AntColony(20, new SeenBand(15, 35), 300,
-                Duration.ofHours(6), Duration.ZERO))
+    void antColony_halfLifeNotPositive_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> new AntColony(20, new SeenBand(15, 35), 300, Duration.ZERO))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("message");
+                .hasMessageContaining("half-life");
     }
 }

@@ -84,17 +84,16 @@ public sealed interface SearchPatternSettings {
 
     /**
      * The ant colony (#157, ADR-0020): each drone keeps its own map of the places searched,
-     * filled with its own track and the positions the others tell it, and avoids the marks.
+     * filled with its own track and the legs the others announce, and avoids the marks.
      *
      * @param cellMeters       the size of a cell of the map of each drone
      * @param seenBand         what the sensor sees on each side of the track, where the drones
      *                         mark their maps
      * @param minimumLegMeters the shortest straight leg the sensor needs, 0 for none
      * @param halfLife         how long a mark takes to fade by half
-     * @param messageInterval  how often a drone tells its position to the others
      */
     record AntColony(double cellMeters, SeenBand seenBand, double minimumLegMeters,
-                     Duration halfLife, Duration messageInterval)
+                     Duration halfLife)
             implements SearchPatternSettings {
 
         /**
@@ -104,11 +103,6 @@ public sealed interface SearchPatternSettings {
         public static final double SIDE_SCAN_MINIMUM_LEG_METERS = 300;
         /** Longer than one pass over the search area by the fleet, shorter than the mission. */
         public static final Duration DEFAULT_HALF_LIFE = Duration.ofHours(6);
-        /**
-         * About 5 bytes every 2 min per drone: 7 bit/s for 20 drones, inside the 10 to 100 bit/s
-         * of the acoustic messages of research trials (ADR-0019).
-         */
-        public static final Duration DEFAULT_MESSAGE_INTERVAL = Duration.ofMinutes(2);
 
         public AntColony {
             // "!(x > 0)" also refuses NaN, which fails every comparison.
@@ -122,7 +116,6 @@ public sealed interface SearchPatternSettings {
                         + minimumLegMeters);
             }
             requirePositive(halfLife, "the half-life of a mark");
-            requirePositive(messageInterval, "the interval between two messages");
         }
 
         /**
@@ -139,8 +132,7 @@ public sealed interface SearchPatternSettings {
                     .mapToDouble(group -> minimumLegFor(group.specification().searchSensor()))
                     .max()
                     .orElseThrow();
-            return new AntColony(band.widthMeters(), band, minimumLeg, DEFAULT_HALF_LIFE,
-                    DEFAULT_MESSAGE_INTERVAL);
+            return new AntColony(band.widthMeters(), band, minimumLeg, DEFAULT_HALF_LIFE);
         }
 
         private static double minimumLegFor(SearchSensor sensor) {

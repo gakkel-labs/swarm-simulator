@@ -16,19 +16,23 @@ import java.util.Random;
  * <p>Not the ant colony optimization of Dorigo, where the pheromone attracts the ants to a short
  * path. Here the mark repels and fades (evaporation): it is a coverage by stigmergy. Real ants
  * mark the ground; a drone cannot mark the sea. So each drone keeps its own
- * {@link PheromoneMap}, filled with its own track and with the positions the others tell it now
- * and then, in a short {@link DroneMessage.Position}. Between two positions of the same drone, it
- * marks what that drone saw.
+ * {@link PheromoneMap}, filled with its own track and with the legs the others announce.
+ *
+ * <p>When a drone starts a leg, it announces it once, in a short {@link DroneMessage.Leg}: from
+ * where it thinks it is, to where it wants to go. A drone that hears it keeps the new leg as an
+ * intention, in a second map whose marks fade fast: it keeps away from where the other is going.
+ * The announcement also tells that the leg before is done, from its start to the start of the
+ * new one: that one is marked as searched. With one announcement lost, the two around it still
+ * give the whole path; with more, nothing is marked that the drone cannot know.
  *
  * <p>A drone goes in straight legs. At the end of a leg, it looks at {@value #HEADING_COUNT}
  * headings and draws one at random, more likely where the marks are low: the probability rule of
  * the ant colony, with a weight of {@code (1 / (1 + mean mark)) ^ }{@value #MARK_AVOIDANCE}. It
  * judges a heading by the marks up to {@value #LOOK_AHEAD_METERS} m ahead, or the side of the
  * search area, not only along the next leg: in the middle of a searched place, every short leg
- * looks the same, and the drone would wander there for long. A
- * leg is as long as the longest of: the minimum leg of the sensor (a side-scan sonar needs to go
- * straight), a few turn radiuses of the drone (a torpedo turns wide, a small drone almost on the
- * spot) and two cells.
+ * looks the same, and the drone would wander there for long. A leg is as long as the longest of:
+ * the minimum leg of the sensor (a side-scan sonar needs to go straight), a few turn radiuses of
+ * the drone (a torpedo turns wide, a small drone almost on the spot) and two cells.
  *
  * <p>The same object steers every drone of a run, so it keeps the memory of each of them, by
  * place in the fleet. A drone never reads the memory of another one: it only hears messages.
@@ -44,6 +48,12 @@ public final class AntColonySearchPattern implements SearchPattern {
      * gave the best first results (ADR-0020); the map of the drone holds it, no sensor is needed.
      */
     static final double LOOK_AHEAD_METERS = 1000;
+    /**
+     * How long the mark of a leg announced but not done yet takes to fade by half: longer than a
+     * leg, so the intention lasts while the other drone sweeps it, and short enough to be gone
+     * soon when that drone is lost.
+     */
+    static final double INTENTION_HALF_LIFE_SECONDS = 15 * 60;
     /** A leg is at least this many turn radiuses long. */
     private static final double LEG_TURN_RADIUSES = 4;
     /** A leg is at least this many cells long. */
@@ -52,37 +62,30 @@ public final class AntColonySearchPattern implements SearchPattern {
     private static final double ARRIVAL_TURN_RADIUSES = 2;
     /** A drone that takes this many times longer than planned to finish a leg picks another. */
     private static final double LEG_TIME_MARGIN = 2;
-    /**
-     * Two positions of a drone heard this many message intervals apart or less are joined: more,
-     * and the drone may have surfaced or been lost in between.
-     */
-    private static final double JOINED_MESSAGE_INTERVALS = 2.5;
 
     /** What one drone remembers during its search. */
     private static final class DroneMemory {
-        private final PheromoneMap map;
-        private final Map<Integer, HeardPosition> lastHeardByLaunchIndex = new HashMap<>();
-        private Vector3D lastMarked;
-        private double nextMessageSeconds;
-        private DroneMessage.Position messageToSend;
+        /** Where the drone believes the fleet has searched. */
+        private final PheromoneMap searched;
+        /** Where the other drones said they are going. */
+        private final PheromoneMap intended;
+        private final Map<Integer, DroneMessage.Leg> lastLegByLaunchIndex = new HashMap<>();
+        private Vector3D legStart;
         private Vector3D legEnd;
         private double legDeadlineSeconds;
+        private int legsStarted;
+        private DroneMessage.Leg messageToSend;
 
-        private DroneMemory(PheromoneMap map, Vector3D start, double startSeconds) {
-            this.map = map;
-            this.lastMarked = start;
-            this.nextMessageSeconds = startSeconds;
+        private DroneMemory(PheromoneMap searched, PheromoneMap intended) {
+            this.searched = searched;
+            this.intended = intended;
         }
-    }
-
-    private record HeardPosition(Vector3D position, double heardAtSeconds) {
     }
 
     private final double cellMeters;
     private final SeenBand seenBand;
     private final double minimumLegMeters;
     private final double halfLifeSeconds;
-    private final double messageIntervalSeconds;
     private final Random headingRandom;
     private final Map<Integer, DroneMemory> memoryByLaunchIndex = new HashMap<>();
 
@@ -91,17 +94,14 @@ public final class AntColonySearchPattern implements SearchPattern {
      * @param seenBand         what the sensor of the drones sees on each side of their track
      * @param minimumLegMeters the shortest straight leg the sensor needs, 0 for none
      * @param halfLife         how long a mark takes to fade by half
-     * @param messageInterval  how often a drone tells its position
      * @param headingRandom    draws the headings: give it a generator built from the seed
      */
     public AntColonySearchPattern(double cellMeters, SeenBand seenBand, double minimumLegMeters,
-                                  Duration halfLife, Duration messageInterval,
-                                  Random headingRandom) {
+                                  Duration halfLife, Random headingRandom) {
         this.cellMeters = cellMeters;
         this.seenBand = Objects.requireNonNull(seenBand, "seenBand");
         this.minimumLegMeters = minimumLegMeters;
         this.halfLifeSeconds = halfLife.toMillis() / 1000.0;
-        this.messageIntervalSeconds = messageInterval.toMillis() / 1000.0;
         this.headingRandom = Objects.requireNonNull(headingRandom, "headingRandom");
     }
 
@@ -113,30 +113,39 @@ public final class AntColonySearchPattern implements SearchPattern {
                 knowledge.identity().launchIndex(),
                 launchIndex -> new DroneMemory(
                         new PheromoneMap(knowledge.searchArea(), cellMeters, halfLifeSeconds),
-                        position, now));
+                        new PheromoneMap(knowledge.searchArea(), cellMeters,
+                                INTENTION_HALF_LIFE_SECONDS)));
         hear(memory, knowledge, now);
-        if (now >= memory.nextMessageSeconds) {
-            markOwnTrack(memory, position, now);
-            memory.messageToSend = new DroneMessage.Position(knowledge.identity().launchIndex(),
-                    position.x(), position.z());
-            memory.nextMessageSeconds = now + messageIntervalSeconds;
-        }
         double turnRadius = knowledge.identity().turnRadiusMeters();
         if (memory.legEnd == null
                 || position.distanceTo(memory.legEnd) <= ARRIVAL_TURN_RADIUSES * turnRadius
                 || now > memory.legDeadlineSeconds) {
-            markOwnTrack(memory, position, now);
+            if (memory.legStart != null) {
+                memory.searched.markSegment(memory.legStart, position, seenBand, now);
+            }
             double legMeters = Math.max(minimumLegMeters,
                     Math.max(LEG_TURN_RADIUSES * turnRadius, LEG_CELLS * cellMeters));
-            memory.legEnd = nextLegEnd(memory.map, position, legMeters, knowledge.searchArea(),
-                    now);
+            memory.legStart = position;
+            memory.legEnd = nextLegEnd(memory, position, legMeters, knowledge.searchArea(), now);
             memory.legDeadlineSeconds = now + LEG_TIME_MARGIN * legMeters
                     / knowledge.identity().movement().cruiseSpeedMetersPerSecond();
+            memory.messageToSend = new DroneMessage.Leg(knowledge.identity().launchIndex(),
+                    memory.legsStarted++, position.x(), position.z(), memory.legEnd.x(),
+                    memory.legEnd.z());
         }
         return CruiseSteering.towards(memory.legEnd.subtract(position).normalize(), knowledge);
     }
 
-    /** Sends the position prepared at the last steer, once. */
+    /**
+     * The mark of the cell at {@code point} in the map of what drone {@code identity} believes
+     * searched, 0 before its first steer. For the tests: a drone never reads another's map.
+     */
+    double markAt(DroneIdentity identity, Vector3D point, double nowSeconds) {
+        DroneMemory memory = memoryByLaunchIndex.get(identity.launchIndex());
+        return memory == null ? 0 : memory.searched.levelAt(point, nowSeconds);
+    }
+
+    /** Sends the leg announced at the last steer, once. */
     @Override
     public Optional<DroneMessage> messageOf(DroneIdentity identity) {
         DroneMemory memory = memoryByLaunchIndex.get(identity.launchIndex());
@@ -148,33 +157,40 @@ public final class AntColonySearchPattern implements SearchPattern {
         return Optional.of(message);
     }
 
-    // Marks what each other drone saw between its last two positions heard.
+    // Keeps each leg heard as an intention, and marks the leg it closes as searched.
     private void hear(DroneMemory memory, DroneKnowledge knowledge, double now) {
         int ownLaunchIndex = knowledge.identity().launchIndex();
         for (DroneMessage message : knowledge.messagesHeard()) {
-            if (!(message instanceof DroneMessage.Position heard)
-                    || heard.senderLaunchIndex() == ownLaunchIndex) {
+            if (!(message instanceof DroneMessage.Leg leg)
+                    || leg.senderLaunchIndex() == ownLaunchIndex) {
                 continue;
             }
-            Vector3D position = new Vector3D(heard.eastMeters(), 0, heard.northMeters());
-            HeardPosition previous = memory.lastHeardByLaunchIndex.put(heard.senderLaunchIndex(),
-                    new HeardPosition(position, now));
-            if (previous != null && now - previous.heardAtSeconds()
-                    <= JOINED_MESSAGE_INTERVALS * messageIntervalSeconds) {
-                memory.map.markSegment(previous.position(), position, seenBand, now);
+            DroneMessage.Leg before = memory.lastLegByLaunchIndex.put(leg.senderLaunchIndex(), leg);
+            Vector3D start = new Vector3D(leg.fromEastMeters(), 0, leg.fromNorthMeters());
+            memory.intended.markSegment(start,
+                    new Vector3D(leg.toEastMeters(), 0, leg.toNorthMeters()), seenBand, now);
+            if (before == null) {
+                continue;
+            }
+            Vector3D startBefore = new Vector3D(before.fromEastMeters(), 0,
+                    before.fromNorthMeters());
+            int legsLost = leg.sequence() - before.sequence() - 1;
+            if (legsLost == 0) {
+                memory.searched.markSegment(startBefore, start, seenBand, now);
+            } else if (legsLost == 1) {
+                // The lost leg started where the one before was going.
+                Vector3D endBefore = new Vector3D(before.toEastMeters(), 0,
+                        before.toNorthMeters());
+                memory.searched.markSegment(startBefore, endBefore, seenBand, now);
+                memory.searched.markSegment(endBefore, start, seenBand, now);
             }
         }
-    }
-
-    private void markOwnTrack(DroneMemory memory, Vector3D position, double now) {
-        memory.map.markSegment(memory.lastMarked, position, seenBand, now);
-        memory.lastMarked = position;
     }
 
     // Draws the end of the next leg among the headings that stay in the search area, more likely
     // where the marks are low. When no whole leg fits (a search area smaller than a leg), goes as
     // far as it can, to the side of the search area farthest away.
-    private Vector3D nextLegEnd(PheromoneMap map, Vector3D position, double legMeters,
+    private Vector3D nextLegEnd(DroneMemory memory, Vector3D position, double legMeters,
                                 SearchArea searchArea, double now) {
         Vector3D[] ends = new Vector3D[HEADING_COUNT];
         double[] weights = new double[HEADING_COUNT];
@@ -190,9 +206,10 @@ public final class AntColonySearchPattern implements SearchPattern {
                 Vector3D lookedAt = new Vector3D(
                         position.x() + lookAhead * StrictMath.cos(angle), 0,
                         position.z() + lookAhead * StrictMath.sin(angle));
-                weights[heading] = StrictMath.pow(
-                        1 / (1 + map.meanLevelSeenAlong(position, lookedAt, seenBand, now)),
-                        MARK_AVOIDANCE);
+                double meanMark =
+                        memory.searched.meanLevelSeenAlong(position, lookedAt, seenBand, now)
+                        + memory.intended.meanLevelSeenAlong(position, lookedAt, seenBand, now);
+                weights[heading] = StrictMath.pow(1 / (1 + meanMark), MARK_AVOIDANCE);
                 totalWeight += weights[heading];
             }
         }

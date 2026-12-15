@@ -21,15 +21,22 @@ class DroneMessageTest {
     }
 
     @Test
-    void create_positionNotFinite_throwsIllegalArgumentException() {
-        assertThatThrownBy(() -> new DroneMessage.Position(0, 10, Double.POSITIVE_INFINITY))
+    void create_legNotFinite_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> new DroneMessage.Leg(0, 0, 10, 10, Double.NaN, 10))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("position");
+                .hasMessageContaining("leg");
     }
 
     @Test
-    void create_positionWithNegativeSender_throwsIllegalArgumentException() {
-        assertThatThrownBy(() -> new DroneMessage.Position(-1, 10, 10))
+    void create_legWithNegativeSequence_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> new DroneMessage.Leg(0, -1, 10, 10, 20, 10))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("sequence");
+    }
+
+    @Test
+    void create_legWithNegativeSender_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> new DroneMessage.Leg(-1, 0, 10, 10, 20, 10))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("launch index");
     }

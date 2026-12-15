@@ -215,7 +215,7 @@ public final class Simulation {
             case SearchPatternSettings.AntColony antColony ->
                     new AntColonySearchPattern(antColony.cellMeters(), antColony.seenBand(),
                             antColony.minimumLegMeters(), antColony.halfLife(),
-                            antColony.messageInterval(), searchPatternRandom);
+                            searchPatternRandom);
         };
         Simulation simulation = new Simulation(world, searchPattern,
                 new Random(masterSeed ^ RESPAWN_SEED_SALT), lossRisk,

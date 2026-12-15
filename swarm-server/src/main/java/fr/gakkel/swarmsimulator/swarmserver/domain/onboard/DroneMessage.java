@@ -34,23 +34,35 @@ public sealed interface DroneMessage {
     }
 
     /**
-     * Where the sender thinks it is, for the ant colony (#157): the others mark what it saw
-     * between two of its positions. Two numbers and an index, about 5 bytes.
+     * The leg the sender starts, for the ant colony (#157, ADR-0020): from where it thinks it is,
+     * to where it wants to go. It also tells that its leg before is done, from the start of that
+     * leg to the start of this one. About 10 bytes: the index, the number of the leg, and two
+     * points to the metre.
      *
      * <p>A value object: no id of its own, never changes.
      *
      * @param senderLaunchIndex the place of the sender in the launch order, from 0
-     * @param eastMeters        its distance from the west side of the search area
-     * @param northMeters       its distance from the south side of the search area
+     * @param sequence          the number of the leg for this sender, from 0: a gap shows a lost
+     *                          announcement
+     * @param fromEastMeters    where the leg starts, from the west side of the search area
+     * @param fromNorthMeters   where the leg starts, from the south side
+     * @param toEastMeters      where the leg ends, from the west side
+     * @param toNorthMeters     where the leg ends, from the south side
      */
-    record Position(int senderLaunchIndex, double eastMeters, double northMeters)
+    record Leg(int senderLaunchIndex, int sequence, double fromEastMeters,
+               double fromNorthMeters, double toEastMeters, double toNorthMeters)
             implements DroneMessage {
 
-        public Position {
+        public Leg {
             requireSender(senderLaunchIndex);
-            if (!Double.isFinite(eastMeters) || !Double.isFinite(northMeters)) {
-                throw new IllegalArgumentException("a position must be finite, got "
-                        + eastMeters + ", " + northMeters);
+            if (sequence < 0) {
+                throw new IllegalArgumentException("the sequence must be >= 0, got " + sequence);
+            }
+            if (!Double.isFinite(fromEastMeters) || !Double.isFinite(fromNorthMeters)
+                    || !Double.isFinite(toEastMeters) || !Double.isFinite(toNorthMeters)) {
+                throw new IllegalArgumentException("a leg must have finite ends, got ("
+                        + fromEastMeters + ", " + fromNorthMeters + ") to (" + toEastMeters
+                        + ", " + toNorthMeters + ")");
             }
         }
     }

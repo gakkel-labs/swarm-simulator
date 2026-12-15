@@ -22,6 +22,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.MovementLimits;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Obstacle;
 import fr.gakkel.swarmsimulator.swarmserver.domain.PlannedDrone;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SeenBand;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.AscentDecision;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.SearchPattern;
@@ -118,7 +119,7 @@ class ArchitectureTest {
             JavaClass.Predicates.resideInAnyPackage(ONBOARD, "java..")
                     .or(JavaClass.Predicates.belongToAnyOf(
                             Vector3D.class, Motion.class, SearchArea.class, Obstacle.class,
-                            BoidsConfig.class, LineSpacing.class,
+                            BoidsConfig.class, LineSpacing.class, SeenBand.class,
                             // The plan from the drone carrier, and the drone's own data sheet.
                             PlannedDrone.class, DroneSpecification.class,
                             MovementLimits.class))

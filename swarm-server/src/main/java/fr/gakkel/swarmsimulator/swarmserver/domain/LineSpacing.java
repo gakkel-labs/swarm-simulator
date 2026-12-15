@@ -87,8 +87,9 @@ public record LineSpacing(double withinPairMeters, double betweenPairsMeters) {
         return new LineSpacing(Math.clamp(fullChanceUntil, closest, farthest), betweenPairs);
     }
 
-    // How wide the fan is at the end of its full chance, where it is the widest.
-    private static double fullChanceWidth(SearchSensor.ForwardImagingSonar sonar) {
+    // How wide the fan is at the end of its full chance, where it is the widest. SeenBand uses it
+    // too (#157).
+    static double fullChanceWidth(SearchSensor.ForwardImagingSonar sonar) {
         double halfFanDegrees = Math.min(sonar.fieldOfViewDegrees() / 2, MAX_HALF_FAN_DEGREES);
         return 2 * sonar.detectionCurve().fullProbabilityUntilMeters()
                 * StrictMath.sin(Math.toRadians(halfFanDegrees));

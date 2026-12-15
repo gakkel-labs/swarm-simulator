@@ -210,11 +210,21 @@ public record ScoringSettings(
                     + " pattern is " + searchPattern.inSettings()
                     + " (SWARM_SCORING_SEARCH_PATTERN / swarm.scoring.search-pattern)");
         }
-        String expected = key + "='" + value.get() + "' must be one distance, or two separated by"
+        return Optional.of(parseLineSpacing(value.get(), key));
+    }
+
+    /**
+     * Reads one line spacing: "35" for regular lines, "35,85" for lines in pairs (#156). Also
+     * used by the optimizer (#227).
+     *
+     * @throws IllegalArgumentException naming {@code key} when {@code value} is not a spacing
+     */
+    static LineSpacing parseLineSpacing(String value, String key) {
+        String expected = key + "='" + value + "' must be one distance, or two separated by"
                 + " a comma, the shortest first, each of at least "
                 + (int) MIN_LINE_SPACING_METERS + " m";
         // -1 keeps an empty last part, so "35," is refused.
-        String[] distances = value.get().split(",", -1);
+        String[] distances = value.split(",", -1);
         if (distances.length > 2) {
             throw new IllegalArgumentException(expected);
         }
@@ -227,7 +237,7 @@ public record ScoringSettings(
                     || Double.isInfinite(last) || first > last) {
                 throw new IllegalArgumentException(expected);
             }
-            return Optional.of(new LineSpacing(first, last));
+            return new LineSpacing(first, last);
         } catch (NumberFormatException exception) {
             throw new IllegalArgumentException(expected, exception);
         }

@@ -18,7 +18,6 @@ import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
@@ -100,7 +99,7 @@ public final class OptimizerCommand {
         return new SearchPatternsToTry(
                 names.contains(SearchPatternName.BOIDS)
                         ? Optional.of(settings.boids()) : Optional.empty(),
-                names.contains(SearchPatternName.LAWNMOWER), Map.of());
+                names.contains(SearchPatternName.LAWNMOWER), settings.lineSpacingsByModel());
     }
 
     /** For example "10 x side-scan-drone, lawnmower, lines in pairs 35 / 85 m". */

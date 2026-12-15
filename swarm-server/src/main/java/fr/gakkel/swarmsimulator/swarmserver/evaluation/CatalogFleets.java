@@ -19,9 +19,11 @@ import java.util.Set;
  * model per fleet, each number of drones asked for, each search pattern. The models made for the
  * live demo are left out, and so are the fleets the drone carrier cannot take.
  *
- * <p>The search patterns tried: Boids, the lawnmower with the lines that fit the sensor (in pairs
- * for a side-scan sonar) and, when the sensor has one, the lawnmower with regular lines that see
- * the seabed twice. No spacing is the best everywhere (#156): it depends on the search area.
+ * <p>The search patterns tried are chosen by the operator ({@link SearchPatternsToTry}): Boids,
+ * the lawnmower, or both. For the lawnmower, the line spacings come from the sonar of each model:
+ * the lines that fit the sensor (in pairs for a side-scan sonar) and, when the sensor has one,
+ * regular lines that see the seabed twice. No spacing is the best everywhere (#156): the operator
+ * can give the spacings to try for a model instead (#227).
  */
 public final class CatalogFleets implements FleetsToTry {
 
@@ -53,6 +55,12 @@ public final class CatalogFleets implements FleetsToTry {
         this.droneCarrier = Objects.requireNonNull(droneCarrier, "droneCarrier");
         this.droneCounts = List.copyOf(Objects.requireNonNull(droneCounts, "droneCounts"));
         this.searchPatterns = Objects.requireNonNull(searchPatterns, "searchPatterns");
+        for (String model : searchPatterns.lineSpacingsByModel().keySet()) {
+            if (!catalog.models().contains(model)) {
+                throw new IllegalArgumentException("line spacings for drone model '" + model
+                        + "', which is not in the catalog: " + catalog.models());
+            }
+        }
         if (this.droneCounts.isEmpty()) {
             throw new IllegalArgumentException("the optimizer needs at least one drone count");
         }
@@ -106,11 +114,19 @@ public final class CatalogFleets implements FleetsToTry {
         searchPatterns.boids()
                 .ifPresent(boids -> patterns.add(new SearchPatternSettings.Boids(boids)));
         if (searchPatterns.lawnmower()) {
-            patterns.add(SearchPatternSettings.Lawnmower.fittedTo(
-                    List.of(new DroneGroup(specification, count))));
-            LineSpacing.seenTwice(specification.searchSensor())
-                    .map(SearchPatternSettings.Lawnmower::new)
-                    .ifPresent(patterns::add);
+            List<LineSpacing> chosen =
+                    searchPatterns.lineSpacingsByModel().get(specification.model());
+            if (chosen != null) {
+                // Chosen by the operator: exactly these, even one that leaves gaps (#227).
+                chosen.forEach(spacing ->
+                        patterns.add(new SearchPatternSettings.Lawnmower(spacing)));
+            } else {
+                patterns.add(SearchPatternSettings.Lawnmower.fittedTo(
+                        List.of(new DroneGroup(specification, count))));
+                LineSpacing.seenTwice(specification.searchSensor())
+                        .map(SearchPatternSettings.Lawnmower::new)
+                        .ifPresent(patterns::add);
+            }
         }
         return patterns;
     }

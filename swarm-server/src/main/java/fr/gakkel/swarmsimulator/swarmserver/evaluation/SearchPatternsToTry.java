@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * The search patterns the optimizer tries, chosen by the operator (#227): Boids, the lawnmower,
@@ -24,11 +25,23 @@ public record SearchPatternsToTry(Optional<BoidsConfig> boids, boolean lawnmower
 
     public SearchPatternsToTry {
         Objects.requireNonNull(boids, "boids");
-        lineSpacingsByModel = Map.copyOf(
-                Objects.requireNonNull(lineSpacingsByModel, "lineSpacingsByModel"));
+        Objects.requireNonNull(lineSpacingsByModel, "lineSpacingsByModel");
         if (boids.isEmpty() && !lawnmower) {
             throw new IllegalArgumentException("the optimizer needs at least one search pattern");
         }
+        if (!lawnmower && !lineSpacingsByModel.isEmpty()) {
+            throw new IllegalArgumentException("line spacings are only for the lawnmower, which"
+                    + " is not tried");
+        }
+        lineSpacingsByModel.forEach((model, spacings) -> {
+            if (spacings.isEmpty()) {
+                throw new IllegalArgumentException(
+                        "drone model '" + model + "' needs at least one line spacing to try");
+            }
+        });
+        lineSpacingsByModel = lineSpacingsByModel.entrySet().stream()
+                .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey,
+                        entry -> List.copyOf(entry.getValue())));
     }
 
     /** Boids and the lawnmower, with the spacings computed from each sonar. */

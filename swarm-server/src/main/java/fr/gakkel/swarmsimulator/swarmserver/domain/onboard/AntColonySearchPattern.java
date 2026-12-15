@@ -22,7 +22,10 @@ import java.util.Random;
  *
  * <p>A drone goes in straight legs. At the end of a leg, it looks at {@value #HEADING_COUNT}
  * headings and draws one at random, more likely where the marks are low: the probability rule of
- * the ant colony, with a weight of {@code (1 / (1 + mean mark)) ^ }{@value #MARK_AVOIDANCE}. A
+ * the ant colony, with a weight of {@code (1 / (1 + mean mark)) ^ }{@value #MARK_AVOIDANCE}. It
+ * judges a heading by the marks up to {@value #LOOK_AHEAD_METERS} m ahead, or the side of the
+ * search area, not only along the next leg: in the middle of a searched place, every short leg
+ * looks the same, and the drone would wander there for long. A
  * leg is as long as the longest of: the minimum leg of the sensor (a side-scan sonar needs to go
  * straight), a few turn radiuses of the drone (a torpedo turns wide, a small drone almost on the
  * spot) and two cells.
@@ -36,6 +39,11 @@ public final class AntColonySearchPattern implements SearchPattern {
     static final int HEADING_COUNT = 16;
     /** How strongly a drone avoids the marks: 0 would ignore them, more follows them blindly. */
     static final int MARK_AVOIDANCE = 4;
+    /**
+     * How far ahead a drone looks at the marks to judge a heading, when its leg is shorter. 1 km
+     * gave the best first results (ADR-0020); the map of the drone holds it, no sensor is needed.
+     */
+    static final double LOOK_AHEAD_METERS = 1000;
     /** A leg is at least this many turn radiuses long. */
     private static final double LEG_TURN_RADIUSES = 4;
     /** A leg is at least this many cells long. */
@@ -176,8 +184,13 @@ public final class AntColonySearchPattern implements SearchPattern {
                     position.z() + legMeters * StrictMath.sin(angle));
             if (isInside(end, searchArea)) {
                 ends[heading] = end;
+                double lookAhead = Math.min(Math.max(legMeters, LOOK_AHEAD_METERS),
+                        distanceToTheSide(position, angle, searchArea));
+                Vector3D lookedAt = new Vector3D(
+                        position.x() + lookAhead * StrictMath.cos(angle), 0,
+                        position.z() + lookAhead * StrictMath.sin(angle));
                 weights[heading] = StrictMath.pow(
-                        1 / (1 + map.meanLevelSeenAlong(position, end, seenBand, now)),
+                        1 / (1 + map.meanLevelSeenAlong(position, lookedAt, seenBand, now)),
                         MARK_AVOIDANCE);
                 totalWeight += weights[heading];
             }
@@ -198,6 +211,26 @@ public final class AntColonySearchPattern implements SearchPattern {
             }
         }
         return chosen;
+    }
+
+    // How far the drone can go from position at angle before it reaches a side of the search
+    // area.
+    private static double distanceToTheSide(Vector3D position, double angle,
+                                            SearchArea searchArea) {
+        double east = StrictMath.cos(angle);
+        double north = StrictMath.sin(angle);
+        double distance = Double.MAX_VALUE;
+        if (east > 0) {
+            distance = Math.min(distance, (searchArea.widthEastMeters() - position.x()) / east);
+        } else if (east < 0) {
+            distance = Math.min(distance, -position.x() / east);
+        }
+        if (north > 0) {
+            distance = Math.min(distance, (searchArea.lengthNorthMeters() - position.z()) / north);
+        } else if (north < 0) {
+            distance = Math.min(distance, -position.z() / north);
+        }
+        return distance;
     }
 
     private static boolean isInside(Vector3D point, SearchArea searchArea) {

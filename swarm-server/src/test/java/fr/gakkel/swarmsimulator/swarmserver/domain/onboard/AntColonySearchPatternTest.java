@@ -122,6 +122,27 @@ class AntColonySearchPatternTest {
     }
 
     @Test
+    void steer_searchedAroundAndFreeFarToTheWest_mostlyHeadsWest() {
+        // Searched from 300 to 1000 m from the west side: every leg of 200 m from the drone
+        // sees only marks, but looking farther, the west side is free.
+        List<DroneMessage> searched = new ArrayList<>();
+        boolean goingNorth = true;
+        for (double east = 300; east <= 1000; east += 40) {
+            searched.add(new DroneMessage.Position(1, east, goingNorth ? 0 : 1000));
+            searched.add(new DroneMessage.Position(1, east, goingNorth ? 1000 : 0));
+            goingNorth = !goingNorth;
+        }
+        int headingWest = 0;
+        for (long seed : fiftySeeds()) {
+            if (pattern(seed).steer(knowledge(at(500, 500), 0, searched)).x() < 0) {
+                headingWest++;
+            }
+        }
+
+        assertThat(headingWest).isGreaterThanOrEqualTo(38);
+    }
+
+    @Test
     void steer_nothingSearchedYet_headsBothWays() {
         int headingWest = 0;
         for (long seed : fiftySeeds()) {

@@ -22,8 +22,8 @@ import java.util.Random;
  * where it thinks it is, to where it wants to go. A drone that hears it keeps the new leg as an
  * intention, in a second map whose marks fade fast: it keeps away from where the other is going.
  * The announcement also tells that the leg before is done, from its start to the start of the
- * new one: that one is marked as searched. With one announcement lost, the two around it still
- * give the whole path; with more, nothing is marked that the drone cannot know.
+ * new one: that one is marked as searched. After a lost announcement, nothing is marked: a leg
+ * can end before its announced end, so the drone cannot know where the lost one went.
  *
  * <p>A drone goes in straight legs. At the end of a leg, it looks at {@value #HEADING_COUNT}
  * headings and draws one at random, more likely where the marks are low: the probability rule of
@@ -137,8 +137,9 @@ public final class AntColonySearchPattern implements SearchPattern {
     }
 
     /**
-     * The mark of the cell at {@code point} in the map of what drone {@code identity} believes
-     * searched, 0 before its first steer. For the tests: a drone never reads another's map.
+     * Only for the tests, never for steering: the mark of the cell at {@code point} in the map of
+     * what drone {@code identity} believes searched, 0 before its first steer. A drone never reads
+     * the map of another one.
      */
     double markAt(DroneIdentity identity, Vector3D point, double nowSeconds) {
         DroneMemory memory = memoryByLaunchIndex.get(identity.launchIndex());
@@ -165,24 +166,20 @@ public final class AntColonySearchPattern implements SearchPattern {
                     || leg.senderLaunchIndex() == ownLaunchIndex) {
                 continue;
             }
-            DroneMessage.Leg before = memory.lastLegByLaunchIndex.put(leg.senderLaunchIndex(), leg);
+            DroneMessage.Leg before = memory.lastLegByLaunchIndex.get(leg.senderLaunchIndex());
+            if (before != null && leg.sequence() <= before.sequence()) {
+                continue; // heard again, or late: already known
+            }
+            memory.lastLegByLaunchIndex.put(leg.senderLaunchIndex(), leg);
             Vector3D start = new Vector3D(leg.fromEastMeters(), 0, leg.fromNorthMeters());
             memory.intended.markSegment(start,
                     new Vector3D(leg.toEastMeters(), 0, leg.toNorthMeters()), seenBand, now);
-            if (before == null) {
-                continue;
-            }
-            Vector3D startBefore = new Vector3D(before.fromEastMeters(), 0,
-                    before.fromNorthMeters());
-            int legsLost = leg.sequence() - before.sequence() - 1;
-            if (legsLost == 0) {
+            // A leg can end before its announced end (late, or close enough): only the next
+            // announcement tells where. After a lost announcement, nothing is marked.
+            if (before != null && leg.sequence() == before.sequence() + 1) {
+                Vector3D startBefore = new Vector3D(before.fromEastMeters(), 0,
+                        before.fromNorthMeters());
                 memory.searched.markSegment(startBefore, start, seenBand, now);
-            } else if (legsLost == 1) {
-                // The lost leg started where the one before was going.
-                Vector3D endBefore = new Vector3D(before.toEastMeters(), 0,
-                        before.toNorthMeters());
-                memory.searched.markSegment(startBefore, endBefore, seenBand, now);
-                memory.searched.markSegment(endBefore, start, seenBand, now);
             }
         }
     }

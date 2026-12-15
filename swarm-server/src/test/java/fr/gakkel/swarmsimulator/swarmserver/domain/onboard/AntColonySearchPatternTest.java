@@ -161,24 +161,28 @@ class AntColonySearchPatternTest {
     }
 
     @Test
-    void hear_oneAnnouncementLost_stillMarksTheLegBefore() {
+    void hear_oneAnnouncementLost_marksNothingItCannotKnow() {
         AntColonySearchPattern antColony = pattern(1);
 
-        // Announcement 1 (from 600,1000 to 640,1000) is lost.
+        // Announcement 1 is lost: leg 0 may have ended anywhere before 600,1000 (late, or two
+        // turn radiuses away), so where it ended is not known.
         antColony.steer(knowledge(at(100, 100), 0, List.of(
                 leg(0, 600, 0, 600, 1000), leg(2, 640, 1000, 640, 0))));
 
-        assertThat(antColony.markAt(FIRST_OF_TWO, at(610, 500), 0)).isCloseTo(1, within(1e-6));
+        assertThat(antColony.markAt(FIRST_OF_TWO, at(610, 500), 0)).isZero();
     }
 
     @Test
-    void hear_twoAnnouncementsLost_marksNothingItCannotKnow() {
+    void hear_olderAnnouncementAgain_isIgnored() {
         AntColonySearchPattern antColony = pattern(1);
 
+        // Leg 0 heard again after leg 1, then leg 2: legs 0 and 1 are marked once each.
         antColony.steer(knowledge(at(100, 100), 0, List.of(
-                leg(0, 600, 0, 600, 1000), leg(3, 680, 0, 680, 1000))));
+                leg(0, 600, 0, 600, 1000), leg(1, 600, 1000, 640, 1000),
+                leg(0, 600, 0, 600, 1000), leg(2, 640, 1000, 640, 0))));
 
-        assertThat(antColony.markAt(FIRST_OF_TWO, at(610, 500), 0)).isZero();
+        assertThat(antColony.markAt(FIRST_OF_TWO, at(610, 500), 0)).isCloseTo(1, within(1e-6));
+        assertThat(antColony.markAt(FIRST_OF_TWO, at(635, 995), 0)).isCloseTo(1, within(1e-6));
     }
 
     @Test

@@ -43,9 +43,11 @@ mise à l'eau, le numéro de la branche, l'endroit où il pense être (A) et cel
   minutes : il s'écarte de là où l'autre va, et l'intention disparaît vite si cet autre est perdu ;
 - marque comme fouillée la **branche d'avant** du même drone, de son départ jusqu'au nouveau A :
   le trajet vraiment fait, même si le drone n'est pas arrivé pile à son B ;
-- rattrape **une annonce perdue** : le numéro de branche montre le trou, et la branche perdue
-  allait du B de la précédente au nouveau A. Avec deux pertes, il ne marque rien qu'il ne puisse
-  savoir.
+- après une **annonce perdue** (le numéro de branche montre le trou), ne marque rien : une
+  branche peut finir avant son B (trop tard, ou à deux rayons de virage), donc le drone ne peut
+  pas savoir où est allée la branche perdue. Une annonce entendue à nouveau, ou en retard, est
+  ignorée. Ajouter à chaque annonce le départ de la branche d'avant (4 octets de plus)
+  rattraperait exactement une annonce perdue : #180 le pèsera face aux pertes.
 
 Un drone de la colonie de fourmis choisit ses branches à l'avance, donc il connaît B. Boids non :
 son cap change à chaque pas. Un autre schéma enverra un autre message : pour Boids ou « fourmis +
@@ -60,8 +62,7 @@ moteur seulement.
 
 La première version envoyait une position toutes les 2 minutes. Entre deux positions, elle traçait
 une ligne droite, mais un drone manœuvrant tourne dans presque chaque intervalle : la ligne
-coupait les virages. L'annonce de branche donne le trajet exact, les intentions, et supporte un
-message perdu.
+coupait les virages. L'annonce de branche donne le trajet exact et les intentions.
 
 **3. Ce qu'un drone marque dépend de son capteur (`SeenBand`).** Un sonar latéral marque une bande
 de chaque côté de la trace, mais pas le trou juste sous le drone, qu'il ne voit pas. Un sonar

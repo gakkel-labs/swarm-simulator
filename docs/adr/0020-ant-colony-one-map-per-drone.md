@@ -42,8 +42,11 @@ hears it:
   away from where the other is going, and the intention is soon gone if that drone is lost;
 - marks the **leg before** of the same drone as searched, from its start to the new A: the path
   really done, even when the drone did not reach its B exactly;
-- recovers **one lost announcement**: the leg number shows the gap, and the lost leg went from
-  the B of the one before to the new A. With two lost, it marks nothing it cannot know.
+- after a **lost announcement** (the leg number shows the gap), marks nothing: a leg can end
+  before its B (too late, or two turn radiuses away), so the drone cannot know where the lost
+  leg went. An announcement heard again, or late, is ignored. Adding the start of the leg before
+  to each announcement (4 more bytes) would recover one lost announcement exactly: #180 will
+  weigh it against the losses.
 
 A drone of the ant colony picks its legs in advance, so it knows B. Boids does not: its heading
 changes at every step. Another pattern sends another message: for Boids or "ant colony + Boids",
@@ -57,7 +60,7 @@ losses and range in the engine only.
 
 The first version sent a position every 2 minutes. Between two positions it drew a straight line,
 but a hovering drone turns in almost every interval: the line cut the corners. The leg
-announcement gives the exact path, the intentions, and stands one lost message.
+announcement gives the exact path and the intentions.
 
 **3. What a drone marks depends on its sensor (`SeenBand`).** A side-scan sonar marks a band on
 each side of the track, but not the gap right under the drone, which it does not see. A forward

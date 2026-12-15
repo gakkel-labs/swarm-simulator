@@ -131,7 +131,7 @@ public final class SpreadLawnmowerSearchPattern implements SearchPattern {
     @Override
     public Optional<DroneMessage> messageOf(DroneIdentity identity) {
         return Optional.ofNullable(memoryByLaunchIndex.get(identity.launchIndex()))
-                .map(memory -> new DroneMessage(identity.launchIndex(),
+                .map(memory -> new DroneMessage.StripCenter(identity.launchIndex(),
                         memory.strips.centerEastMeters()));
     }
 

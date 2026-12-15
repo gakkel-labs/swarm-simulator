@@ -82,12 +82,12 @@ class DroneKnowledgeTest {
 
     @Test
     void create_messagesChangedAfterwards_keepsWhatTheDroneHeard() {
-        List<DroneMessage> heard = new ArrayList<>(List.of(new DroneMessage(1, 120)));
+        List<DroneMessage> heard = new ArrayList<>(List.of(new DroneMessage.StripCenter(1, 120)));
         DroneKnowledge knowledge = knowledge(atRest(50), List.of(), 60, heard);
 
         heard.clear();
 
-        assertThat(knowledge.messagesHeard()).containsExactly(new DroneMessage(1, 120));
+        assertThat(knowledge.messagesHeard()).containsExactly(new DroneMessage.StripCenter(1, 120));
         assertThat(knowledge.clockSeconds()).isEqualTo(60);
     }
 }

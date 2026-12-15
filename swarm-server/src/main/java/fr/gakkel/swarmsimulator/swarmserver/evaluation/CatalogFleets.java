@@ -1,0 +1,86 @@
+package fr.gakkel.swarmsimulator.swarmserver.evaluation;
+
+import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneGroup;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
+import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
+import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * The fleets of the first version of the optimizer (#83), built from the drone catalog: one drone
+ * model per fleet, each number of drones asked for, each search pattern. The models made for the
+ * live demo are left out, and so are the fleets the drone carrier cannot take.
+ *
+ * <p>The search patterns tried: Boids, the lawnmower with the lines that fit the sensor (in pairs
+ * for a side-scan sonar) and, when the sensor has one, the lawnmower with regular lines that see
+ * the seabed twice. No spacing is the best everywhere (#156): it depends on the search area.
+ */
+public final class CatalogFleets implements FleetsToTry {
+
+    private final DroneCatalog catalog;
+    private final DroneCarrierSpecification droneCarrier;
+    private final List<Integer> droneCounts;
+    private final BoidsConfig boids;
+
+    /**
+     * @param catalog      the drone models to try
+     * @param droneCarrier the drone carrier of every fleet
+     * @param droneCounts  the numbers of drones to try, each at least 1
+     * @param boids        the Boids settings of the fleets that flock
+     */
+    public CatalogFleets(DroneCatalog catalog, DroneCarrierSpecification droneCarrier,
+                         List<Integer> droneCounts, BoidsConfig boids) {
+        this.catalog = Objects.requireNonNull(catalog, "catalog");
+        this.droneCarrier = Objects.requireNonNull(droneCarrier, "droneCarrier");
+        this.droneCounts = List.copyOf(Objects.requireNonNull(droneCounts, "droneCounts"));
+        this.boids = Objects.requireNonNull(boids, "boids");
+        if (this.droneCounts.isEmpty()) {
+            throw new IllegalArgumentException("the optimizer needs at least one drone count");
+        }
+        for (int count : this.droneCounts) {
+            if (count < 1) {
+                throw new IllegalArgumentException("a drone count must be >= 1, got " + count);
+            }
+        }
+    }
+
+    @Override
+    public List<FleetConfiguration> fleets() {
+        List<FleetConfiguration> fleets = new ArrayList<>();
+        for (String model : catalog.models()) {
+            DroneSpecification specification = catalog.specification(model);
+            if (specification.demoOnly()) {
+                continue;
+            }
+            for (int count : droneCounts) {
+                if (count > droneCarrier.capacity()) {
+                    continue;
+                }
+                for (SearchPatternSettings pattern : searchPatterns(specification, count)) {
+                    fleets.add(FleetConfiguration.ofOneModel(specification, count, pattern)
+                            .withDroneCarrier(droneCarrier));
+                }
+            }
+        }
+        return List.copyOf(fleets);
+    }
+
+    private List<SearchPatternSettings> searchPatterns(DroneSpecification specification,
+                                                       int count) {
+        List<SearchPatternSettings> patterns = new ArrayList<>();
+        patterns.add(new SearchPatternSettings.Boids(boids));
+        patterns.add(SearchPatternSettings.Lawnmower.fittedTo(
+                List.of(new DroneGroup(specification, count))));
+        LineSpacing.seenTwice(specification.searchSensor())
+                .map(SearchPatternSettings.Lawnmower::new)
+                .ifPresent(patterns::add);
+        return patterns;
+    }
+}

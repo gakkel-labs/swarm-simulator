@@ -1,0 +1,91 @@
+package fr.gakkel.swarmsimulator.swarmserver.evaluation;
+
+import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneGroup;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
+import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
+import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
+import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class CatalogFleetsTest {
+
+    private static final DroneCarrierSpecification CARRIER =
+            new DroneCarrierSpecification("swarm-carrier", 20, 1, 1);
+    private static final BoidsConfig BOIDS = BoidsConfig.builder().build();
+    private static final DroneSpecification SIDE_SCAN = TestDrones.scoringDetectionDrone();
+    private static final DroneSpecification HOVERING = TestDrones.scoringHoveringDrone();
+    private static final DroneSpecification DEMO_DRONE =
+            TestDrones.builder(TestDrones.DEMO_DETECTION_DRONE)
+                    .model("demo-side-scan-drone").demoOnly(true).build();
+    private static final DroneCatalog CATALOG =
+            new DroneCatalog(List.of(SIDE_SCAN, DEMO_DRONE, HOVERING), List.of(CARRIER));
+
+    private static FleetConfiguration fleet(DroneSpecification model, int count,
+                                            SearchPatternSettings pattern) {
+        return FleetConfiguration.ofOneModel(model, count, pattern).withDroneCarrier(CARRIER);
+    }
+
+    private static SearchPatternSettings defaultLawnmower(DroneSpecification model, int count) {
+        return SearchPatternSettings.Lawnmower.fittedTo(List.of(new DroneGroup(model, count)));
+    }
+
+    @Test
+    void fleets_eachModelCountAndSearchPattern_inTheOrderOfTheCatalog() {
+        SearchPatternSettings boids = new SearchPatternSettings.Boids(BOIDS);
+        SearchPatternSettings seenTwice = new SearchPatternSettings.Lawnmower(
+                LineSpacing.seenTwice(SIDE_SCAN.searchSensor()).orElseThrow());
+
+        List<FleetConfiguration> fleets =
+                new CatalogFleets(CATALOG, CARRIER, List.of(5, 10), BOIDS).fleets();
+
+        // The demo drone is left out; the hovering drone has no second spacing to try.
+        assertThat(fleets).containsExactly(
+                fleet(SIDE_SCAN, 5, boids),
+                fleet(SIDE_SCAN, 5, defaultLawnmower(SIDE_SCAN, 5)),
+                fleet(SIDE_SCAN, 5, seenTwice),
+                fleet(SIDE_SCAN, 10, boids),
+                fleet(SIDE_SCAN, 10, defaultLawnmower(SIDE_SCAN, 10)),
+                fleet(SIDE_SCAN, 10, seenTwice),
+                fleet(HOVERING, 5, boids),
+                fleet(HOVERING, 5, defaultLawnmower(HOVERING, 5)),
+                fleet(HOVERING, 10, boids),
+                fleet(HOVERING, 10, defaultLawnmower(HOVERING, 10)));
+    }
+
+    @Test
+    void fleets_moreDronesThanTheCarrierTakes_areLeftOut() {
+        DroneCarrierSpecification smallCarrier = new DroneCarrierSpecification("small", 8, 1, 1);
+
+        List<FleetConfiguration> fleets =
+                new CatalogFleets(CATALOG, smallCarrier, List.of(5, 10), BOIDS).fleets();
+
+        assertThat(fleets).isNotEmpty().allSatisfy(fleet -> {
+            assertThat(fleet.droneCount()).isEqualTo(5);
+            assertThat(fleet.droneCarrier()).isEqualTo(Optional.of(smallCarrier));
+        });
+    }
+
+    @Test
+    void create_noDroneCount_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> new CatalogFleets(CATALOG, CARRIER, List.of(), BOIDS))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("drone count");
+    }
+
+    @Test
+    void create_droneCountBelowOne_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> new CatalogFleets(CATALOG, CARRIER, List.of(5, 0), BOIDS))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("got 0");
+    }
+}

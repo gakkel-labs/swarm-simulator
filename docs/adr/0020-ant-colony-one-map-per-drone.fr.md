@@ -35,14 +35,33 @@ recherche. Une case gagne +1 chaque fois qu'un drone est censé l'avoir vue, et 
 moitié à chaque demi-vie (6 h par défaut) : un endroit fouillé il y a longtemps redevient peu à peu
 intéressant.
 
-**2. La carte se remplit avec la trace du drone et de courts messages de position.** Toutes les
-2 minutes par défaut, chaque drone envoie un `DroneMessage.Position` : sa place dans l'ordre de mise
-à l'eau et l'endroit où il pense être, environ 5 octets. Un drone qui entend deux positions du même
-drone, à au plus 2,5 intervalles d'écart, marque ce que ce drone a vu entre les deux. Pour 20
-drones, cela fait environ 7 bits par seconde en tout, dans le débit des essais de recherche. Comme
-pour l'ADR-0019, chaque drone qui cherche entend tous les messages tout de suite pour l'instant :
-le modem acoustique (#180) ajoutera les délais et les pertes, dans le moteur seulement.
-`DroneMessage` devient une interface scellée : `StripCenter` (ADR-0019) et `Position`.
+**2. La carte se remplit avec la trace du drone et des annonces de branche.** Quand un drone
+commence une branche, il l'annonce une fois, dans un `DroneMessage.Leg` : sa place dans l'ordre de
+mise à l'eau, le numéro de la branche, l'endroit où il pense être (A) et celui où il veut aller
+(B), en mètres. Environ 10 octets. Un drone qui l'entend :
+- garde A→B comme **intention**, dans une deuxième carte dont les marques baissent de moitié en 15
+  minutes : il s'écarte de là où l'autre va, et l'intention disparaît vite si cet autre est perdu ;
+- marque comme fouillée la **branche d'avant** du même drone, de son départ jusqu'au nouveau A :
+  le trajet vraiment fait, même si le drone n'est pas arrivé pile à son B ;
+- rattrape **une annonce perdue** : le numéro de branche montre le trou, et la branche perdue
+  allait du B de la précédente au nouveau A. Avec deux pertes, il ne marque rien qu'il ne puisse
+  savoir.
+
+Un drone de la colonie de fourmis choisit ses branches à l'avance, donc il connaît B. Boids non :
+son cap change à chaque pas. Un autre schéma enverra un autre message : pour Boids ou « fourmis +
+Boids », une position avec cap et vitesse à intervalle fixe. `DroneMessage` devient une interface
+scellée : `StripCenter` (ADR-0019) et `Leg`.
+
+Un drone manœuvrant annonce une branche environ toutes les 2 minutes, un drone torpille moins
+souvent : pour 20 drones, environ 13 bits par seconde au plus, dans le débit des essais de
+recherche. Comme pour l'ADR-0019, chaque drone qui cherche entend tous les messages tout de suite
+pour l'instant : le modem acoustique (#180) ajoutera les délais, les pertes et la portée, dans le
+moteur seulement.
+
+La première version envoyait une position toutes les 2 minutes. Entre deux positions, elle traçait
+une ligne droite, mais un drone manœuvrant tourne dans presque chaque intervalle : la ligne
+coupait les virages. L'annonce de branche donne le trajet exact, les intentions, et supporte un
+message perdu.
 
 **3. Ce qu'un drone marque dépend de son capteur (`SeenBand`).** Un sonar latéral marque une bande
 de chaque côté de la trace, mais pas le trou juste sous le drone, qu'il ne voit pas. Un sonar
@@ -80,12 +99,26 @@ capteur de chaque modèle de drone.
   recherche aussi régulièrement que des lignes parallèles. Les premiers résultats ci-dessous le
   montrent.
 - Un drone croit ce qu'il entend : une position fausse (dérive de la navigation à l'estime, #209)
-  marque les mauvaises cases. Le vrai modem (#180) rendra les cartes moins complètes.
-- Une carte par drone coûte de la mémoire : une zone de recherche de 4 × 4 km en cases de 20 m fait
-  40 000 cases, 320 ko par drone en `float`.
-- Les réglages (demi-vie, intervalle des messages, branche minimale du sonar latéral, 4 rayons de
-  virage, puissance 4 du poids) sont des premiers choix, pas encore ajustés. L'optimiseur pourra
-  les essayer plus tard.
+  marque les mauvaises cases.
+- **Les résultats ci-dessous sont optimistes : la portée est illimitée.** Avec un vrai modem
+  (environ 1 km dans le catalogue) sur une zone de recherche de 4 km, des drones éloignés ne
+  s'entendent jamais, et chacun refouille ce que l'autre a vu. Un drone ne regarde qu'à 1 km
+  devant lui, donc il a surtout besoin de ses voisins, qu'il entend ; le prix, ce sont des
+  recouvrements, pas des endroits oubliés. #180 le mesurera, avec trois réponses à comparer : des
+  drones qui répètent ce qu'ils entendent (peu de sauts, pour limiter le débit), un relais de
+  surface (le porte-drones ou un drone type DriX, la pratique d'aujourd'hui), ou rien de plus.
+- **Des coordonnées en mètres, pas en cases.** Une grille de mission commune (cases de 20 m, fixée
+  par le porte-drones avant la plongée) demanderait 1 octet par coordonnée au lieu de 2 : environ 6
+  octets par annonce au lieu de 10, à ±10 m près, et seulement jusqu'à 256 cases par côté (environ
+  5 km). Le gain est petit à côté de l'en-tête d'une trame d'un vrai modem, donc les mètres restent
+  pour l'instant ; #180 décidera si le débit devient la limite. La carte des marques reste propre à
+  chaque drone dans les deux cas : la grille de mission servirait seulement à numéroter le fond
+  pour se parler.
+- Deux cartes par drone coûtent de la mémoire : une zone de recherche de 4 × 4 km en cases de 20 m
+  fait 40 000 cases, 640 ko par drone en `float`.
+- Les réglages (demi-vie, 15 min pour les intentions, branche minimale du sonar latéral, 4 rayons
+  de virage, 1 km devant, puissance 4 du poids) sont des premiers choix, pas encore ajustés.
+  L'optimiseur pourra les essayer plus tard.
 
 ## Premiers résultats (2026-12-15)
 Optimiseur avec les réglages de l'ADR-0019 : 4 × 4 km, 12 h, graine 42, 300 scénarios, risque de
@@ -93,16 +126,19 @@ perte le plus élevé (`extreme`), drones à sonar latéral et manœuvrants, 10 
 Probabilité de succès de la mission ; la marge d'erreur est d'environ ±4 à ±6 points. Pour chaque
 tondeuse, le meilleur écart de lignes.
 
-| Flotte | Boids | Tondeuse | Tondeuse auto-répartie | Fourmis, 1er essai | Fourmis |
-|---|---|---|---|---|---|
-| 10 sonar latéral | 65,0 % | 88,7 % | 91,0 % | 59,3 % | 62,3 % |
-| 20 sonar latéral | 92,3 % | 93,7 % | 91,7 % | 87,3 % | 93,7 % |
-| 10 manœuvrants | 60,7 % | 83,3 % | 83,7 % | 49,3 % | 58,3 % |
-| 20 manœuvrants | 93,0 % | 92,0 % | 94,0 % | 75,0 % | 92,7 % |
+| Flotte | Boids | Tondeuse | Tondeuse auto-répartie | Fourmis, 1er essai | Fourmis, positions | Fourmis, branches |
+|---|---|---|---|---|---|---|
+| 10 sonar latéral | 65,0 % | 88,7 % | 91,0 % | 59,3 % | 62,3 % | 61,7 % |
+| 20 sonar latéral | 92,3 % | 93,7 % | 91,7 % | 87,3 % | 93,7 % | 93,0 % |
+| 10 manœuvrants | 60,7 % | 83,3 % | 83,7 % | 49,3 % | 58,3 % | 56,3 % |
+| 20 manœuvrants | 93,0 % | 92,0 % | 94,0 % | 75,0 % | 92,7 % | 92,3 % |
 
-Le premier essai ne regardait que le long de la branche suivante (200 à 300 m) ; regarder à 1 km
-a fait passer la couverture moyenne de 10 drones manœuvrants de 71 % à 85 %, et celle de 20 de
-91 % à 99 %.
+Le premier essai envoyait des positions et ne regardait que le long de la branche suivante (200 à
+300 m). Regarder à 1 km (« positions ») a fait passer la couverture moyenne de 10 drones
+manœuvrants de 71 % à 85 %, et celle de 20 de 91 % à 99 %. Les annonces de branche (« branches »,
+la décision ci-dessus) font encore monter la couverture de 10 drones manœuvrants, à 87 %, mais la
+probabilité de succès reste dans la marge d'erreur : avec des messages parfaits, les virages
+coupés coûtent peu. Leur intérêt viendra avec #180, quand des messages se perdront.
 
 Ce que ça dit :
 - **Avec 10 drones, les tondeuses gagnent de plus de 20 points.** La flotte a juste le temps de

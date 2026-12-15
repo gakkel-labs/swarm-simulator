@@ -34,13 +34,30 @@ spot.
 gets +1 each time a drone is believed to have seen it, and the mark fades by half every half-life
 (6 h by default): a place searched long ago slowly becomes worth a new look.
 
-**2. The map is filled by the drone's own track and by short position messages.** Every 2 minutes
-by default, each drone tells `DroneMessage.Position`: its launch index and where it thinks it is,
-about 5 bytes. A drone that hears two positions of the same drone, at most 2.5 intervals apart,
-marks what that drone saw between them. For 20 drones this is about 7 bit/s in all, inside the
-rates of the research trials. As for ADR-0019, every searching drone hears every message at once
-for now: the acoustic modem (#180) will add delays and losses in the engine only.
-`DroneMessage` becomes a sealed interface: `StripCenter` (ADR-0019) and `Position`.
+**2. The map is filled by the drone's own track and by leg announcements.** When a drone starts
+a leg, it announces it once, in a `DroneMessage.Leg`: its launch index, the number of the leg,
+where it thinks it is (A) and where it wants to go (B), in metres. About 10 bytes. A drone that
+hears it:
+- keeps A→B as an **intention**, in a second map whose marks fade by half in 15 minutes: it keeps
+  away from where the other is going, and the intention is soon gone if that drone is lost;
+- marks the **leg before** of the same drone as searched, from its start to the new A: the path
+  really done, even when the drone did not reach its B exactly;
+- recovers **one lost announcement**: the leg number shows the gap, and the lost leg went from
+  the B of the one before to the new A. With two lost, it marks nothing it cannot know.
+
+A drone of the ant colony picks its legs in advance, so it knows B. Boids does not: its heading
+changes at every step. Another pattern sends another message: for Boids or "ant colony + Boids",
+a position with heading and speed at a fixed interval. `DroneMessage` becomes a sealed interface:
+`StripCenter` (ADR-0019) and `Leg`.
+
+A hovering drone announces a leg about every 2 minutes, a torpedo drone less often: for 20
+drones, about 13 bit/s at most, inside the rates of the research trials. As for ADR-0019, every
+searching drone hears every message at once for now: the acoustic modem (#180) will add delays,
+losses and range in the engine only.
+
+The first version sent a position every 2 minutes. Between two positions it drew a straight line,
+but a hovering drone turns in almost every interval: the line cut the corners. The leg
+announcement gives the exact path, the intentions, and stands one lost message.
 
 **3. What a drone marks depends on its sensor (`SeenBand`).** A side-scan sonar marks a band on
 each side of the track, but not the gap right under the drone, which it does not see. A forward
@@ -73,26 +90,43 @@ sensor of each drone model.
 - It leaves small gaps that take long to find: a drawn heading does not cover the search area as
   evenly as parallel lines. The first results below show it.
 - A drone believes what it heard: a position that is wrong (dead reckoning drift, #209) marks the
-  wrong cells. The real modem (#180) will make the maps less complete.
-- One map per drone costs memory: a 4 x 4 km search area with 20 m cells is 40,000 cells, 320 kB
+  wrong cells.
+- **The results below are optimistic: the range is unlimited.** With a real modem (about 1 km in
+  the catalog) on a 4 km search area, distant drones never hear each other, and each searches
+  again what the other saw. A drone looks only 1 km ahead, so it mostly needs its neighbours,
+  which it hears; the cost is overlap, not forgotten places. #180 will measure it, with three
+  answers to compare: drones that relay what they hear (fewer hops for less bit rate), a surface
+  relay (the drone carrier or a DriX-like drone, today's practice), or nothing more.
+- **Coordinates in metres, not grid cells.** A shared mission grid (20 m cells, set by the drone
+  carrier before the dive) would need 1 byte per coordinate instead of 2: about 6 bytes per
+  announcement instead of 10, at ±10 m, and only up to 256 cells per side (about 5 km). The saving
+  is small next to the header of a real modem frame, so metres stay for now; #180 will decide if
+  the bit rate becomes the limit. The map of marks stays private to each drone either way: the
+  mission grid would only number the seabed to talk.
+- Two maps per drone cost memory: a 4 x 4 km search area with 20 m cells is 40,000 cells, 640 kB
   per drone in floats.
-- The settings (half-life, message interval, minimum leg of the side-scan sonar, 4 turn radiuses,
-  weight power 4) are first choices, not tuned. The optimizer can try them later.
+- The settings (half-life, 15 min for intentions, minimum leg of the side-scan sonar, 4 turn
+  radiuses, 1 km ahead, weight power 4) are first choices, not tuned. The optimizer can try them
+  later.
 
 ## First results (2026-12-15)
 Optimizer with the settings of ADR-0019: 4 x 4 km, 12 h, seed 42, 300 scenarios, highest loss
 risk (`extreme`), side-scan and hovering drones, 10 and 20 of each. Mission success probability;
 the margin of error is about ±4 to ±6 points. For each lawnmower, the best line spacing.
 
-| Fleet | Boids | Lawnmower | Spread lawnmower | Ant colony, 1st try | Ant colony |
-|---|---|---|---|---|---|
-| 10 side-scan | 65.0 % | 88.7 % | 91.0 % | 59.3 % | 62.3 % |
-| 20 side-scan | 92.3 % | 93.7 % | 91.7 % | 87.3 % | 93.7 % |
-| 10 hovering | 60.7 % | 83.3 % | 83.7 % | 49.3 % | 58.3 % |
-| 20 hovering | 93.0 % | 92.0 % | 94.0 % | 75.0 % | 92.7 % |
+| Fleet | Boids | Lawnmower | Spread lawnmower | Ants, 1st try | Ants, positions | Ants, legs |
+|---|---|---|---|---|---|---|
+| 10 side-scan | 65.0 % | 88.7 % | 91.0 % | 59.3 % | 62.3 % | 61.7 % |
+| 20 side-scan | 92.3 % | 93.7 % | 91.7 % | 87.3 % | 93.7 % | 93.0 % |
+| 10 hovering | 60.7 % | 83.3 % | 83.7 % | 49.3 % | 58.3 % | 56.3 % |
+| 20 hovering | 93.0 % | 92.0 % | 94.0 % | 75.0 % | 92.7 % | 92.3 % |
 
-The first try looked only along the next leg (200 to 300 m); looking 1 km ahead raised the mean
-coverage of 10 hovering drones from 71 % to 85 %, and of 20 of them from 91 % to 99 %.
+The first try sent positions and looked only along the next leg (200 to 300 m). Looking 1 km
+ahead ("positions") raised the mean coverage of 10 hovering drones from 71 % to 85 %, and of 20
+of them from 91 % to 99 %. The leg announcements ("legs", the decision above) raise the coverage
+of 10 hovering drones again, to 87 %, but the success probability stays within the margin of
+error: with perfect messages, the cut corners cost little. Their worth is for #180, where
+messages get lost.
 
 What it says:
 - **With 10 drones, the lawnmowers win by more than 20 points.** The fleet has just the time to

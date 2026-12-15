@@ -46,12 +46,39 @@ public final class FleetOptimizer {
                                     ScenarioSet scenarioSet, double successThresholdPercent,
                                     Consumer<RatedFleet> onFleetRated) {
         Objects.requireNonNull(onFleetRated, "onFleetRated");
+        return optimize(fleetsToTry, mission, scenarioSet, successThresholdPercent,
+                new OptimizerProgress() {
+                    @Override
+                    public void fleetRated(int fleetNumber, RatedFleet rated) {
+                        onFleetRated.accept(rated);
+                    }
+                });
+    }
+
+    /**
+     * Scores every fleet of {@code fleetsToTry} on {@code scenarioSet}, and tells
+     * {@code progress} each fleet and each simulation as they come (#231).
+     *
+     * @param successThresholdPercent the lowest mission success probability the operator accepts
+     */
+    public OptimizerResult optimize(FleetsToTry fleetsToTry, Mission mission,
+                                    ScenarioSet scenarioSet, double successThresholdPercent,
+                                    OptimizerProgress progress) {
+        Objects.requireNonNull(progress, "progress");
+        List<FleetConfiguration> fleets = fleetsToTry.fleets();
+        int simulationCount = fleets.size() * scenarioSet.size();
         List<RatedFleet> ratedFleets = new ArrayList<>();
-        for (FleetConfiguration fleet : fleetsToTry.fleets()) {
+        for (FleetConfiguration fleet : fleets) {
+            int fleetNumber = ratedFleets.size() + 1;
+            // The simulations of the fleets before this one: the count goes on from there.
+            int doneBefore = ratedFleets.size() * scenarioSet.size();
+            progress.fleetStarted(fleetNumber, fleets.size(), fleet);
             Scoring scoring = new Scoring(fleet, mission, scenarioSet);
-            RatedFleet rated = RatedFleet.of(fleet, mission, parallelScoring.simulate(scoring));
+            RatedFleet rated = RatedFleet.of(fleet, mission, parallelScoring.simulate(scoring,
+                    doneInFleet -> progress.simulationsDone(doneBefore + doneInFleet,
+                            simulationCount)));
             ratedFleets.add(rated);
-            onFleetRated.accept(rated);
+            progress.fleetRated(fleetNumber, rated);
         }
         return new OptimizerResult(ratedFleets,
                 ProposedFleets.choose(ratedFleets, successThresholdPercent));

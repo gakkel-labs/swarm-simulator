@@ -17,8 +17,10 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -80,5 +82,37 @@ class FleetOptimizerTest {
                 MISSION, ScenarioSet.draw(MISSION, 2, 42L), 50, reported::add);
 
         assertThat(reported).isEqualTo(result.ratedFleets());
+    }
+
+    @Test
+    void optimize_reportsEachFleetBeforeItsSimulationsAndCountsTheSimulationsOfAllFleets() {
+        List<String> events = Collections.synchronizedList(new ArrayList<>());
+        AtomicInteger mostSimulationsDone = new AtomicInteger();
+        OptimizerProgress progress = new OptimizerProgress() {
+            @Override
+            public void fleetStarted(int fleetNumber, int fleetCount, FleetConfiguration fleet) {
+                events.add("started " + fleetNumber + "/" + fleetCount);
+            }
+
+            @Override
+            public void simulationsDone(int doneSoFar, int simulationCount) {
+                mostSimulationsDone.accumulateAndGet(doneSoFar, Math::max);
+                assertThat(simulationCount).isEqualTo(12);
+            }
+
+            @Override
+            public void fleetRated(int fleetNumber, RatedFleet rated) {
+                events.add("rated " + fleetNumber);
+            }
+        };
+
+        new FleetOptimizer(new ParallelScoring(2)).optimize(FLEETS, MISSION,
+                ScenarioSet.draw(MISSION, 2, 42L), 50, progress);
+
+        // 6 fleets x 2 scenarios: the count goes on from one fleet to the next.
+        assertThat(mostSimulationsDone).hasValue(12);
+        assertThat(events).containsExactly("started 1/6", "rated 1", "started 2/6", "rated 2",
+                "started 3/6", "rated 3", "started 4/6", "rated 4", "started 5/6", "rated 5",
+                "started 6/6", "rated 6");
     }
 }

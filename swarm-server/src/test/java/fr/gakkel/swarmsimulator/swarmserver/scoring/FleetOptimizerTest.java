@@ -23,6 +23,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class FleetOptimizerTest {
 
@@ -135,5 +136,30 @@ class FleetOptimizerTest {
                 MISSION, ScenarioSet.draw(MISSION, 2, 42L), 50, failingProgress);
 
         assertThat(result.ratedFleets()).hasSize(6);
+    }
+
+    @Test
+    void optimize_fleetFails_tellsWhereItStoppedAndThrowsTheCause() {
+        // A demo-only drone model cannot be scored: the second fleet stops the optimizer.
+        FleetConfiguration demoFleet = FleetConfiguration.ofOneModel(
+                TestDrones.builder(TestDrones.DEMO_DETECTION_DRONE).demoOnly(true).build(), 2,
+                FLEETS.fleets().getFirst().searchPattern()).withDroneCarrier(CARRIER);
+        FleetConfiguration goodFleet = FLEETS.fleets().getFirst();
+        FleetsToTry fleets = () -> List.of(goodFleet, demoFleet, goodFleet);
+        List<String> stops = new ArrayList<>();
+        OptimizerProgress progress = new OptimizerProgress() {
+            @Override
+            public void stopped(int fleetNumber, int fleetCount, FleetConfiguration fleet,
+                                List<RatedFleet> ratedSoFar, RuntimeException cause) {
+                stops.add(fleetNumber + "/" + fleetCount + " " + (fleet == demoFleet) + " "
+                        + ratedSoFar.size() + " " + cause.getClass().getSimpleName());
+            }
+        };
+
+        assertThatThrownBy(() -> new FleetOptimizer(new ParallelScoring(2)).optimize(fleets,
+                MISSION, ScenarioSet.draw(MISSION, 2, 42L), 50, progress))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("live demo");
+        assertThat(stops).containsExactly("2/3 true 1 IllegalArgumentException");
     }
 }

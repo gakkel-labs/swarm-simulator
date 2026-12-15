@@ -84,6 +84,19 @@ public final class OptimizerCommand {
                         }
 
                         @Override
+                        public void stopped(int fleetNumber, int fleets,
+                                            FleetConfiguration fleet,
+                                            List<RatedFleet> ratedSoFar,
+                                            RuntimeException cause) {
+                            progress.printAbove(() -> LOG.error("Optimizer stopped at fleet {}/{}"
+                                            + " ({}) after {} s, {} fleets rated above: {}",
+                                    fleetNumber, fleets, describe(fleet),
+                                    String.format(Locale.ROOT, "%.1f",
+                                            (System.nanoTime() - startNanos) / 1e9),
+                                    ratedSoFar.size(), cause.toString()));
+                        }
+
+                        @Override
                         public void fleetRated(int fleetNumber, RatedFleet rated) {
                             progress.printAbove(() -> LOG.info("Fleet {}/{} - {} - {}",
                                     fleetNumber, fleetCount, describe(rated.fleet()),

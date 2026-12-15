@@ -78,10 +78,18 @@ public final class FleetOptimizer {
             // The simulations of the fleets before this one: the count goes on from there.
             int doneBefore = ratedFleets.size() * scenarioSet.size();
             showProgress(() -> progress.fleetStarted(fleetNumber, fleets.size(), fleet));
-            Scoring scoring = new Scoring(fleet, mission, scenarioSet);
-            RatedFleet rated = RatedFleet.of(fleet, mission, parallelScoring.simulate(scoring,
-                    doneInFleet -> progress.simulationsDone(doneBefore + doneInFleet,
-                            simulationCount)));
+            RatedFleet rated;
+            try {
+                Scoring scoring = new Scoring(fleet, mission, scenarioSet);
+                rated = RatedFleet.of(fleet, mission, parallelScoring.simulate(scoring,
+                        doneInFleet -> progress.simulationsDone(doneBefore + doneInFleet,
+                                simulationCount)));
+            } catch (RuntimeException cause) {
+                List<RatedFleet> ratedSoFar = List.copyOf(ratedFleets);
+                showProgress(() -> progress.stopped(fleetNumber, fleets.size(), fleet,
+                        ratedSoFar, cause));
+                throw cause;
+            }
             ratedFleets.add(rated);
             showProgress(() -> progress.fleetRated(fleetNumber, rated));
         }

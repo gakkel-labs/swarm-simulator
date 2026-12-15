@@ -19,4 +19,18 @@ class DroneMessageTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("strip center");
     }
+
+    @Test
+    void create_positionNotFinite_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> new DroneMessage.Position(0, 10, Double.POSITIVE_INFINITY))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("position");
+    }
+
+    @Test
+    void create_positionWithNegativeSender_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> new DroneMessage.Position(-1, 10, 10))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("launch index");
+    }
 }

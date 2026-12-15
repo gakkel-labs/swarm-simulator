@@ -33,6 +33,28 @@ public sealed interface DroneMessage {
         }
     }
 
+    /**
+     * Where the sender thinks it is, for the ant colony (#157): the others mark what it saw
+     * between two of its positions. Two numbers and an index, about 5 bytes.
+     *
+     * <p>A value object: no id of its own, never changes.
+     *
+     * @param senderLaunchIndex the place of the sender in the launch order, from 0
+     * @param eastMeters        its distance from the west side of the search area
+     * @param northMeters       its distance from the south side of the search area
+     */
+    record Position(int senderLaunchIndex, double eastMeters, double northMeters)
+            implements DroneMessage {
+
+        public Position {
+            requireSender(senderLaunchIndex);
+            if (!Double.isFinite(eastMeters) || !Double.isFinite(northMeters)) {
+                throw new IllegalArgumentException("a position must be finite, got "
+                        + eastMeters + ", " + northMeters);
+            }
+        }
+    }
+
     private static void requireSender(int senderLaunchIndex) {
         if (senderLaunchIndex < 0) {
             throw new IllegalArgumentException(

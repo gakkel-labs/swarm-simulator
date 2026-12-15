@@ -214,7 +214,7 @@ public record Score(Share wreckFound, Share noWreckThresholdReached,
     // The limit time covers the whole mission (ADR-0014): a wreck found, but a drone recovered
     // after the limit time, is a failure. A fleet lost after the coverage threshold has no
     // return, but its answer was known: still a success, and the lost drones show the price.
-    private static boolean isSuccess(SimulationResult result, double limitTimeSeconds) {
+    static boolean isSuccess(SimulationResult result, double limitTimeSeconds) {
         OptionalDouble missionEnd = result.estimatedMissionEndSeconds();
         return result.isSuccess() && (missionEnd.isEmpty()
                 || missionEnd.getAsDouble() <= limitTimeSeconds + TIME_TOLERANCE_SECONDS);

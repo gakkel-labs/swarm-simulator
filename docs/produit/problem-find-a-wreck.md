@@ -61,4 +61,4 @@ A configuration that breaks a **hard** guardrail is removed. A **soft** guardrai
 
 ## 8. In case of a tie
 
-There is no single rule: depending on the mission, the operator prefers safety, speed or saving the fleet. Among the configurations that respect the hard guardrails, the backend proposes three: **the safest** (best success probability), **the fastest** (shortest estimated time) and **the most economical** (fewest resources used and least wear). If two configurations are equal on their criterion, we keep the one that loses fewer detection drones. The operator chooses.
+There is no single rule: depending on the mission, the operator prefers safety, speed or saving the fleet. Among the configurations that respect the hard guardrails, the backend proposes three: **the safest** (best success probability), **the fastest** (shortest estimated time) and **the most economical** (fewest resources used and least wear; for now, the fewest hours of drones in the water). If two configurations are equal on their criterion, we keep the one that loses fewer detection drones. The operator chooses.

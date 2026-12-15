@@ -32,10 +32,10 @@ class ScoreTest {
     private static final double HOUR = 3600.0;
 
     /** 12 hours, a coverage threshold of 95 %. */
-    private static final Mission MISSION = new Mission(new SearchArea(2000, 2000), 1000,
+    static final Mission MISSION = new Mission(new SearchArea(2000, 2000), 1000,
             LossRiskLevel.NONE, Optional.empty(), Optional.of(Duration.ofHours(12)));
 
-    private static SimulationResult result(EndReason reason, boolean wreckPresent,
+    static SimulationResult result(EndReason reason, boolean wreckPresent,
                                            double coveragePercent,
                                            Optional<ThresholdReached> threshold,
                                            double missionEndHours, int lostDrones) {
@@ -50,11 +50,11 @@ class ScoreTest {
                 Optional.of(new ResourcesUsed(10, 8 * missionEndHours)));
     }
 
-    private static SimulationResult wreckFound(double missionEndHours) {
+    static SimulationResult wreckFound(double missionEndHours) {
         return result(EndReason.TARGET_DETECTED, true, 40, Optional.empty(), missionEndHours, 0);
     }
 
-    private static SimulationResult wreckMissed() {
+    static SimulationResult wreckMissed() {
         return result(EndReason.ALL_DRONES_BACK, true, 60, Optional.empty(), 12, 0);
     }
 

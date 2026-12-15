@@ -159,5 +159,5 @@ Details and formulas: [`../01-boids-rules.md`](../01-boids-rules.md).
 | **gRPC stream** | The connection that carries the WorldState from the backend to the viewer, non-stop. | ✅ |
 | **Seed** | A number that sets the random choices. The same seed gives the same starting positions. | ✅ |
 | **Simulation clock** | A time that belongs to the simulation, not to the computer. It will make runs repeatable and faster than real time. | 🔜 |
-| **Optimizer** | The part of the backend that runs many simulations and picks the best fleet configuration using the score. | 🔜 |
+| **Optimizer** | The part of the backend that tries many fleet configurations on the same scenarios and proposes three, using the score: the safest, the fastest and the most economical. | ✅ |
 | **NED** | The direction system used on the wire between the backend and the viewer: North, East, Down (depth). Inside, the backend uses East, Up, North ([ADR-0007](../adr/0007-coordinate-frames.md)). | ✅ |

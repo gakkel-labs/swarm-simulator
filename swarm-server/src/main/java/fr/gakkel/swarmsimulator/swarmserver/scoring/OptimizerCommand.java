@@ -1,0 +1,117 @@
+package fr.gakkel.swarmsimulator.swarmserver.scoring;
+
+import fr.gakkel.swarmsimulator.swarmserver.config.JsonDroneCatalogRepository;
+import fr.gakkel.swarmsimulator.swarmserver.config.OptimizerSettings;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
+import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
+import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
+import fr.gakkel.swarmsimulator.swarmserver.evaluation.CatalogFleets;
+import fr.gakkel.swarmsimulator.swarmserver.evaluation.FleetsToTry;
+import fr.gakkel.swarmsimulator.swarmserver.evaluation.ProposedFleets;
+import fr.gakkel.swarmsimulator.swarmserver.evaluation.RatedFleet;
+import fr.gakkel.swarmsimulator.swarmserver.evaluation.ScenarioSet;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.Locale;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
+
+/**
+ * Runs the optimizer from the command line (#83): tries the fleets built from the drone catalog
+ * on the mission of the settings, then logs the three proposed fleets. No Unity, no gRPC.
+ *
+ * <pre>
+ * mvn -pl swarm-server exec:java
+ *     -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.OptimizerCommand"
+ * </pre>
+ */
+public final class OptimizerCommand {
+
+    private static final Logger LOG = LoggerFactory.getLogger(OptimizerCommand.class);
+
+    private OptimizerCommand() {}
+
+    public static void main(String[] args) {
+        OptimizerSettings settings = OptimizerSettings.load();
+        DroneCatalog catalog =
+                JsonDroneCatalogRepository.fromLocation(settings.droneCatalogLocation()).load();
+        FleetsToTry fleetsToTry = new CatalogFleets(catalog,
+                catalog.droneCarrier(settings.droneCarrierModel()), settings.droneCounts(),
+                settings.boids());
+        int fleetCount = fleetsToTry.fleets().size();
+        ScenarioSet scenarioSet = ScenarioSet.draw(settings.mission(),
+                settings.simulationCount(), settings.seed());
+        int threadCount = ParallelScoring.defaultThreadCount();
+        LOG.info("Optimizer - {} fleets, {} simulations each, {} with no wreck | drone counts {}"
+                        + " | drone carrier {} | search area {} | seabed {} m | limit time {} h"
+                        + " | success threshold {} % | {} threads | seed {}",
+                fleetCount, scenarioSet.size(), scenarioSet.noWreckCount(),
+                settings.droneCounts(), settings.droneCarrierModel(),
+                settings.mission().searchArea(), settings.mission().seabedDepthMeters(),
+                String.format(Locale.ROOT, "%.1f",
+                        settings.mission().limitTime().orElseThrow().toMillis() / 3_600_000.0),
+                settings.successThresholdPercent(), threadCount, settings.seed());
+
+        long startNanos = System.nanoTime();
+        AtomicInteger fleetNumber = new AtomicInteger();
+        OptimizerResult result = new FleetOptimizer(new ParallelScoring(threadCount)).optimize(
+                fleetsToTry, settings.mission(), scenarioSet, settings.successThresholdPercent(),
+                rated -> LOG.info("Fleet {}/{} - {} - {}", fleetNumber.incrementAndGet(),
+                        fleetCount, describe(rated.fleet()), rated.score().describe()));
+        LOG.info("Optimizer done in {} s", String.format(Locale.ROOT, "%.1f",
+                (System.nanoTime() - startNanos) / 1e9));
+        logProposals(result.proposed(), settings.successThresholdPercent());
+    }
+
+    private static void logProposals(ProposedFleets proposed, double thresholdPercent) {
+        RatedFleet safest = proposed.safest();
+        if (!proposed.thresholdReached()) {
+            LOG.warn("No fleet reaches the success threshold of {} %: nothing to propose."
+                            + " The safest fleet tried - {} - {}", thresholdPercent,
+                    describe(safest.fleet()), safest.score().describe());
+            return;
+        }
+        LOG.info("Safest fleet - {} - {}", describe(safest.fleet()), safest.score().describe());
+        logAgainstSafest("Fastest fleet", "estimated time", proposed.fastest(), safest);
+        logAgainstSafest("Most economical fleet", "hours in the water",
+                proposed.mostEconomical(), safest);
+    }
+
+    private static void logAgainstSafest(String label, String criterion,
+                                         Optional<RatedFleet> fleet, RatedFleet safest) {
+        if (fleet.isEmpty()) {
+            LOG.info("{} - none: no fleet above the threshold has an {}", label, criterion);
+            return;
+        }
+        fleet.ifPresent(rated -> LOG.info("{} - {} - {} | against the safest fleet: {}", label,
+                describe(rated.fleet()), rated.score().describe(),
+                rated.equals(safest) ? "the same fleet" : rated.comparedWith(safest).describe()));
+    }
+
+    /** For example "10 x side-scan-drone, lawnmower, lines in pairs 35 / 85 m". */
+    static String describe(FleetConfiguration fleet) {
+        String drones = fleet.droneGroups().stream()
+                .map(group -> group.count() + " x " + group.specification().model())
+                .collect(Collectors.joining(" + "));
+        return drones + ", " + describe(fleet.searchPattern());
+    }
+
+    private static String describe(SearchPatternSettings pattern) {
+        return switch (pattern) {
+            case SearchPatternSettings.Boids boids -> "Boids";
+            case SearchPatternSettings.Lawnmower lawnmower -> "lawnmower, "
+                    + describe(lawnmower.lineSpacing());
+        };
+    }
+
+    private static String describe(LineSpacing spacing) {
+        if (spacing.withinPairMeters() == spacing.betweenPairsMeters()) {
+            return String.format(Locale.ROOT, "lines every %.0f m", spacing.withinPairMeters());
+        }
+        return String.format(Locale.ROOT, "lines in pairs %.0f / %.0f m",
+                spacing.withinPairMeters(), spacing.betweenPairsMeters());
+    }
+}

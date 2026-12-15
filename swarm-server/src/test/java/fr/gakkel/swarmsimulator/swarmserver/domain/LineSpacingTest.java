@@ -28,6 +28,23 @@ class LineSpacingTest {
     }
 
     @Test
+    void seenTwice_sideScanSonarOfTheCatalog_givesRegularLinesOfAbout46Meters() {
+        // The AF447 search (Metron report, 2011): lines 50 m closer than a range of 650 m, so
+        // almost all the seabed is seen by two lines.
+        LineSpacing spacing = LineSpacing
+                .seenTwice(TestDrones.scoringDetectionDrone().searchSensor()).orElseThrow();
+
+        assertThat(spacing.withinPairMeters()).isCloseTo(46.15, within(0.01));
+        assertThat(spacing.betweenPairsMeters()).isEqualTo(spacing.withinPairMeters());
+    }
+
+    @Test
+    void seenTwice_forwardImagingSonar_isEmpty() {
+        // Its default lines are already regular: there is no other spacing to try yet.
+        assertThat(LineSpacing.seenTwice(forwardSonar(130))).isEmpty();
+    }
+
+    @Test
     void forSensor_fullChanceNearTheRange_keepsTheGapUnderTheOtherLineInSight() {
         // At 45 m, the beam of one line (15 to 50 m) would miss the far side of the other gap.
         assertThat(LineSpacing.forSensor(sideScan(50, 15, 45)))

@@ -57,7 +57,7 @@ What does **not** exist yet:
   protocol, but have no behaviour).
 - The drones do not search on purpose: they flock, and detection happens when one of
   them passes near the target.
-- No mission planning, no control station, no optimizer.
+- No mission planning and no control station: the optimizer is a command line only.
 
 ## The heart of the swarm: Boids
 
@@ -225,6 +225,9 @@ message catalogue).
 - [ADR-0017](docs/adr/0017-lawnmower-lines-in-pairs.md) — **Place the lawnmower lines in pairs**:
   35 m then 85 m apart for the side-scan sonar, so each line sees the blind gap of the other;
   replaces section 6 of ADR-0011 (proposed).
+- [ADR-0018](docs/adr/0018-fleet-optimizer-first-version.md) — **Try every fleet built from the
+  catalog, and propose three**: the safest, the fastest and the most economical, compared scenario
+  by scenario (proposed).
 
 ### Configuration
 
@@ -319,6 +322,39 @@ mission success probability 34.3 % (103/300 scenarios, margin of error: 29.2 to 
 - The estimated time is the one under which 9 successes out of 10 end. It is the real return of
   the fleet. When the drones search past the coverage threshold, the line also says how many more
   hours it took and up to which coverage.
+
+### Finding the best fleet (optimizer)
+
+The **optimizer** tries many fleets on the same mission and proposes three of them
+([ADR-0018](docs/adr/0018-fleet-optimizer-first-version.md)). It takes the keys of a scoring,
+without `SWARM_SCORING_FLEET`: it builds the fleets itself from the drone catalog. Each fleet has
+one drone model (the demo-only models are left out), one of the drone counts below (never more
+than the drone carrier takes) and one search pattern: Boids, the lawnmower with lines in pairs,
+and, for a side-scan sonar, the lawnmower with regular lines that see the seabed twice.
+
+```bash
+SWARM_SCORING_SEARCH_AREA_WIDTH=4000 SWARM_SCORING_SEARCH_AREA_LENGTH=4000 SWARM_SCORING_SEABED_DEPTH=1000 SWARM_SCORING_DROP_POINT=2000,2000 SWARM_SCORING_LIMIT_TIME_HOURS=12 SWARM_SCORING_DRONE_CARRIER=swarm-carrier mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.OptimizerCommand"
+```
+
+| Variable | Property | Default | Meaning |
+|----------|----------|---------|---------|
+| `SWARM_OPTIMIZER_DRONE_COUNTS` | `swarm.optimizer.drone-counts` | `5,10,15,20` | The numbers of drones to try |
+| `SWARM_OPTIMIZER_SUCCESS_THRESHOLD_PERCENT` | `swarm.optimizer.success-threshold-percent` | `80` | The lowest mission success probability accepted: fleets below it are not proposed |
+
+Every fleet is scored on the same scenarios, and the command logs one line per fleet. Among the
+fleets that reach the threshold, it proposes **the safest** (best success probability), **the
+fastest** (shortest estimated time) and **the most economical** (fewest hours of drones in the
+water). On a tie, the fleet that loses fewer drones. The fastest and the most economical fleets
+are compared with the safest one, scenario by scenario, to say if the difference is real or may
+be luck. When no fleet reaches the threshold, the command says so and shows the safest fleet
+tried. For the mission above (20 fleets, 300 scenarios each, about 2 minutes on 12 cores):
+
+```
+Safest fleet - 20 x side-scan-drone, Boids - mission success probability 94.7 % ... estimated time 12.0 h ... 81.9 h in the water
+Fastest fleet - 20 x hovering-drone, lawnmower, lines every 109 m - mission success probability 90.0 % ... estimated time 5.2 h ...
+  | against the safest fleet: better on 14 scenarios, worse on 28: a real difference
+Most economical fleet - 10 x hovering-drone, lawnmower, lines every 109 m - mission success probability 86.7 % ... 35.8 h in the water
+```
 
 About the seed: the same seed gives the same starting positions and the same random
 choices. The simulation still runs on the real clock (for example the respawn delay

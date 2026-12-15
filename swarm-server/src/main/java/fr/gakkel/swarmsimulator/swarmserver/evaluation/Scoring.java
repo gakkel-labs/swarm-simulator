@@ -1,5 +1,6 @@
 package fr.gakkel.swarmsimulator.swarmserver.evaluation;
 
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneGroup;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropAndRecoveryPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EndConditions;
@@ -56,6 +57,16 @@ public final class Scoring {
         if (fleet.droneCarrier().isEmpty()) {
             throw new IllegalArgumentException("a scoring needs a fleet with a drone carrier");
         }
+        // A score of a demo drone would say nothing about a real drone (#204). Checked here, so
+        // no way of building a fleet (settings, optimizer, web) can skip it (#83).
+        fleet.droneGroups().stream()
+                .map(DroneGroup::specification)
+                .filter(DroneSpecification::demoOnly)
+                .findFirst()
+                .ifPresent(demoDrone -> {
+                    throw new IllegalArgumentException("drone model '" + demoDrone.model()
+                            + "' is for the live demo only: a scoring needs real drone models");
+                });
         // The plan only depends on the fleet and the mission: the same for every simulation.
         List<DroneSpecification> launchOrder = fleet.droneGroups().stream()
                 .flatMap(group -> Collections.nCopies(group.count(), group.specification())

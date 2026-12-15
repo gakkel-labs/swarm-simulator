@@ -35,6 +35,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.OnboardSoftware;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.PlannedAscent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.SearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.SensorMeasure;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.SpreadLawnmowerSearchPattern;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -207,6 +208,9 @@ public final class Simulation {
                     new BoidsSearchPattern(boids.config(), searchPatternRandom);
             case SearchPatternSettings.Lawnmower lawnmower ->
                     new LawnmowerSearchPattern(lawnmower.lineSpacing());
+            case SearchPatternSettings.SpreadLawnmower spread ->
+                    new SpreadLawnmowerSearchPattern(spread.lineSpacing(),
+                            spread.silenceBeforeForgetting());
         };
         Simulation simulation = new Simulation(world, searchPattern,
                 new Random(masterSeed ^ RESPAWN_SEED_SALT), lossRisk,

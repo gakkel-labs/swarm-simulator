@@ -13,27 +13,30 @@ import java.util.Set;
 
 /**
  * The search patterns the optimizer tries, chosen by the operator (#227): Boids, the lawnmower,
- * or both, and for the lawnmower the line spacings of some drone models.
+ * the spread lawnmower (#233), and for the lawnmowers the line spacings of some drone models.
  *
  * <p>A value object: no id, never changes.
  *
  * @param boids               the Boids settings, or empty to try no Boids
  * @param lawnmower           true to try the lawnmower
- * @param lineSpacingsByModel for a drone model named here, the only line spacings to try; the
- *                            other models get the spacings computed from their sonar
+ * @param lineSpacingsByModel for a drone model named here, the only line spacings to try with
+ *                            both lawnmowers; the other models get the spacings computed from
+ *                            their sonar
+ * @param spreadLawnmower     true to try the spread lawnmower, with the same line spacings
  */
 public record SearchPatternsToTry(Optional<BoidsConfig> boids, boolean lawnmower,
-                                  Map<String, List<LineSpacing>> lineSpacingsByModel) {
+                                  Map<String, List<LineSpacing>> lineSpacingsByModel,
+                                  boolean spreadLawnmower) {
 
     public SearchPatternsToTry {
         Objects.requireNonNull(boids, "boids");
         Objects.requireNonNull(lineSpacingsByModel, "lineSpacingsByModel");
-        if (boids.isEmpty() && !lawnmower) {
+        if (boids.isEmpty() && !lawnmower && !spreadLawnmower) {
             throw new IllegalArgumentException("the optimizer needs at least one search pattern");
         }
-        if (!lawnmower && !lineSpacingsByModel.isEmpty()) {
-            throw new IllegalArgumentException("line spacings are only for the lawnmower, which"
-                    + " is not tried");
+        if (!lawnmower && !spreadLawnmower && !lineSpacingsByModel.isEmpty()) {
+            throw new IllegalArgumentException("line spacings are only for the lawnmowers, which"
+                    + " are not tried");
         }
         Map<String, List<LineSpacing>> copy = new LinkedHashMap<>();
         lineSpacingsByModel.forEach((model, spacings) -> {
@@ -50,6 +53,12 @@ public record SearchPatternsToTry(Optional<BoidsConfig> boids, boolean lawnmower
         });
         // Keeps the order of the models, so the messages name them in the operator's order.
         lineSpacingsByModel = Collections.unmodifiableMap(copy);
+    }
+
+    /** Without the spread lawnmower, as before #233. */
+    public SearchPatternsToTry(Optional<BoidsConfig> boids, boolean lawnmower,
+                               Map<String, List<LineSpacing>> lineSpacingsByModel) {
+        this(boids, lawnmower, lineSpacingsByModel, false);
     }
 
     /** Boids and the lawnmower, with the spacings computed from each sonar. */

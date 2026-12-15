@@ -98,6 +98,11 @@ public final class ScoringCommand {
             case SearchPatternSettings.Lawnmower lawnmower -> "lawnmower (lines "
                     + format(lawnmower.lineSpacing().withinPairMeters()) + " m, then "
                     + format(lawnmower.lineSpacing().betweenPairsMeters()) + " m apart)";
+            case SearchPatternSettings.SpreadLawnmower spread -> "spread lawnmower (lines "
+                    + format(spread.lineSpacing().withinPairMeters()) + " m, then "
+                    + format(spread.lineSpacing().betweenPairsMeters()) + " m apart, neighbors"
+                    + " forgotten after " + spread.silenceBeforeForgetting().toMinutes()
+                    + " min of silence)";
         };
     }
 

@@ -118,20 +118,27 @@ public final class CatalogFleets implements FleetsToTry {
         searchPatterns.boids()
                 .ifPresent(boids -> patterns.add(new SearchPatternSettings.Boids(boids)));
         if (searchPatterns.lawnmower()) {
-            List<LineSpacing> chosen =
-                    searchPatterns.lineSpacingsByModel().get(specification.model());
-            if (chosen != null) {
-                // Chosen by the operator: exactly these, even one that leaves gaps (#227).
-                chosen.forEach(spacing ->
-                        patterns.add(new SearchPatternSettings.Lawnmower(spacing)));
-            } else {
-                patterns.add(SearchPatternSettings.Lawnmower.fittedTo(
-                        List.of(new DroneGroup(specification, count))));
-                LineSpacing.seenTwice(specification.searchSensor())
-                        .map(SearchPatternSettings.Lawnmower::new)
-                        .ifPresent(patterns::add);
-            }
+            lineSpacings(specification, count).forEach(spacing ->
+                    patterns.add(new SearchPatternSettings.Lawnmower(spacing)));
+        }
+        if (searchPatterns.spreadLawnmower()) {
+            lineSpacings(specification, count).forEach(spacing ->
+                    patterns.add(new SearchPatternSettings.SpreadLawnmower(spacing,
+                            SearchPatternSettings.SpreadLawnmower.DEFAULT_SILENCE)));
         }
         return patterns;
+    }
+
+    private List<LineSpacing> lineSpacings(DroneSpecification specification, int count) {
+        List<LineSpacing> chosen = searchPatterns.lineSpacingsByModel().get(specification.model());
+        if (chosen != null) {
+            // Chosen by the operator: exactly these, even one that leaves gaps (#227).
+            return chosen;
+        }
+        List<LineSpacing> spacings = new ArrayList<>();
+        spacings.add(SearchPatternSettings.Lawnmower.fittedTo(
+                List.of(new DroneGroup(specification, count))).lineSpacing());
+        LineSpacing.seenTwice(specification.searchSensor()).ifPresent(spacings::add);
+        return spacings;
     }
 }

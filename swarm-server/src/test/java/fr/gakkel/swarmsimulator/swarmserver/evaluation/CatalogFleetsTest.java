@@ -11,6 +11,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
 import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -97,6 +98,24 @@ class CatalogFleetsTest {
                 fleet(SIDE_SCAN, 5, new SearchPatternSettings.Lawnmower(pairs)),
                 fleet(SIDE_SCAN, 5, new SearchPatternSettings.Lawnmower(regular)),
                 fleet(HOVERING, 5, defaultLawnmower(HOVERING, 5)));
+    }
+
+    @Test
+    void fleets_spreadLawnmower_getsTheSameSpacingsAsTheLawnmower() {
+        SearchPatternsToTry patterns =
+                new SearchPatternsToTry(Optional.empty(), false, Map.of(), true);
+
+        List<FleetConfiguration> fleets =
+                new CatalogFleets(CATALOG, CARRIER, List.of(5), patterns).fleets();
+
+        Duration wait = SearchPatternSettings.SpreadLawnmower.DEFAULT_SILENCE;
+        assertThat(fleets).containsExactly(
+                fleet(SIDE_SCAN, 5, new SearchPatternSettings.SpreadLawnmower(
+                        new LineSpacing(35, 85), wait)),
+                fleet(SIDE_SCAN, 5, new SearchPatternSettings.SpreadLawnmower(
+                        LineSpacing.seenTwice(SIDE_SCAN.searchSensor()).orElseThrow(), wait)),
+                fleet(HOVERING, 5, new SearchPatternSettings.SpreadLawnmower(
+                        LineSpacing.forSensor(HOVERING.searchSensor()), wait)));
     }
 
     @Test

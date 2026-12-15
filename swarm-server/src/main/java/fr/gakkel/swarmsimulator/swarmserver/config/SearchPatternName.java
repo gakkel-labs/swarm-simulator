@@ -7,10 +7,16 @@ import java.util.stream.Collectors;
 /** The search patterns a setting can ask for, by their names in the configuration. */
 public enum SearchPatternName {
     BOIDS,
-    LAWNMOWER;
+    LAWNMOWER,
+    LAWNMOWER_SPREAD;
 
     String inSettings() {
-        return name().toLowerCase(Locale.ROOT);
+        return name().toLowerCase(Locale.ROOT).replace('_', '-');
+    }
+
+    /** True for the patterns that follow the lines of the lawnmower, so take a line spacing. */
+    boolean followsLines() {
+        return this == LAWNMOWER || this == LAWNMOWER_SPREAD;
     }
 
     /** @throws IllegalArgumentException when {@code value} is no search pattern, with the list */

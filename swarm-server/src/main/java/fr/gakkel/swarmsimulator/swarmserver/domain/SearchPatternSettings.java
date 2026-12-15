@@ -1,5 +1,6 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
 
@@ -43,6 +44,41 @@ public sealed interface SearchPatternSettings {
                     .reduce(LineSpacing::closest)
                     .orElseThrow(() -> new IllegalArgumentException(
                             "a lawnmower needs at least one drone group")));
+        }
+    }
+
+    /**
+     * The lines of the lawnmower, but each drone keeps its distance from its neighbors and their
+     * strips spread out when one is gone (#233, ADR-0019).
+     *
+     * @param lineSpacing             the distances between the lines
+     * @param silenceBeforeForgetting how long a drone stays silent before its neighbors take its
+     *                                place
+     */
+    record SpreadLawnmower(LineSpacing lineSpacing, Duration silenceBeforeForgetting)
+            implements SearchPatternSettings {
+
+        /**
+         * The wait before the drones spread out (#233): longer than a stop at the surface to get
+         * a position, shorter than the search.
+         */
+        public static final Duration DEFAULT_SILENCE = Duration.ofMinutes(30);
+
+        public SpreadLawnmower {
+            Objects.requireNonNull(lineSpacing, "lineSpacing");
+            Objects.requireNonNull(silenceBeforeForgetting, "silenceBeforeForgetting");
+            if (silenceBeforeForgetting.isNegative() || silenceBeforeForgetting.isZero()) {
+                throw new IllegalArgumentException("the wait before forgetting a drone must be"
+                        + " positive, got " + silenceBeforeForgetting);
+            }
+        }
+
+        /**
+         * The spread lawnmower with the lines of {@link Lawnmower#fittedTo} and the default wait.
+         */
+        public static SpreadLawnmower fittedTo(List<DroneGroup> droneGroups) {
+            return new SpreadLawnmower(Lawnmower.fittedTo(droneGroups).lineSpacing(),
+                    DEFAULT_SILENCE);
         }
     }
 }

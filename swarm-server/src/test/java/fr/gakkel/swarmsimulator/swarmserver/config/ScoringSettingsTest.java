@@ -427,6 +427,26 @@ class ScoringSettingsTest {
         }
 
         @Test
+        void spreadLawnmower_takesTheSpacingOfTheSonarAndWaits30Minutes() {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_SEARCH_PATTERN", "lawnmower-spread");
+
+            assertThat(searchPattern(env)).isEqualTo(new SearchPatternSettings.SpreadLawnmower(
+                    new LineSpacing(35, 85), Duration.ofMinutes(30)));
+        }
+
+        @Test
+        void spreadLawnmowerWithOneDistance_givesRegularLines() {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_SEARCH_PATTERN", "lawnmower-spread");
+            env.put("SWARM_SCORING_LAWNMOWER_LINE_SPACING", "50");
+
+            assertThat(searchPattern(env)).isEqualTo(new SearchPatternSettings.SpreadLawnmower(
+                    LineSpacing.regular(50),
+                    SearchPatternSettings.SpreadLawnmower.DEFAULT_SILENCE));
+        }
+
+        @Test
         void unknownSearchPattern_throwsNamingTheKeyAndTheKnownOnes() {
             Map<String, String> env = requiredKeys();
             env.put("SWARM_SCORING_SEARCH_PATTERN", "ants");
@@ -434,7 +454,7 @@ class ScoringSettingsTest {
             assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("SWARM_SCORING_SEARCH_PATTERN")
                     .hasMessageContaining("'ants'")
-                    .hasMessageContaining("boids, lawnmower");
+                    .hasMessageContaining("boids, lawnmower, lawnmower-spread");
         }
 
         @ParameterizedTest

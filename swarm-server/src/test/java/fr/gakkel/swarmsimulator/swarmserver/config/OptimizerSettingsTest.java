@@ -78,6 +78,24 @@ class OptimizerSettingsTest {
     }
 
     @Test
+    void load_spreadLawnmowerSet_isRead() {
+        Map<String, String> env = requiredKeys();
+        env.put("SWARM_OPTIMIZER_SEARCH_PATTERNS", "lawnmower,lawnmower-spread");
+
+        assertThat(load(env).searchPatterns()).containsExactly(SearchPatternName.LAWNMOWER,
+                SearchPatternName.LAWNMOWER_SPREAD);
+    }
+
+    @Test
+    void load_lineSpacingsWithTheSpreadLawnmowerOnly_areRead() {
+        Map<String, String> env = requiredKeys();
+        env.put("SWARM_OPTIMIZER_SEARCH_PATTERNS", "lawnmower-spread");
+        env.put("SWARM_OPTIMIZER_LINE_SPACINGS", "side-scan-drone=35");
+
+        assertThat(load(env).lineSpacingsByModel()).containsKey("side-scan-drone");
+    }
+
+    @Test
     void load_unknownSearchPattern_throwsNamingTheKey() {
         Map<String, String> env = requiredKeys();
         env.put("SWARM_OPTIMIZER_SEARCH_PATTERNS", "boids,spiral");

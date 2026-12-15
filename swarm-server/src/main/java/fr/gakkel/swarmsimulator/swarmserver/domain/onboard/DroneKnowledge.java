@@ -24,6 +24,9 @@ import java.util.Optional;
  * @param seabedDepthMeters the depth of the flat seabed, from the mission
  * @param obstacles         the obstacles it knows
  * @param threatPosition    what it must flee: only the predator of the live demo (ADR-0012)
+ * @param clockSeconds      the time on the clock of the drone, from the start of the run
+ * @param messagesHeard     the messages of the other drones heard since the last step (#233):
+ *                          what a drone hears, apart from what it sees
  */
 public record DroneKnowledge(
         DroneIdentity identity,
@@ -32,7 +35,9 @@ public record DroneKnowledge(
         SearchArea searchArea,
         double seabedDepthMeters,
         List<Obstacle> obstacles,
-        Optional<Vector3D> threatPosition) {
+        Optional<Vector3D> threatPosition,
+        double clockSeconds,
+        List<DroneMessage> messagesHeard) {
 
     public DroneKnowledge {
         Objects.requireNonNull(identity, "identity");
@@ -41,6 +46,11 @@ public record DroneKnowledge(
         Objects.requireNonNull(searchArea, "searchArea");
         obstacles = List.copyOf(obstacles);
         Objects.requireNonNull(threatPosition, "threatPosition");
+        // "!(x >= 0)" also refuses NaN, which fails every comparison.
+        if (!(clockSeconds >= 0)) {
+            throw new IllegalArgumentException("the clock must be >= 0 s, got " + clockSeconds);
+        }
+        messagesHeard = List.copyOf(messagesHeard);
     }
 
     public Vector3D estimatedPosition() {

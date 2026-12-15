@@ -45,11 +45,12 @@ final class FreeFlightOperations implements DroneOperations {
     // so the order of the drones does not change the forces. A bad force is refused before
     // any drone moves: NaN would pass the speed limit and reach the display.
     @Override
-    public void move(World world, OnboardSoftware onboardSoftware, double stepSeconds) {
+    public void move(World world, OnboardSoftware onboardSoftware, double nowSeconds,
+                     double stepSeconds) {
         List<Agent> agents = List.copyOf(world.agents());
         identifyNewDrones(agents);
         List<Vector3D> steers = Simulation.checkedSteers(onboardSoftware, agents, world,
-                agent -> identities.get(agent.id()));
+                agent -> identities.get(agent.id()), nowSeconds);
         for (int index = 0; index < agents.size(); index++) {
             Agent agent = agents.get(index);
             Vector3D newVelocity = Simulation.clampSpeed(

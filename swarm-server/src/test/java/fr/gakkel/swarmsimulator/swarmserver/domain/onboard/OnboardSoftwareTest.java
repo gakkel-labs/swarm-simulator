@@ -17,7 +17,7 @@ class OnboardSoftwareTest {
     private static final DroneKnowledge KNOWLEDGE = new DroneKnowledge(
             new DroneIdentity(0, 1, new MovementLimits(1.5, 10, 1, 1.5, 15, 6000)),
             new Motion(new Vector3D(50, -50, 25), Vector3D.ZERO), List.of(),
-            new SearchArea(100, 50), 100, List.of(), Optional.empty());
+            new SearchArea(100, 50), 100, List.of(), Optional.empty(), 0, List.of());
 
     private final OnboardSoftware software =
             new OnboardSoftware(knowledge -> knowledge.estimatedPosition().scale(2),
@@ -26,6 +26,11 @@ class OnboardSoftwareTest {
     @Test
     void steer_followsTheSearchPattern() {
         assertThat(software.steer(KNOWLEDGE)).isEqualTo(new Vector3D(100, -100, 50));
+    }
+
+    @Test
+    void messageOf_patternThatSendsNothing_isEmpty() {
+        assertThat(software.messageOf(KNOWLEDGE.identity())).isEmpty();
     }
 
     @Test

@@ -34,10 +34,12 @@ interface DroneOperations {
                     double stepSeconds, List<SimulationEvent> events);
 
     /**
-     * Moves every drone in the water by {@code stepSeconds}. {@code onboardSoftware} says where a
-     * searching drone wants to go; every wish is computed before any drone moves.
+     * Moves every drone in the water by {@code stepSeconds}, from {@code nowSeconds}.
+     * {@code onboardSoftware} says where a searching drone wants to go; every wish is computed
+     * before any drone moves.
      */
-    void move(World world, OnboardSoftware onboardSoftware, double stepSeconds);
+    void move(World world, OnboardSoftware onboardSoftware, double nowSeconds,
+              double stepSeconds);
 
     /** After the clock advanced to {@code nowSeconds}: drones that leave or enter the water. */
     void afterMove(World world, double nowSeconds, List<SimulationEvent> events);

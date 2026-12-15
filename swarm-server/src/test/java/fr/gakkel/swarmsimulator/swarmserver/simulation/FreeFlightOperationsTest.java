@@ -36,7 +36,7 @@ class FreeFlightOperationsTest {
         void headingOf_movingDrone_pointsWhereItGoes() {
             Agent drone = droneWithVelocity(new Vector3D(0, 0, 2));
 
-            operations.move(world, STAND_STILL, 1.0);
+            operations.move(world, STAND_STILL, 0, 1.0);
 
             assertThat(operations.headingOf(drone)).isCloseTo(Math.PI / 2, within(1e-12));
         }
@@ -45,10 +45,10 @@ class FreeFlightOperationsTest {
         void headingOf_droneThatStops_keepsItsLastHeading() {
             // A free drone with no horizontal speed still points somewhere: where it last went.
             Agent drone = droneWithVelocity(new Vector3D(0, 0, 2));
-            operations.move(world, STAND_STILL, 1.0);
+            operations.move(world, STAND_STILL, 0, 1.0);
             drone.update(drone.position(), new Vector3D(0, -1, 0));
 
-            operations.move(world, STAND_STILL, 1.0);
+            operations.move(world, STAND_STILL, 0, 1.0);
 
             assertThat(operations.headingOf(drone)).isCloseTo(Math.PI / 2, within(1e-12));
         }
@@ -60,7 +60,7 @@ class FreeFlightOperationsTest {
             Agent drone = droneWithVelocity(new Vector3D(1.0, 0, 0.001));
             drone.update(new Vector3D(99.5, -50, 25), drone.velocity());
 
-            operations.move(world, STAND_STILL, 1.0);
+            operations.move(world, STAND_STILL, 0, 1.0);
 
             assertThat(operations.headingOf(drone)).isCloseTo(0.0, within(0.01));
         }

@@ -29,6 +29,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.World;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.BoidsSearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneIdentity;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneKnowledge;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneMessage;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.LawnmowerSearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.OnboardSoftware;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.PlannedAscent;
@@ -353,7 +354,7 @@ public final class Simulation {
         operations.beforeMove(world, onboardSoftware, clock.elapsedSeconds(), stepSeconds, events);
         Target target = world.target();
         Map<UUID, Vector3D> positionsBeforeMove = positionsIfNeeded(target);
-        operations.move(world, onboardSoftware, stepSeconds);
+        operations.move(world, onboardSoftware, clock.elapsedSeconds(), stepSeconds);
         clock.advance(stepSeconds);
         operations.afterMove(world, clock.elapsedSeconds(), events);
         loseDronesAtRisk(stepSeconds, events);
@@ -372,13 +373,19 @@ public final class Simulation {
     /**
      * The wish of {@code onboardSoftware} for each of {@code drones}, in the same order, before
      * any of them moves. A wish that is not a finite vector is refused: NaN would pass the speed
-     * limit and reach the display.
+     * limit and reach the display. The drones first hear what the others tell, at
+     * {@code nowSeconds} on their clocks.
      */
     static List<Vector3D> checkedSteers(OnboardSoftware onboardSoftware, List<Agent> drones,
                                         World world,
-                                        Function<Agent, DroneIdentity> identities) {
+                                        Function<Agent, DroneIdentity> identities,
+                                        double nowSeconds) {
+        List<DroneMessage> messagesSent = new ArrayList<>();
+        for (Agent drone : drones) {
+            onboardSoftware.messageOf(identities.apply(drone)).ifPresent(messagesSent::add);
+        }
         List<DroneKnowledge> knowledge =
-                PerfectKnowledge.ofEach(drones, world, identities);
+                PerfectKnowledge.ofEach(drones, world, identities, nowSeconds, messagesSent);
         List<Vector3D> steers = new ArrayList<>(drones.size());
         for (int index = 0; index < drones.size(); index++) {
             Vector3D steer = onboardSoftware.steer(knowledge.get(index));

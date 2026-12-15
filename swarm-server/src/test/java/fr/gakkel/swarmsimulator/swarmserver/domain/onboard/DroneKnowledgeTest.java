@@ -25,8 +25,13 @@ class DroneKnowledgeTest {
     }
 
     private static DroneKnowledge knowledge(Motion own, List<Motion> otherDrones) {
+        return knowledge(own, otherDrones, 0, List.of());
+    }
+
+    private static DroneKnowledge knowledge(Motion own, List<Motion> otherDrones,
+                                            double clockSeconds, List<DroneMessage> heard) {
         return new DroneKnowledge(IDENTITY, own, otherDrones, SEARCH_AREA, 100, List.of(),
-                Optional.empty());
+                Optional.empty(), clockSeconds, heard);
     }
 
     @Nested
@@ -66,5 +71,23 @@ class DroneKnowledgeTest {
         otherDrones.clear();
 
         assertThat(knowledge.otherDrones()).containsExactly(atRest(55));
+    }
+
+    @Test
+    void create_negativeClock_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> knowledge(atRest(50), List.of(), -1, List.of()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("clock");
+    }
+
+    @Test
+    void create_messagesChangedAfterwards_keepsWhatTheDroneHeard() {
+        List<DroneMessage> heard = new ArrayList<>(List.of(new DroneMessage(1, 120)));
+        DroneKnowledge knowledge = knowledge(atRest(50), List.of(), 60, heard);
+
+        heard.clear();
+
+        assertThat(knowledge.messagesHeard()).containsExactly(new DroneMessage(1, 120));
+        assertThat(knowledge.clockSeconds()).isEqualTo(60);
     }
 }

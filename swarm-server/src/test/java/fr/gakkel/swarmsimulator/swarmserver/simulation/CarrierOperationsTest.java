@@ -56,7 +56,7 @@ class CarrierOperationsTest {
         // Drone 1 is in the water at 120 s and searches from 220 s; drone 2 dives from 240 s.
         for (int second = 0; second < 300; second++) {
             operations.beforeMove(world, recording, second, 1.0, events);
-            operations.move(world, recording, 1.0);
+            operations.move(world, recording, 0, 1.0);
             operations.afterMove(world, second + 1, events);
         }
 
@@ -85,7 +85,7 @@ class CarrierOperationsTest {
                 new OnboardSoftware(anyKnowledge -> new Vector3D(0, 0, 1), new PlannedAscent());
         for (int second = 0; second < SECONDS_UNTIL_ONE_SEARCHES_AND_ONE_DIVES; second++) {
             operations.beforeMove(world, northward, second, 1.0, events);
-            operations.move(world, northward, 1.0);
+            operations.move(world, northward, 0, 1.0);
             operations.afterMove(world, second + 1, events);
         }
         return new TwoDrones(operations, onBoard.get(0).agent(), onBoard.get(1));

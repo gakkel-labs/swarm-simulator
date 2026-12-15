@@ -33,7 +33,7 @@ class LawnmowerSearchPatternTest {
 
     private Vector3D steer(DroneIdentity identity, Vector3D position, Vector3D velocity) {
         return pattern.steer(new DroneKnowledge(identity, new Motion(position, velocity),
-                List.of(), SEARCH_AREA, 100, List.of(), Optional.empty()));
+                List.of(), SEARCH_AREA, 100, List.of(), Optional.empty(), 0, List.of()));
     }
 
     /**

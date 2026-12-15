@@ -28,14 +28,21 @@ class LineSpacingTest {
     }
 
     @Test
-    void seenTwice_sideScanSonarOfTheCatalog_givesRegularLinesOfAbout46Meters() {
-        // The AF447 search (Metron report, 2011): lines 50 m closer than a range of 650 m, so
-        // almost all the seabed is seen by two lines.
+    void seenTwice_sideScanSonarOfTheCatalog_givesRegularLinesAtTheRangeMinusHalfTheGap() {
+        // 50 m of range, 15 m of blind gap on each side: lines every 35 m. Each line then sees
+        // the gaps under its two neighbours, and every point of the seabed is seen twice (#227).
         LineSpacing spacing = LineSpacing
                 .seenTwice(TestDrones.scoringDetectionDrone().searchSensor()).orElseThrow();
 
-        assertThat(spacing.withinPairMeters()).isCloseTo(46.15, within(0.01));
-        assertThat(spacing.betweenPairsMeters()).isEqualTo(spacing.withinPairMeters());
+        assertThat(spacing).isEqualTo(LineSpacing.regular(35));
+    }
+
+    @Test
+    void seenTwice_otherSideScanSonar_dependsOnItsRangeAndItsGap() {
+        assertThat(LineSpacing.seenTwice(sideScan(80, 10, 50)))
+                .contains(LineSpacing.regular(70));
+        assertThat(LineSpacing.seenTwice(sideScan(50, 0, 35)))
+                .contains(LineSpacing.regular(50));
     }
 
     @Test

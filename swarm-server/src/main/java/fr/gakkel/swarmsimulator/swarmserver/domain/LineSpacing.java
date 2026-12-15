@@ -56,7 +56,9 @@ public record LineSpacing(double withinPairMeters, double betweenPairsMeters) {
     public static Optional<LineSpacing> seenTwice(SearchSensor sensor) {
         return switch (sensor) {
             case SearchSensor.SideScanSonar sideScan -> Optional.of(regular(
-                    sideScan.rangePerSideMeters() - sideScan.nadirHalfWidthMeters()));
+                            sideScan.rangePerSideMeters() - sideScan.nadirHalfWidthMeters()))
+                    // A wide blind gap already gives these regular lines in forSensor.
+                    .filter(spacing -> !spacing.equals(forSensor(sensor)));
             case SearchSensor.ForwardImagingSonar forward -> Optional.empty();
         };
     }

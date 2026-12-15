@@ -111,6 +111,26 @@ class CatalogFleetsTest {
     }
 
     @Test
+    void create_lineSpacingsOfADemoOnlyModel_throwsSayingItIsLeftOut() {
+        SearchPatternsToTry patterns = new SearchPatternsToTry(Optional.empty(), true,
+                Map.of(DEMO_DRONE.model(), List.of(LineSpacing.regular(30))));
+
+        assertThatThrownBy(() -> new CatalogFleets(CATALOG, CARRIER, List.of(5), patterns))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("'demo-side-scan-drone'")
+                .hasMessageContaining("live demo");
+    }
+
+    @Test
+    void searchPatternsToTry_sameSpacingTwiceForAModel_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> new SearchPatternsToTry(Optional.empty(), true,
+                Map.of(SIDE_SCAN.model(),
+                        List.of(LineSpacing.regular(35), new LineSpacing(35, 35)))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("twice");
+    }
+
+    @Test
     void searchPatternsToTry_lineSpacingsWithoutTheLawnmower_throwsIllegalArgumentException() {
         assertThatThrownBy(() -> new SearchPatternsToTry(Optional.of(BOIDS), false,
                 Map.of(SIDE_SCAN.model(), List.of(LineSpacing.regular(30)))))

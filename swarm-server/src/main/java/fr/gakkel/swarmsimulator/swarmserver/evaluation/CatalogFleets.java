@@ -60,6 +60,10 @@ public final class CatalogFleets implements FleetsToTry {
                 throw new IllegalArgumentException("line spacings for drone model '" + model
                         + "', which is not in the catalog: " + catalog.models());
             }
+            if (catalog.specification(model).demoOnly()) {
+                throw new IllegalArgumentException("line spacings for drone model '" + model
+                        + "', which is for the live demo only: the optimizer leaves it out");
+            }
         }
         if (this.droneCounts.isEmpty()) {
             throw new IllegalArgumentException("the optimizer needs at least one drone count");

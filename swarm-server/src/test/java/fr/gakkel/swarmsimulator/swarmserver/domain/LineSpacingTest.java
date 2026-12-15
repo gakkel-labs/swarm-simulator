@@ -46,6 +46,12 @@ class LineSpacingTest {
     }
 
     @Test
+    void seenTwice_sonarWhoseDefaultLinesAreAlreadyRegular_isEmpty() {
+        // A blind gap of 2 x 20 m on a range of 50 m: forSensor already gives lines every 30 m.
+        assertThat(LineSpacing.seenTwice(sideScan(50, 20, 35))).isEmpty();
+    }
+
+    @Test
     void seenTwice_forwardImagingSonar_isEmpty() {
         // Its default lines are already regular: there is no other spacing to try yet.
         assertThat(LineSpacing.seenTwice(forwardSonar(130))).isEmpty();

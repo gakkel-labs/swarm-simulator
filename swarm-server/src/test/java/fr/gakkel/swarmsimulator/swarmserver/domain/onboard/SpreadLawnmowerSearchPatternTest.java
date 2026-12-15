@@ -110,6 +110,15 @@ class SpreadLawnmowerSearchPatternTest {
     }
 
     @Test
+    void swim_neighborForgottenAfterSomeLines_goesToItsLinesBeforeSeeingItsOwnAgain() {
+        List<Vector3D> positions = swim(pattern, WEST_OF_TWO, at(42.5, 0), 2500,
+                second -> second < 60 ? List.of(EAST_DRONE_IN_PLACE) : List.of());
+
+        // Its two lines first, then the two lines of the lost drone, then a new pass over all.
+        assertThat(linesSwum(positions)).startsWith(425L, 775L, 1625L, 1975L, 1975L, 1625L);
+    }
+
+    @Test
     void steer_stripWidensInTheMiddleOfALine_staysOnItsLine() {
         // Halfway up its first line, going north.
         Vector3D onTheLine = at(42.5, 200);

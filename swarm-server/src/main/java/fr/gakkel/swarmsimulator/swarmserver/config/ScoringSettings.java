@@ -210,7 +210,8 @@ public record ScoringSettings(
             return Optional.empty();
         }
         if (!searchPattern.followsLines()) {
-            throw new IllegalArgumentException(key + " is only for the lawnmower, but the search"
+            throw new IllegalArgumentException(key + " is only for the lawnmowers (lawnmower,"
+                    + " lawnmower-spread), but the search"
                     + " pattern is " + searchPattern.inSettings()
                     + " (SWARM_SCORING_SEARCH_PATTERN / swarm.scoring.search-pattern)");
         }

@@ -5,10 +5,12 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * The spread lawnmower (#233, ADR-0019): the lines of the lawnmower (#156), but the strip of each
@@ -16,8 +18,10 @@ import java.util.Optional;
  * distance from its neighbors that are still there ({@link KnownStrips}). When a drone is gone,
  * the drones next to it spread out and sweep its lines too.
  *
- * <p>A drone changes its strip only at the end of a line, never in the middle of one. It sweeps
- * the lines of the lawnmower that are in its strip, so the spacing of the lines stays the same.
+ * <p>A drone changes its strip only at the end of a line, never in the middle of one, nor on its
+ * way to its first line. It sweeps the lines of the lawnmower that are in its strip, so the
+ * spacing of the lines stays the same. When its strip changes, it first sweeps the lines it has
+ * not seen in this pass, then starts a new pass over its whole strip.
  *
  * <p>The same object steers every drone of a run, so it keeps the memory of each of them, by
  * place in the fleet. A drone never reads the memory of another one: it only hears messages.
@@ -28,7 +32,13 @@ public final class SpreadLawnmowerSearchPattern implements SearchPattern {
     private static final class DroneMemory {
         private final KnownStrips strips;
         private final List<Double> allLinesEastMeters;
+        /** The lines of the strip, and the ones already swept in this pass. */
         private List<Double> ownLines;
+        private final Set<Double> sweptLines = new HashSet<>();
+        private Double lineBeingSwept;
+        private int legsDone;
+        /** True while the track only holds the lines not yet swept in this pass. */
+        private boolean leftoverTrack;
         private LawnmowerTrack track;
 
         private DroneMemory(KnownStrips strips, List<Double> allLinesEastMeters) {
@@ -57,13 +67,65 @@ public final class SpreadLawnmowerSearchPattern implements SearchPattern {
         memory.strips.hear(knowledge.messagesHeard(), knowledge.clockSeconds());
         List<Double> lines = linesIn(memory.strips.stripAt(knowledge.clockSeconds()),
                 memory.allLinesEastMeters, memory.strips.centerEastMeters());
-        if (memory.track == null
-                || (!lines.equals(memory.ownLines) && !memory.track.isSweepingALine())) {
+        if (memory.track == null) {
             memory.ownLines = lines;
-            memory.track = LawnmowerTrack.from(knowledge.estimatedPosition(), lines,
-                    knowledge.searchArea());
+            startTrack(memory, lines, knowledge);
+        } else {
+            boolean lineJustDone = rememberSweptLines(memory);
+            // At the end of a pass, the track turns back onto the same line at once: the end of
+            // the line is the only moment between two lines.
+            if (lineJustDone || (!memory.track.isSweepingALine()
+                    && !memory.track.isComingToItsFirstLine())) {
+                followNewLines(memory, lines, knowledge);
+            }
         }
         return LawnmowerSteering.along(memory.track, knowledge);
+    }
+
+    // True when the drone has just finished a line: it was on one, and it started a new leg.
+    private static boolean rememberSweptLines(DroneMemory memory) {
+        boolean newLeg = memory.track.legsDone() != memory.legsDone;
+        boolean lineJustDone = newLeg && memory.lineBeingSwept != null;
+        if (lineJustDone) {
+            memory.sweptLines.add(memory.lineBeingSwept);
+        }
+        memory.legsDone = memory.track.legsDone();
+        memory.lineBeingSwept = memory.track.isSweepingALine()
+                ? memory.track.lineSweptEastMeters() : null;
+        return lineJustDone;
+    }
+
+    // Between two lines: a new pass once every line of the strip is swept, and the lines not yet
+    // swept first when the strip changed.
+    private static void followNewLines(DroneMemory memory, List<Double> lines,
+                                       DroneKnowledge knowledge) {
+        if (lines.equals(memory.ownLines)) {
+            if (memory.sweptLines.containsAll(lines)) {
+                memory.sweptLines.clear();
+                if (memory.leftoverTrack) {
+                    memory.leftoverTrack = false;
+                    startTrack(memory, lines, knowledge);
+                }
+            }
+            return;
+        }
+        List<Double> notSwept = lines.stream()
+                .filter(line -> !memory.sweptLines.contains(line))
+                .toList();
+        memory.ownLines = lines;
+        if (notSwept.isEmpty()) {
+            memory.sweptLines.clear();
+        }
+        memory.leftoverTrack = !notSwept.isEmpty() && notSwept.size() < lines.size();
+        startTrack(memory, notSwept.isEmpty() ? lines : notSwept, knowledge);
+    }
+
+    private static void startTrack(DroneMemory memory, List<Double> lines,
+                                   DroneKnowledge knowledge) {
+        memory.track = LawnmowerTrack.from(knowledge.estimatedPosition(), lines,
+                knowledge.searchArea());
+        memory.legsDone = 0;
+        memory.lineBeingSwept = null;
     }
 
     @Override

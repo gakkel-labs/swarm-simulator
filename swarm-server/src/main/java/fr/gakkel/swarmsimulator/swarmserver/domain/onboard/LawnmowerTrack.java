@@ -20,6 +20,7 @@ final class LawnmowerTrack {
     private List<Vector3D> path;
     private int nextPoint;
     private Vector3D legStart;
+    private int legsDone;
 
     private LawnmowerTrack(List<Vector3D> path, Vector3D start) {
         this.path = path;
@@ -80,6 +81,24 @@ final class LawnmowerTrack {
         return nextPoint % 2 == 1;
     }
 
+    /** True while the drone comes to the first line of the path, from where it started. */
+    boolean isComingToItsFirstLine() {
+        return nextPoint == 0;
+    }
+
+    /** How many legs (lines, turns) the drone has finished on this path. */
+    int legsDone() {
+        return legsDone;
+    }
+
+    /** The line the drone sweeps now, as its distance from the west side. */
+    double lineSweptEastMeters() {
+        if (!isSweepingALine()) {
+            throw new IllegalStateException("the drone sweeps no line now");
+        }
+        return path.get(nextPoint).x();
+    }
+
     // The drone reached the end of a leg once it passed beside it, even from a few meters: after
     // a turn it is not exactly on its line, and it cannot come back to a missed point.
     private boolean isNextPointReachedBy(Vector3D drone) {
@@ -93,6 +112,7 @@ final class LawnmowerTrack {
     }
 
     private void goToNextLeg() {
+        legsDone++;
         legStart = path.get(nextPoint);
         nextPoint++;
         if (nextPoint == path.size()) {

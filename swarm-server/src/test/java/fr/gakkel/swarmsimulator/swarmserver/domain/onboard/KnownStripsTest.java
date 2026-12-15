@@ -100,14 +100,26 @@ class KnownStripsTest {
     }
 
     @Test
-    void stripAt_laterDroneNeverHeardYet_waitsWithoutTime() {
+    void stripAt_droneNeverHeardYet_waitsWhileTheOneBeforeItJustStarted() {
         KnownStrips western = stripsOf(0);
 
-        // Drones 3 and 4 still dive, long after the wait: nothing tells they are lost.
+        // Drones 3 and 4 still dive: drone 2, launched just before 3, has just started.
         western.hear(List.of(planned(1), planned(2)), 10 * SILENCE_SECONDS);
         western.stripAt(10 * SILENCE_SECONDS);
 
         assertThat(western.centerEastMeters()).isCloseTo(100, within(1e-9));
+    }
+
+    @Test
+    void stripAt_lastDroneNeverHeard_isForgottenAfterTheWaitFromTheOneBeforeIt() {
+        KnownStrips fourth = stripsOf(3);
+        fourth.hear(plannedBut(3, 4), 60);
+
+        // Drone 4, the last launched, was lost while it dived: it never talks.
+        fourth.hear(plannedBut(3, 4), 61 + SILENCE_SECONDS);
+        KnownStrips.Strip strip = fourth.stripAt(61 + SILENCE_SECONDS);
+
+        assertThat(strip.eastMeters()).isEqualTo(1000);
     }
 
     @Test

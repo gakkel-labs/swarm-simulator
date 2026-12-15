@@ -17,8 +17,10 @@ import java.util.Objects;
  *
  * <p>A drone is not gone as soon as it is silent: the drones do not surface at the same time,
  * and the acoustic modem is slow. It is forgotten after {@code silenceSeconds} with no message.
- * A drone never heard yet keeps its planned strip while no drone launched after it was heard:
- * it may still be diving.
+ * A drone never heard yet may still be diving: it is forgotten {@code silenceSeconds} after the
+ * drone launched just before it, or any drone launched after it, is known to search. The drones
+ * of a fleet are launched one after the other and dive the same way, so it should search a few
+ * minutes later. A fleet that mixes slow and fast divers may need a longer wait.
  *
  * <p>Only the drone that owns it reads and writes it, on the simulation thread.
  */
@@ -37,8 +39,11 @@ final class KnownStrips {
     private final double[] centerEastMeters;
     /** When each drone was last heard, NaN when never. */
     private final double[] heardAtSeconds;
-    /** Since when a drone launched after each one is known to search, NaN when none yet. */
-    private final double[] laterDroneSearchesSinceSeconds;
+    /**
+     * Since when the drone launched just before each one, or a drone launched after it, is known
+     * to search; NaN when none yet.
+     */
+    private final double[] shouldSearchSinceSeconds;
 
     /**
      * The strips planned at {@code startSeconds}, when the drone starts to search: the search
@@ -62,10 +67,9 @@ final class KnownStrips {
         }
         this.heardAtSeconds = new double[droneCount];
         Arrays.fill(heardAtSeconds, Double.NaN);
-        this.laterDroneSearchesSinceSeconds = new double[droneCount];
-        Arrays.fill(laterDroneSearchesSinceSeconds, Double.NaN);
-        // I search: every drone launched before me should search too.
-        Arrays.fill(laterDroneSearchesSinceSeconds, 0, ownLaunchIndex, startSeconds);
+        this.shouldSearchSinceSeconds = new double[droneCount];
+        Arrays.fill(shouldSearchSinceSeconds, Double.NaN);
+        searches(ownLaunchIndex, startSeconds);
     }
 
     /** Keeps what the other drones tell at {@code nowSeconds}. */
@@ -77,10 +81,17 @@ final class KnownStrips {
             }
             centerEastMeters[sender] = message.stripCenterEastMeters();
             heardAtSeconds[sender] = nowSeconds;
-            for (int earlier = 0; earlier < sender; earlier++) {
-                if (Double.isNaN(laterDroneSearchesSinceSeconds[earlier])) {
-                    laterDroneSearchesSinceSeconds[earlier] = nowSeconds;
-                }
+            searches(sender, nowSeconds);
+        }
+    }
+
+    // The drone launchIndex searches at nowSeconds: the drones launched before it, and the one
+    // launched just after it, should search too.
+    private void searches(int launchIndex, double nowSeconds) {
+        int last = Math.min(launchIndex + 1, shouldSearchSinceSeconds.length - 1);
+        for (int other = 0; other <= last; other++) {
+            if (other != launchIndex && Double.isNaN(shouldSearchSinceSeconds[other])) {
+                shouldSearchSinceSeconds[other] = nowSeconds;
             }
         }
     }
@@ -131,7 +142,8 @@ final class KnownStrips {
         if (!Double.isNaN(heardAt)) {
             return nowSeconds - heardAt <= silenceSeconds;
         }
-        double laterSince = laterDroneSearchesSinceSeconds[launchIndex];
-        return Double.isNaN(laterSince) || nowSeconds - laterSince <= silenceSeconds;
+        double shouldSearchSince = shouldSearchSinceSeconds[launchIndex];
+        return Double.isNaN(shouldSearchSince)
+                || nowSeconds - shouldSearchSince <= silenceSeconds;
     }
 }

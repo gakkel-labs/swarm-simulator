@@ -97,9 +97,9 @@ public record OptimizerSettings(
         Map<String, List<LineSpacing>> lineSpacings = readLineSpacings(env, props);
         if (!lineSpacings.isEmpty()
                 && searchPatterns.stream().noneMatch(SearchPatternName::followsLines)) {
-            throw new IllegalArgumentException(LINE_SPACINGS_KEYS + " is only for the lawnmower,"
-                    + " but SWARM_OPTIMIZER_SEARCH_PATTERNS / swarm.optimizer.search-patterns"
-                    + " does not try it");
+            throw new IllegalArgumentException(LINE_SPACINGS_KEYS + " is only for the lawnmowers"
+                    + " (lawnmower, lawnmower-spread), but SWARM_OPTIMIZER_SEARCH_PATTERNS /"
+                    + " swarm.optimizer.search-patterns tries none of them");
         }
         return new OptimizerSettings(ScoringSettings.readMission(env, props),
                 ScoringSettings.readDroneCarrierModel(env, props),

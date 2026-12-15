@@ -101,7 +101,8 @@ public final class ScoringCommand {
             case SearchPatternSettings.SpreadLawnmower spread -> "spread lawnmower (lines "
                     + format(spread.lineSpacing().withinPairMeters()) + " m, then "
                     + format(spread.lineSpacing().betweenPairsMeters()) + " m apart, neighbors"
-                    + " forgotten after " + spread.silenceBeforeForgetting().toMinutes()
+                    + " forgotten after "
+                    + format(spread.silenceBeforeForgetting().toMillis() / 60_000.0)
                     + " min of silence)";
         };
     }

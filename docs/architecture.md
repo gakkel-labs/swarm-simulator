@@ -70,7 +70,7 @@ JUnit **5.10.2**, Mockito **5.23.0**, SLF4J **2.0.13**, Logback **1.5.32**.
 
 ```
 fr.gakkel.swarmsimulator.swarmserver
-├── config         # Settings (server), ScoringSettings (read when a scoring starts): env vars →
+├── config         # Settings (server), ScoringSettings and OptimizerSettings (read when they start): env vars →
 │                  # application.properties → defaults
 ├── domain         # Agent, AgentType, World, Vector3D, LossRiskLevel, Predator (demo only), PredatorConfig,
 │                  # Motion (position + velocity), Target, Obstacle, TriggerSource, BoidsConfig,
@@ -85,8 +85,11 @@ fr.gakkel.swarmsimulator.swarmserver
 │                  # SimulationConstants, FlockingDiagnostician,
 │                  # DiagnosticsConfig, CohesionMetric (sliding-window spread), CohesionCsvExporter
 ├── evaluation     # ScenarioSet (the common scenarios), Scoring (one fleet on these scenarios),
-│                  # Score (mission success probability, margin of error, estimated time)
-├── scoring        # ParallelScoring (simulations side by side, on their own threads), ScoringCommand (main)
+│                  # Score (mission success probability, margin of error, estimated time),
+│                  # FleetsToTry and CatalogFleets (the fleets the optimizer tries), RatedFleet,
+│                  # ScenarioSuccesses, FleetComparison (real difference or luck), ProposedFleets
+├── scoring        # ParallelScoring (simulations side by side, on their own threads), ScoringCommand (main),
+│                  # FleetOptimizer (every fleet on the same scenarios), OptimizerCommand (main)
 └── server         # SwarmServer (main), SwarmServerBootstrap (wiring), SwarmObserverImpl,
                    # SimulationControlImpl, PingServiceImpl, WorldStateBuilder, CoordinateConversions
 ```

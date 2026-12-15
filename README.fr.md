@@ -59,7 +59,7 @@ Ce qui **n'existe pas** encore :
   le protocole, mais n'ont aucun comportement).
 - Les drones ne cherchent pas exprès : ils volent en groupe, et la détection arrive
   quand l'un d'eux passe près de la cible.
-- Pas de préparation de mission, pas de poste de contrôle, pas d'optimiseur.
+- Pas de préparation de mission ni de poste de contrôle : l'optimiseur n'est qu'une ligne de commande.
 
 ## Le cœur de l'essaim : Boids
 
@@ -230,6 +230,9 @@ threads, catalogue des messages).
 - [ADR-0017](docs/adr/0017-lawnmower-lines-in-pairs.fr.md) : **Placer les lignes de la tondeuse par
   paires** : à 35 m puis 85 m pour le sonar latéral, pour que chaque ligne voie le trou de l'autre ;
   remplace la section 6 de l'ADR-0011 (proposée).
+- [ADR-0018](docs/adr/0018-fleet-optimizer-first-version.fr.md) : **Essayer toutes les flottes
+  tirées du catalogue, et en proposer trois** : la plus sûre, la plus rapide et la plus économe,
+  comparées scénario par scénario (proposée).
 
 ### Configuration
 
@@ -326,6 +329,41 @@ mission success probability 34.3 % (103/300 scenarios, margin of error: 29.2 to 
 - Le temps estimé est celui sous lequel 9 réussites sur 10 se terminent. C'est le vrai retour de la
   flotte. Quand les drones cherchent au-delà du seuil de couverture, la ligne dit aussi combien
   d'heures de plus ils y ont passé, et jusqu'à quelle couverture.
+
+### Trouver la meilleure flotte (optimiseur)
+
+L'**optimiseur** essaie beaucoup de flottes sur la même mission et en propose trois
+([ADR-0018](docs/adr/0018-fleet-optimizer-first-version.fr.md)). Il prend les clés d'un scoring,
+sans `SWARM_SCORING_FLEET` : il construit lui-même les flottes depuis le catalogue de drones.
+Chaque flotte a un seul modèle de drone (les modèles de démo sont exclus), un des nombres de drones
+ci-dessous (jamais plus que ce que le porte-drones emporte) et un mode de recherche : Boids, la
+tondeuse en lignes par paires et, pour un sonar latéral, la tondeuse en lignes régulières qui
+voient le fond deux fois.
+
+```bash
+SWARM_SCORING_SEARCH_AREA_WIDTH=4000 SWARM_SCORING_SEARCH_AREA_LENGTH=4000 SWARM_SCORING_SEABED_DEPTH=1000 SWARM_SCORING_DROP_POINT=2000,2000 SWARM_SCORING_LIMIT_TIME_HOURS=12 SWARM_SCORING_DRONE_CARRIER=swarm-carrier mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.OptimizerCommand"
+```
+
+| Variable | Propriété | Défaut | Sens |
+|----------|-----------|--------|------|
+| `SWARM_OPTIMIZER_DRONE_COUNTS` | `swarm.optimizer.drone-counts` | `5,10,15,20` | Les nombres de drones à essayer |
+| `SWARM_OPTIMIZER_SUCCESS_THRESHOLD_PERCENT` | `swarm.optimizer.success-threshold-percent` | `80` | La plus petite probabilité de réussite acceptée : les flottes en dessous ne sont pas proposées |
+
+Toutes les flottes sont notées sur les mêmes scénarios, et la commande écrit une ligne par flotte.
+Parmi les flottes qui atteignent le seuil, elle propose **la plus sûre** (meilleure probabilité de
+réussite), **la plus rapide** (temps estimé le plus court) et **la plus économe** (le moins
+d'heures de drones dans l'eau). À égalité, celle qui perd le moins de drones. La plus rapide et la
+plus économe sont comparées à la plus sûre, scénario par scénario, pour dire si l'écart est réel
+ou peut venir de la chance. Si aucune flotte n'atteint le seuil, la commande le dit et montre la
+plus sûre des flottes essayées. Pour la mission ci-dessus (20 flottes, 300 scénarios chacune,
+environ 2 minutes sur 12 cœurs) :
+
+```
+Safest fleet - 20 x side-scan-drone, Boids - mission success probability 94.7 % ... estimated time 12.0 h ... 81.9 h in the water
+Fastest fleet - 20 x hovering-drone, lawnmower, lines every 109 m - mission success probability 90.0 % ... estimated time 5.2 h ...
+  | against the safest fleet: better on 14 scenarios, worse on 28: a real difference
+Most economical fleet - 10 x hovering-drone, lawnmower, lines every 109 m - mission success probability 86.7 % ... 35.8 h in the water
+```
 
 À propos de la graine : la même graine donne les mêmes positions de départ et les mêmes
 tirages aléatoires. Mais la simulation tourne encore sur l'horloge réelle (par exemple

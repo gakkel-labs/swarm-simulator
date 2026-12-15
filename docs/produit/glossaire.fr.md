@@ -159,5 +159,5 @@ Détails et formules : [`../01-boids-rules.fr.md`](../01-boids-rules.fr.md).
 | **Flux gRPC** | La connexion qui transporte les WorldState du backend vers la vue 3D, en continu. | ✅ |
 | **Seed** (graine) | Un nombre qui fixe les tirages aléatoires. La même seed donne les mêmes positions de départ. | ✅ |
 | **Horloge de simulation** | Un temps propre à la simulation, pas celui de l'ordinateur. Elle rendra les essais répétables et plus rapides que le temps réel. | 🔜 |
-| **Optimiseur** | La partie du backend qui lance beaucoup de simulations et choisit la meilleure configuration de flotte grâce au score. | 🔜 |
+| **Optimiseur** | La partie du backend qui essaie beaucoup de configurations de flotte sur les mêmes scénarios et en propose trois grâce au score : la plus sûre, la plus rapide et la plus économe. | ✅ |
 | **NED** | Le repère utilisé sur le réseau entre le backend et la vue 3D : Nord, Est, Bas (profondeur). À l'intérieur, le backend utilise Est, Haut, Nord ([ADR-0007](../adr/0007-coordinate-frames.fr.md)). | ✅ |

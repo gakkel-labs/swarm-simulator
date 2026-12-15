@@ -12,6 +12,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -60,6 +61,32 @@ class CatalogFleetsTest {
                 fleet(HOVERING, 5, defaultLawnmower(HOVERING, 5)),
                 fleet(HOVERING, 10, boids),
                 fleet(HOVERING, 10, defaultLawnmower(HOVERING, 10)));
+    }
+
+    @Test
+    void fleets_lawnmowerOnly_triesNoBoids() {
+        List<FleetConfiguration> fleets = new CatalogFleets(CATALOG, CARRIER, List.of(5),
+                SearchPatternsToTry.lawnmowerOnly()).fleets();
+
+        assertThat(fleets).hasSize(3).allSatisfy(fleet -> assertThat(fleet.searchPattern())
+                .isInstanceOf(SearchPatternSettings.Lawnmower.class));
+    }
+
+    @Test
+    void fleets_boidsOnly_triesNoLawnmower() {
+        List<FleetConfiguration> fleets = new CatalogFleets(CATALOG, CARRIER, List.of(5),
+                SearchPatternsToTry.boidsOnly(BOIDS)).fleets();
+
+        assertThat(fleets).containsExactly(
+                fleet(SIDE_SCAN, 5, new SearchPatternSettings.Boids(BOIDS)),
+                fleet(HOVERING, 5, new SearchPatternSettings.Boids(BOIDS)));
+    }
+
+    @Test
+    void searchPatternsToTry_none_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> new SearchPatternsToTry(Optional.empty(), false, Map.of()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("at least one search pattern");
     }
 
     @Test

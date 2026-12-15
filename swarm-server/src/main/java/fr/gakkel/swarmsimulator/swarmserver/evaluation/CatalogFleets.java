@@ -28,7 +28,7 @@ public final class CatalogFleets implements FleetsToTry {
     private final DroneCatalog catalog;
     private final DroneCarrierSpecification droneCarrier;
     private final List<Integer> droneCounts;
-    private final BoidsConfig boids;
+    private final SearchPatternsToTry searchPatterns;
 
     /**
      * @param catalog      the drone models to try
@@ -38,10 +38,21 @@ public final class CatalogFleets implements FleetsToTry {
      */
     public CatalogFleets(DroneCatalog catalog, DroneCarrierSpecification droneCarrier,
                          List<Integer> droneCounts, BoidsConfig boids) {
+        this(catalog, droneCarrier, droneCounts, SearchPatternsToTry.all(boids));
+    }
+
+    /**
+     * @param catalog        the drone models to try
+     * @param droneCarrier   the drone carrier of every fleet
+     * @param droneCounts    the numbers of drones to try, each at least 1
+     * @param searchPatterns the search patterns to try (#227)
+     */
+    public CatalogFleets(DroneCatalog catalog, DroneCarrierSpecification droneCarrier,
+                         List<Integer> droneCounts, SearchPatternsToTry searchPatterns) {
         this.catalog = Objects.requireNonNull(catalog, "catalog");
         this.droneCarrier = Objects.requireNonNull(droneCarrier, "droneCarrier");
         this.droneCounts = List.copyOf(Objects.requireNonNull(droneCounts, "droneCounts"));
-        this.boids = Objects.requireNonNull(boids, "boids");
+        this.searchPatterns = Objects.requireNonNull(searchPatterns, "searchPatterns");
         if (this.droneCounts.isEmpty()) {
             throw new IllegalArgumentException("the optimizer needs at least one drone count");
         }
@@ -92,12 +103,15 @@ public final class CatalogFleets implements FleetsToTry {
     private List<SearchPatternSettings> searchPatterns(DroneSpecification specification,
                                                        int count) {
         List<SearchPatternSettings> patterns = new ArrayList<>();
-        patterns.add(new SearchPatternSettings.Boids(boids));
-        patterns.add(SearchPatternSettings.Lawnmower.fittedTo(
-                List.of(new DroneGroup(specification, count))));
-        LineSpacing.seenTwice(specification.searchSensor())
-                .map(SearchPatternSettings.Lawnmower::new)
-                .ifPresent(patterns::add);
+        searchPatterns.boids()
+                .ifPresent(boids -> patterns.add(new SearchPatternSettings.Boids(boids)));
+        if (searchPatterns.lawnmower()) {
+            patterns.add(SearchPatternSettings.Lawnmower.fittedTo(
+                    List.of(new DroneGroup(specification, count))));
+            LineSpacing.seenTwice(specification.searchSensor())
+                    .map(SearchPatternSettings.Lawnmower::new)
+                    .ifPresent(patterns::add);
+        }
         return patterns;
     }
 }

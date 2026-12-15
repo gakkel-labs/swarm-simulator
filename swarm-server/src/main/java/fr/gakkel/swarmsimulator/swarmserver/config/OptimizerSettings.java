@@ -8,7 +8,9 @@ import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.LinkedHashSet;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
 
@@ -22,6 +24,7 @@ import java.util.Set;
  * @param droneCarrierModel       the drone carrier of every fleet, by its name in the catalog
  * @param droneCounts             the numbers of drones to try
  * @param successThresholdPercent the lowest mission success probability the operator accepts
+ * @param searchPatterns          the search patterns to try (#227)
  * @param boids                   the Boids settings of the fleets that flock
  * @param simulationCount         the number of scenarios each fleet is scored on
  * @param droneCatalogLocation    where the drone catalog is
@@ -32,6 +35,7 @@ public record OptimizerSettings(
         String droneCarrierModel,
         List<Integer> droneCounts,
         double successThresholdPercent,
+        List<SearchPatternName> searchPatterns,
         BoidsConfig boids,
         int simulationCount,
         String droneCatalogLocation,
@@ -52,6 +56,10 @@ public record OptimizerSettings(
         Objects.requireNonNull(mission, "mission");
         Objects.requireNonNull(droneCarrierModel, "droneCarrierModel");
         droneCounts = List.copyOf(droneCounts);
+        searchPatterns = List.copyOf(searchPatterns);
+        if (searchPatterns.isEmpty()) {
+            throw new IllegalArgumentException("the optimizer needs at least one search pattern");
+        }
         Objects.requireNonNull(boids, "boids");
         Objects.requireNonNull(droneCatalogLocation, "droneCatalogLocation");
         if (simulationCount < 1) {
@@ -71,6 +79,7 @@ public record OptimizerSettings(
                 ScoringSettings.readDroneCarrierModel(env, props),
                 readDroneCounts(env, props),
                 readSuccessThreshold(env, props),
+                readSearchPatterns(env, props),
                 Settings.resolveBoids(env, props),
                 ScoringSettings.readSimulationCount(env, props),
                 ScoringSettings.readDroneCatalogLocation(env, props),
@@ -114,6 +123,26 @@ public record OptimizerSettings(
                     + "': a number is given twice, the same fleets would be scored twice");
         }
         return counts;
+    }
+
+    private static List<SearchPatternName> readSearchPatterns(Map<String, String> env,
+                                                              Properties props) {
+        String keys = "SWARM_OPTIMIZER_SEARCH_PATTERNS / swarm.optimizer.search-patterns";
+        Optional<String> value = Settings.raw(env, props, "SWARM_OPTIMIZER_SEARCH_PATTERNS",
+                "swarm.optimizer.search-patterns");
+        if (value.isEmpty()) {
+            return List.of(SearchPatternName.values());
+        }
+        Set<SearchPatternName> patterns = new LinkedHashSet<>();
+        for (String name : value.get().split(",")) {
+            try {
+                patterns.add(SearchPatternName.fromSetting(name));
+            } catch (IllegalArgumentException exception) {
+                throw new IllegalArgumentException(
+                        keys + "='" + value.get() + "': " + exception.getMessage(), exception);
+            }
+        }
+        return List.copyOf(patterns);
     }
 
     private static double readSuccessThreshold(Map<String, String> env, Properties props) {

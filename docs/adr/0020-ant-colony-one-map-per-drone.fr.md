@@ -26,7 +26,7 @@ Deux faits pèsent sur le choix :
   ([Sensors, 2019](https://www.mdpi.com/1424-8220/19/19/4089/html)).
 
 Les drones ne se ressemblent pas tous : un drone torpille à sonar latéral tourne large et a besoin
-de branches droites pour une bonne image ; un petit drone stationnaire à sonar frontal tourne
+de branches droites pour une bonne image ; un petit drone manœuvrant à sonar frontal tourne
 presque sur place.
 
 ## Décision
@@ -60,7 +60,7 @@ d'un endroit déjà fouillé, toutes les branches courtes se ressemblent et le d
 C'est sa carte qui le lui dit ; aucun capteur ne voit à 1 km. Une branche est aussi longue que le plus grand de : la
 branche minimale du capteur (300 m pour un sonar latéral, aucune pour un sonar frontal), 4 rayons
 de virage du drone, et 2 cases. Un drone torpille fait de longues branches ; un petit drone
-stationnaire choisit sa case suivante presque à chaque case. Le tirage utilise le générateur
+manœuvrant choisit sa case suivante presque à chaque case. Le tirage utilise le générateur
 aléatoire du run : même graine, même résultat.
 
 **5. Un nom honnête.** Ce n'est pas l'optimisation par colonie de fourmis de Dorigo, où la
@@ -89,7 +89,7 @@ capteur de chaque modèle de drone.
 
 ## Premiers résultats (2026-12-15)
 Optimiseur avec les réglages de l'ADR-0019 : 4 × 4 km, 12 h, graine 42, 300 scénarios, risque de
-perte le plus élevé (`extreme`), drones à sonar latéral et stationnaires, 10 et 20 de chaque.
+perte le plus élevé (`extreme`), drones à sonar latéral et manœuvrants, 10 et 20 de chaque.
 Probabilité de succès de la mission ; la marge d'erreur est d'environ ±4 à ±6 points. Pour chaque
 tondeuse, le meilleur écart de lignes.
 
@@ -97,11 +97,11 @@ tondeuse, le meilleur écart de lignes.
 |---|---|---|---|---|---|
 | 10 sonar latéral | 65,0 % | 88,7 % | 91,0 % | 59,3 % | 62,3 % |
 | 20 sonar latéral | 92,3 % | 93,7 % | 91,7 % | 87,3 % | 93,7 % |
-| 10 stationnaires | 60,7 % | 83,3 % | 83,7 % | 49,3 % | 58,3 % |
-| 20 stationnaires | 93,0 % | 92,0 % | 94,0 % | 75,0 % | 92,7 % |
+| 10 manœuvrants | 60,7 % | 83,3 % | 83,7 % | 49,3 % | 58,3 % |
+| 20 manœuvrants | 93,0 % | 92,0 % | 94,0 % | 75,0 % | 92,7 % |
 
 Le premier essai ne regardait que le long de la branche suivante (200 à 300 m) ; regarder à 1 km
-a fait passer la couverture moyenne de 10 drones stationnaires de 71 % à 85 %, et celle de 20 de
+a fait passer la couverture moyenne de 10 drones manœuvrants de 71 % à 85 %, et celle de 20 de
 91 % à 99 %.
 
 Ce que ça dit :
@@ -124,7 +124,7 @@ Ce que ça dit :
   fouillerait à nouveau ce que les autres ont vu. C'est le cas d'une liaison acoustique perdue ; le
   modem (#180) le montrera.
 - **Envoyer toute la carte** : bien trop gros pour un modem acoustique.
-- **Choisir la case suivante, pas une branche** : bien pour un drone stationnaire, mauvais pour un
+- **Choisir la case suivante, pas une branche** : bien pour un drone manœuvrant, mauvais pour un
   sonar latéral, dont l'image demande des lignes droites. La longueur de branche tirée du drone et
   de son capteur couvre les deux cas.
 - **La colonie de fourmis + Boids du glossaire** : gardée pour plus tard. La séparation de Boids

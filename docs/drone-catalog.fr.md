@@ -222,7 +222,7 @@ petit drone se manipule plus vite qu'une torpille de deux tonnes soulevée par u
 
 Les valeurs ci-dessus sont celles de la torpille `side-scan-drone`. Le petit drone à 4
 propulseurs `hovering-drone` (#196) s'inspire du **Girona 1000** (CIRS, Université de Gérone),
-un drone qui fait du vol stationnaire, avec 4 propulseurs dans sa version de base (2 verticaux,
+un drone manœuvrant (il peut tenir sa position, voir le glossaire), avec 4 propulseurs dans sa version de base (2 verticaux,
 2 horizontaux). Les valeurs absentes de sa fiche viennent du **Girona 500**, le même drone prévu
 pour 500 m, et sont marquées comme hypothèses.
 
@@ -230,7 +230,7 @@ pour 500 m, et sont marquées comme hypothèses.
 |---|---|
 | 4 propulseurs, profondeur max 1 000 m, autonomie 6 h (fiche : « plus de 6 h ») | Girona 1000, [fiche CIRS](https://cirs.udg.edu/infrastructure/robots/girona-1000-auv/) |
 | Vitesse de croisière 1,0 m/s | **Hypothèse** reprise du Girona 500 : 0 à 2 nœuds ([Ocean Science Technology](https://www.oceansciencetechnology.com/company/iqua-robotics/girona-500/) ; Ribas et al., IEEE/ASME Transactions on Mechatronics, 2012) |
-| Virage 30 °/s | **Hypothèse** : non publié ; un drone en vol stationnaire tourne sur place avec ses deux propulseurs horizontaux |
+| Virage 30 °/s | **Hypothèse** : non publié ; un drone manœuvrant tourne sur place avec ses deux propulseurs horizontaux |
 | Plongée et remontée 0,5 m/s | **Hypothèse** : non publiées pour le Girona 500 ni pour le 1000 |
 | Altitude de travail 10 m | **Hypothèse** : assez près du fond pour un sonar imageur qui regarde devant et vers le bas |
 | Mise à l'eau 60 s, récupération 5 min | **Hypothèse** : environ 140 kg, levé par une petite grue, bien plus vite qu'une torpille de deux tonnes |

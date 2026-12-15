@@ -1,0 +1,84 @@
+package fr.gakkel.swarmsimulator.swarmserver.scoring;
+
+import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
+import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
+import fr.gakkel.swarmsimulator.swarmserver.domain.LossRiskLevel;
+import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
+import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
+import fr.gakkel.swarmsimulator.swarmserver.evaluation.CatalogFleets;
+import fr.gakkel.swarmsimulator.swarmserver.evaluation.FleetsToTry;
+import fr.gakkel.swarmsimulator.swarmserver.evaluation.RatedFleet;
+import fr.gakkel.swarmsimulator.swarmserver.evaluation.ScenarioSet;
+import org.junit.jupiter.api.Test;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class FleetOptimizerTest {
+
+    /** A shallow seabed and 1.5 hours with a loss risk: short runs whose results differ. */
+    private static final Mission MISSION = new Mission(new SearchArea(1000, 1000), 115,
+            LossRiskLevel.HIGH, Optional.of(new DropPoint(500, 500)),
+            Optional.of(Duration.ofMinutes(90)));
+    private static final DroneCarrierSpecification CARRIER =
+            new DroneCarrierSpecification("swarm-carrier", 20, 1, 1);
+
+    /** 2 and 3 side-scan drones, each with Boids and two lawnmowers: 6 fleets. */
+    private static final FleetsToTry FLEETS = new CatalogFleets(
+            new DroneCatalog(List.of(TestDrones.scoringDetectionDrone()), List.of(CARRIER)),
+            CARRIER, List.of(2, 3), BoidsConfig.builder().build());
+
+    private static OptimizerResult optimize(long masterSeed) {
+        return new FleetOptimizer(new ParallelScoring(4)).optimize(FLEETS, MISSION,
+                ScenarioSet.draw(MISSION, 6, masterSeed), 50);
+    }
+
+    @Test
+    void optimize_ratesEveryFleetInTheOrderTried() {
+        OptimizerResult result = optimize(42L);
+
+        assertThat(result.ratedFleets()).extracting(RatedFleet::fleet)
+                .containsExactlyElementsOf(FLEETS.fleets());
+        assertThat(result.ratedFleets()).allSatisfy(rated ->
+                assertThat(rated.score().scenarioCount()).isEqualTo(6));
+    }
+
+    @Test
+    void optimize_sameMasterSeedTwice_givesTheSameProposedFleetsAndScores() {
+        // The whole run of the optimizer can be replayed (ADR-0010).
+        assertThat(optimize(42L)).isEqualTo(optimize(42L));
+    }
+
+    @Test
+    void optimize_fleetNotPossible_isRatedWithoutStoppingTheOthers() {
+        // 10 drones need 10 x 20 min of recovery: more than the 1.5 hours of the mission.
+        FleetConfiguration tooManyDrones = FleetConfiguration.ofOneModel(
+                TestDrones.scoringDetectionDrone(), 10,
+                FLEETS.fleets().getFirst().searchPattern()).withDroneCarrier(CARRIER);
+        FleetsToTry fleets = () -> List.of(tooManyDrones, FLEETS.fleets().getFirst());
+
+        OptimizerResult result = new FleetOptimizer(new ParallelScoring(2)).optimize(fleets,
+                MISSION, ScenarioSet.draw(MISSION, 4, 42L), 50);
+
+        assertThat(result.ratedFleets().getFirst().score().successPercent()).isZero();
+        assertThat(result.ratedFleets()).hasSize(2);
+    }
+
+    @Test
+    void optimize_reportsEachRatedFleetOnce() {
+        List<RatedFleet> reported = new ArrayList<>();
+
+        OptimizerResult result = new FleetOptimizer(new ParallelScoring(2)).optimize(FLEETS,
+                MISSION, ScenarioSet.draw(MISSION, 2, 42L), 50, reported::add);
+
+        assertThat(reported).isEqualTo(result.ratedFleets());
+    }
+}

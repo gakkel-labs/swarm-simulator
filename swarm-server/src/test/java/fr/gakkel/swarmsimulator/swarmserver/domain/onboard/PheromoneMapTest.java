@@ -88,6 +88,14 @@ class PheromoneMapTest {
     }
 
     @Test
+    void markSegment_twoSegmentsThatFollow_markTheCellsAtTheJointOnce() {
+        map.markSegment(point(100, 0), point(100, 105), SIDE_SCAN, 0);
+        map.markSegment(point(100, 105), point(100, 200), SIDE_SCAN, 0);
+
+        assertThat(map.levelAt(point(125, 105), 0)).isCloseTo(1, within(1e-6));
+    }
+
+    @Test
     void meanLevelSeenAlong_legAlreadyMarked_isOne() {
         markLegNorth(0);
 

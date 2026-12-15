@@ -155,6 +155,20 @@ class AntColonySearchPatternTest {
     }
 
     @Test
+    void steer_searchAreaShorterThanALeg_stillGoesSomewhere() {
+        AntColonySearchPattern antColony = new AntColonySearchPattern(CELL_METERS, BAND, 300,
+                HALF_LIFE, MESSAGE_INTERVAL, new Random(1));
+        SearchArea small = new SearchArea(250, 250);
+        Vector3D middle = at(125, 125);
+        DroneKnowledge atTheMiddle = new DroneKnowledge(FIRST_OF_TWO, new Motion(middle, NORTH),
+                List.of(), small, 100, List.of(), Optional.empty(), 0, List.of());
+
+        Vector3D wish = antColony.steer(atTheMiddle).add(NORTH);
+
+        assertThat(wish.magnitude()).isGreaterThan(1);
+    }
+
+    @Test
     void steer_sameSeedAndSameKnowledge_givesTheSameForces() {
         AntColonySearchPattern first = pattern(7);
         AntColonySearchPattern second = pattern(7);

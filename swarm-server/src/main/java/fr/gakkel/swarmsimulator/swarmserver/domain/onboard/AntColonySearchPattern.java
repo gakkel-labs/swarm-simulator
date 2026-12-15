@@ -172,7 +172,8 @@ public final class AntColonySearchPattern implements SearchPattern {
     }
 
     // Draws the end of the next leg among the headings that stay in the search area, more likely
-    // where the marks are low. The middle of the search area when none stays in it.
+    // where the marks are low. When no whole leg fits (a search area smaller than a leg), goes as
+    // far as it can, to the side of the search area farthest away.
     private Vector3D nextLegEnd(PheromoneMap map, Vector3D position, double legMeters,
                                 SearchArea searchArea, double now) {
         Vector3D[] ends = new Vector3D[HEADING_COUNT];
@@ -196,8 +197,7 @@ public final class AntColonySearchPattern implements SearchPattern {
             }
         }
         if (totalWeight == 0) {
-            return new Vector3D(searchArea.widthEastMeters() / 2, 0,
-                    searchArea.lengthNorthMeters() / 2);
+            return farthestSide(position, searchArea);
         }
         double draw = headingRandom.nextDouble() * totalWeight;
         Vector3D chosen = null;
@@ -211,6 +211,21 @@ public final class AntColonySearchPattern implements SearchPattern {
             }
         }
         return chosen;
+    }
+
+    private static Vector3D farthestSide(Vector3D position, SearchArea searchArea) {
+        double bestAngle = 0;
+        double bestDistance = -1;
+        for (int heading = 0; heading < HEADING_COUNT; heading++) {
+            double angle = 2 * Math.PI * heading / HEADING_COUNT;
+            double distance = distanceToTheSide(position, angle, searchArea);
+            if (distance > bestDistance) {
+                bestDistance = distance;
+                bestAngle = angle;
+            }
+        }
+        return new Vector3D(position.x() + bestDistance * StrictMath.cos(bestAngle), 0,
+                position.z() + bestDistance * StrictMath.sin(bestAngle));
     }
 
     // How far the drone can go from position at angle before it reaches a side of the search

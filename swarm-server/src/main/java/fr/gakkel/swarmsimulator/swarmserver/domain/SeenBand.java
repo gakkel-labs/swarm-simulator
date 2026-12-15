@@ -46,7 +46,8 @@ public record SeenBand(double innerMeters, double outerMeters) {
         double outer = Math.min(outerMeters, other.outerMeters);
         if (inner >= outer) {
             throw new IllegalArgumentException("the bands " + this + " and " + other
-                    + " have no common part: choose the band by hand");
+                    + " have no common part: these drone models cannot search together in an ant"
+                    + " colony");
         }
         return new SeenBand(inner, outer);
     }

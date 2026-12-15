@@ -19,7 +19,7 @@ Deux faits pèsent sur le choix :
 - **Les drones se parlent très peu sous l'eau.** Des essais de recherche ont utilisé des messages
   acoustiques à environ 10 à 100 bits par seconde, avec des pertes (ADR-0019). Le catalogue de
   drones prévoit déjà un modem acoustique qui envoie la position du drone.
-- **Les travaux sur les « phéromones numériques » gardent une carte par engin.** Les engins
+- **Les travaux sur les « phéromones numériques » gardent une carte par drone.** Les drones
   échangent de courts messages pour la remplir
   ([un modèle pour drones aériens](https://arxiv.org/pdf/2210.06684)). Sous l'eau, on choisit ce
   genre de coordination indirecte justement parce que l'acoustique a peu de débit

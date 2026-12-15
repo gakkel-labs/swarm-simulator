@@ -89,8 +89,9 @@ final class PheromoneMap {
         return level * StrictMath.pow(0.5, ageSeconds / halfLifeSeconds);
     }
 
-    // The cells whose middle is beside the segment (not before its start nor after its end), at
-    // a distance from it inside the band. A segment of no length sees nothing.
+    // The cells whose middle is beside the segment (from its start, up to but not at its end), at
+    // a distance from it inside the band. The end is left out, so two segments that follow each
+    // other mark a cell once. A segment of no length sees nothing.
     private void forEachCellSeen(Vector3D from, Vector3D to, SeenBand band, IntConsumer action) {
         double eastStep = to.x() - from.x();
         double northStep = to.z() - from.z();
@@ -110,7 +111,7 @@ final class PheromoneMap {
                 double middleEast = (column + 0.5) * cellMeters;
                 double along = ((middleEast - from.x()) * eastStep
                         + (middleNorth - from.z()) * northStep) / lengthSquared;
-                if (along < 0 || along > 1) {
+                if (along < 0 || along >= 1) {
                     continue;
                 }
                 double distance = StrictMath.hypot(middleEast - (from.x() + along * eastStep),

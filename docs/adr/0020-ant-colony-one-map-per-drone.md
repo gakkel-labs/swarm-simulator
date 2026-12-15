@@ -19,7 +19,7 @@ Two facts weigh on the choice:
 - **Drones talk very little under water.** Research trials used acoustic messages at about 10 to
   100 bit/s, with losses (ADR-0019). The drone catalog already plans an acoustic modem that sends
   the position of the drone.
-- **The work on "digital pheromones" for drones keeps one map per vehicle.** The vehicles swap
+- **The work on "digital pheromones" for drones keeps one map per drone.** The drones swap
   short messages to fill it
   ([a UAV pheromone model](https://arxiv.org/pdf/2210.06684)). Under water, this kind of indirect
   coordination is chosen precisely because acoustic links have little bandwidth

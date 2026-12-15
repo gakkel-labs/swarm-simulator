@@ -79,6 +79,22 @@ public record ScoringSettings(
     }
 
     static ScoringSettings load(Map<String, String> env, Properties props) {
+        Mission mission = readMission(env, props);
+        String droneCarrier = readDroneCarrierModel(env, props);
+        List<RequestedDrones> fleet = Settings.parseFleet(
+                required(env, props, "SWARM_SCORING_FLEET", "swarm.scoring.fleet"),
+                "SWARM_SCORING_FLEET / swarm.scoring.fleet");
+        int simulationCount = readSimulationCount(env, props);
+        String droneCatalog = readDroneCatalogLocation(env, props);
+        SearchPatternName searchPattern = readSearchPattern(env, props);
+        return new ScoringSettings(mission, droneCarrier, fleet, searchPattern,
+                Settings.resolveBoids(env, props),
+                readLineSpacing(env, props, searchPattern), simulationCount, droneCatalog,
+                Settings.resolveSeed(env, props));
+    }
+
+    /** The mission of a scoring, also the mission of the optimizer (#83). */
+    static Mission readMission(Map<String, String> env, Properties props) {
         SearchArea searchArea = new SearchArea(
                 requiredDouble(env, props, "SWARM_SCORING_SEARCH_AREA_WIDTH",
                         "swarm.scoring.search-area.width"),
@@ -87,28 +103,28 @@ public record ScoringSettings(
         requireComputableCoverage(searchArea);
         double seabedDepth = requiredDouble(env, props, "SWARM_SCORING_SEABED_DEPTH",
                 "swarm.scoring.seabed.depth");
-        Mission mission = new Mission(searchArea, seabedDepth,
+        return new Mission(searchArea, seabedDepth,
                 Settings.resolveLossRisk(env, props),
                 Optional.of(readDropPoint(env, props, searchArea)),
                 Optional.of(readLimitTime(env, props)),
                 readCoverageGoals(env, props),
                 readNoWreckShare(env, props));
-        String droneCarrier = required(env, props, "SWARM_SCORING_DRONE_CARRIER",
-                "swarm.scoring.drone-carrier");
-        List<RequestedDrones> fleet = Settings.parseFleet(
-                required(env, props, "SWARM_SCORING_FLEET", "swarm.scoring.fleet"),
-                "SWARM_SCORING_FLEET / swarm.scoring.fleet");
-        int simulationCount = Settings.intValue(env, props, "SWARM_SCORING_SIMULATION_COUNT",
+    }
+
+    static String readDroneCarrierModel(Map<String, String> env, Properties props) {
+        return required(env, props, "SWARM_SCORING_DRONE_CARRIER", "swarm.scoring.drone-carrier");
+    }
+
+    static int readSimulationCount(Map<String, String> env, Properties props) {
+        return Settings.intValue(env, props, "SWARM_SCORING_SIMULATION_COUNT",
                 "swarm.scoring.simulation-count", DEFAULT_SIMULATION_COUNT);
+    }
+
+    static String readDroneCatalogLocation(Map<String, String> env, Properties props) {
         refuseRemovedScoringCatalogKey(env, props);
         // The same catalog as the demo (#204).
-        String droneCatalog = Settings.raw(env, props, "SWARM_DRONE_CATALOG",
-                "swarm.drone-catalog").orElse(Settings.DEFAULT_DRONE_CATALOG);
-        SearchPatternName searchPattern = readSearchPattern(env, props);
-        return new ScoringSettings(mission, droneCarrier, fleet, searchPattern,
-                Settings.resolveBoids(env, props),
-                readLineSpacing(env, props, searchPattern), simulationCount, droneCatalog,
-                Settings.resolveSeed(env, props));
+        return Settings.raw(env, props, "SWARM_DRONE_CATALOG", "swarm.drone-catalog")
+                .orElse(Settings.DEFAULT_DRONE_CATALOG);
     }
 
     /**

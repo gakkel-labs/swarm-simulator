@@ -1,11 +1,8 @@
 package fr.gakkel.swarmsimulator.swarmserver.config;
 
-import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
-import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
@@ -82,21 +79,5 @@ class OptimizerSettingsTest {
         assertThatThrownBy(() -> load(env))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("SWARM_OPTIMIZER_SUCCESS_THRESHOLD_PERCENT");
-    }
-
-    @Test
-    void fleetsToTry_buildsTheFleetsFromTheCatalogWithItsDroneCarrier() {
-        Map<String, String> env = requiredKeys();
-        env.put("SWARM_OPTIMIZER_DRONE_COUNTS", "5");
-        DroneCatalog catalog = JsonDroneCatalogRepository
-                .fromLocation(Settings.DEFAULT_DRONE_CATALOG).load();
-
-        List<FleetConfiguration> fleets = load(env).fleetsToTry(catalog).fleets();
-
-        // side-scan-drone: Boids and two lawnmowers; hovering-drone: Boids and one lawnmower.
-        assertThat(fleets).hasSize(5).allSatisfy(fleet -> {
-            assertThat(fleet.droneCount()).isEqualTo(5);
-            assertThat(fleet.droneCarrier()).contains(catalog.droneCarrier("swarm-carrier"));
-        });
     }
 }

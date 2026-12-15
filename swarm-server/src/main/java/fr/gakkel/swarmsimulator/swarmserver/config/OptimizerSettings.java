@@ -1,10 +1,7 @@
 package fr.gakkel.swarmsimulator.swarmserver.config;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
-import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
-import fr.gakkel.swarmsimulator.swarmserver.evaluation.CatalogFleets;
-import fr.gakkel.swarmsimulator.swarmserver.evaluation.FleetsToTry;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -72,17 +69,6 @@ public record OptimizerSettings(
                 ScoringSettings.readSimulationCount(env, props),
                 ScoringSettings.readDroneCatalogLocation(env, props),
                 Settings.resolveSeed(env, props));
-    }
-
-    /**
-     * The fleets to try, built from {@code catalog}.
-     *
-     * @throws fr.gakkel.swarmsimulator.swarmserver.domain.UnknownDroneCarrierModelException when
-     *         the drone carrier is missing from {@code catalog}
-     */
-    public FleetsToTry fleetsToTry(DroneCatalog catalog) {
-        return new CatalogFleets(catalog, catalog.droneCarrier(droneCarrierModel), droneCounts,
-                boids);
     }
 
     private static List<Integer> readDroneCounts(Map<String, String> env, Properties props) {

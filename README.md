@@ -344,7 +344,8 @@ SWARM_SCORING_SEARCH_AREA_WIDTH=4000 SWARM_SCORING_SEARCH_AREA_LENGTH=4000 SWARM
 | `SWARM_OPTIMIZER_SEARCH_PATTERNS` | `swarm.optimizer.search-patterns` | `boids,lawnmower` | The search patterns to try, for example `lawnmower` only |
 | `SWARM_OPTIMIZER_LINE_SPACINGS` | `swarm.optimizer.line-spacings` | computed from each sonar | For some drone models, the only lawnmower line spacings to try: `model=spacing;spacing`, models separated by `\|`, for example `side-scan-drone=35,85;35;40,70 \| hovering-drone=100` (`35,85` = pairs, `35` = regular lines) |
 
-Every fleet is scored on the same scenarios, and the command logs one line per fleet. Among the
+Every fleet is scored on the same scenarios, and the command logs one line per fleet. In a terminal, a progress bar
+below counts the simulations of all the fleets and shows the fleet being scored. Among the
 fleets that reach the threshold, it proposes **the safest** (best success probability), **the
 fastest** (shortest estimated time) and **the most economical** (fewest hours of drones in the
 water). On a tie, the fleet that loses fewer drones. The fastest and the most economical fleets

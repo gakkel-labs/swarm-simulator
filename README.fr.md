@@ -352,7 +352,8 @@ SWARM_SCORING_SEARCH_AREA_WIDTH=4000 SWARM_SCORING_SEARCH_AREA_LENGTH=4000 SWARM
 | `SWARM_OPTIMIZER_LINE_SPACINGS` | `swarm.optimizer.line-spacings` | calculés depuis chaque sonar | Pour certains modèles de drone, les seuls écarts de tondeuse à essayer : `modèle=écart;écart`, modèles séparés par `\|`, par exemple `side-scan-drone=35,85;35;40,70 \| hovering-drone=100` (`35,85` = paires, `35` = lignes régulières) |
 | `SWARM_OPTIMIZER_SUCCESS_THRESHOLD_PERCENT` | `swarm.optimizer.success-threshold-percent` | `80` | La plus petite probabilité de réussite acceptée : les flottes en dessous ne sont pas proposées |
 
-Toutes les flottes sont notées sur les mêmes scénarios, et la commande écrit une ligne par flotte.
+Toutes les flottes sont notées sur les mêmes scénarios, et la commande écrit une ligne par flotte. Dans un terminal, une barre
+de progression en dessous compte les simulations de toutes les flottes et montre la flotte en cours.
 Parmi les flottes qui atteignent le seuil, elle propose **la plus sûre** (meilleure probabilité de
 réussite), **la plus rapide** (temps estimé le plus court) et **la plus économe** (le moins
 d'heures de drones dans l'eau). À égalité, celle qui perd le moins de drones. La plus rapide et la

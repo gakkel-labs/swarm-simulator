@@ -17,10 +17,13 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class FleetOptimizerTest {
 
@@ -80,5 +83,83 @@ class FleetOptimizerTest {
                 MISSION, ScenarioSet.draw(MISSION, 2, 42L), 50, reported::add);
 
         assertThat(reported).isEqualTo(result.ratedFleets());
+    }
+
+    @Test
+    void optimize_reportsEachFleetBeforeItsSimulationsAndCountsTheSimulationsOfAllFleets() {
+        List<String> events = Collections.synchronizedList(new ArrayList<>());
+        AtomicInteger mostSimulationsDone = new AtomicInteger();
+        OptimizerProgress progress = new OptimizerProgress() {
+            @Override
+            public void fleetStarted(int fleetNumber, int fleetCount, FleetConfiguration fleet) {
+                events.add("started " + fleetNumber + "/" + fleetCount);
+            }
+
+            @Override
+            public void simulationsDone(int doneSoFar, int simulationCount) {
+                mostSimulationsDone.accumulateAndGet(doneSoFar, Math::max);
+                assertThat(simulationCount).isEqualTo(12);
+            }
+
+            @Override
+            public void fleetRated(int fleetNumber, RatedFleet rated) {
+                events.add("rated " + fleetNumber);
+            }
+        };
+
+        new FleetOptimizer(new ParallelScoring(2)).optimize(FLEETS, MISSION,
+                ScenarioSet.draw(MISSION, 2, 42L), 50, progress);
+
+        // 6 fleets x 2 scenarios: the count goes on from one fleet to the next.
+        assertThat(mostSimulationsDone).hasValue(12);
+        assertThat(events).containsExactly("started 1/6", "rated 1", "started 2/6", "rated 2",
+                "started 3/6", "rated 3", "started 4/6", "rated 4", "started 5/6", "rated 5",
+                "started 6/6", "rated 6");
+    }
+
+    @Test
+    void optimize_progressFails_ratesEveryFleetAnyway() {
+        // Showing the progress must never cost a result: hours of simulations would be lost.
+        OptimizerProgress failingProgress = new OptimizerProgress() {
+            @Override
+            public void fleetStarted(int fleetNumber, int fleetCount, FleetConfiguration fleet) {
+                throw new IllegalStateException("no terminal");
+            }
+
+            @Override
+            public void fleetRated(int fleetNumber, RatedFleet rated) {
+                throw new IllegalStateException("no terminal");
+            }
+        };
+
+        OptimizerResult result = new FleetOptimizer(new ParallelScoring(2)).optimize(FLEETS,
+                MISSION, ScenarioSet.draw(MISSION, 2, 42L), 50, failingProgress);
+
+        assertThat(result.ratedFleets()).hasSize(6);
+    }
+
+    @Test
+    void optimize_fleetFails_tellsWhereItStoppedAndThrowsTheCause() {
+        // A demo-only drone model cannot be scored: the second fleet stops the optimizer.
+        FleetConfiguration demoFleet = FleetConfiguration.ofOneModel(
+                TestDrones.builder(TestDrones.DEMO_DETECTION_DRONE).demoOnly(true).build(), 2,
+                FLEETS.fleets().getFirst().searchPattern()).withDroneCarrier(CARRIER);
+        FleetConfiguration goodFleet = FLEETS.fleets().getFirst();
+        FleetsToTry fleets = () -> List.of(goodFleet, demoFleet, goodFleet);
+        List<String> stops = new ArrayList<>();
+        OptimizerProgress progress = new OptimizerProgress() {
+            @Override
+            public void stopped(int fleetNumber, int fleetCount, FleetConfiguration fleet,
+                                List<RatedFleet> ratedSoFar, RuntimeException cause) {
+                stops.add(fleetNumber + "/" + fleetCount + " " + (fleet == demoFleet) + " "
+                        + ratedSoFar.size() + " " + cause.getClass().getSimpleName());
+            }
+        };
+
+        assertThatThrownBy(() -> new FleetOptimizer(new ParallelScoring(2)).optimize(fleets,
+                MISSION, ScenarioSet.draw(MISSION, 2, 42L), 50, progress))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("live demo");
+        assertThat(stops).containsExactly("2/3 true 1 IllegalArgumentException");
     }
 }

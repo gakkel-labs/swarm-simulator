@@ -42,11 +42,11 @@ class ProgressDisplayTest {
         @Test
         void step_isShownAfterTheTime() {
             ProgressDisplay display = new ProgressDisplay(6000, System.out);
-            display.step("fleet 7/20 - 15 x side-scan-drone, Boids");
+            display.step("fleet 7/20 - 15 x hover");
 
             assertThat(display.render(2100, 52.3, 1)).isEqualTo(
                     "/ [#######.............] 2100/6000 ( 35 %) 52 s"
-                            + " | fleet 7/20 - 15 x side-scan-drone, Boids");
+                            + " | fleet 7/20 - 15 x hover");
         }
 
         @Test
@@ -56,7 +56,8 @@ class ProgressDisplayTest {
 
             String line = display.render(2100, 52.3, 1);
 
-            assertThat(line).hasSize(ProgressDisplay.MAX_LINE_LENGTH).endsWith("...");
+            // 79 characters: the line never wraps, even in a terminal of 80 columns.
+            assertThat(line).hasSize(79).endsWith("...");
         }
 
         @Test
@@ -84,7 +85,7 @@ class ProgressDisplayTest {
     }
 
     @Test
-    void finish_withoutStart_showsZeroSecondsAndNoRedraw() {
+    void finish_withoutStart_writesOneLineWithoutCarriageReturnForALogFile() {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         ProgressDisplay display =
                 new ProgressDisplay(2, new PrintStream(bytes, true, StandardCharsets.UTF_8));
@@ -92,7 +93,7 @@ class ProgressDisplayTest {
         display.finish();
 
         assertThat(bytes.toString(StandardCharsets.UTF_8))
-                .isEqualTo("\r| [....................] 0/2 (  0 %) 0 s" + System.lineSeparator());
+                .isEqualTo("| [....................] 0/2 (  0 %) 0 s" + System.lineSeparator());
     }
 
     @Test

@@ -115,4 +115,25 @@ class FleetOptimizerTest {
                 "started 3/6", "rated 3", "started 4/6", "rated 4", "started 5/6", "rated 5",
                 "started 6/6", "rated 6");
     }
+
+    @Test
+    void optimize_progressFails_ratesEveryFleetAnyway() {
+        // Showing the progress must never cost a result: hours of simulations would be lost.
+        OptimizerProgress failingProgress = new OptimizerProgress() {
+            @Override
+            public void fleetStarted(int fleetNumber, int fleetCount, FleetConfiguration fleet) {
+                throw new IllegalStateException("no terminal");
+            }
+
+            @Override
+            public void fleetRated(int fleetNumber, RatedFleet rated) {
+                throw new IllegalStateException("no terminal");
+            }
+        };
+
+        OptimizerResult result = new FleetOptimizer(new ParallelScoring(2)).optimize(FLEETS,
+                MISSION, ScenarioSet.draw(MISSION, 2, 42L), 50, failingProgress);
+
+        assertThat(result.ratedFleets()).hasSize(6);
+    }
 }

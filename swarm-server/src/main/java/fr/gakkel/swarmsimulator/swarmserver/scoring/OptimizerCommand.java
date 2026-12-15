@@ -59,8 +59,9 @@ public final class OptimizerCommand {
 
         long startNanos = System.nanoTime();
         // One bar for all the simulations of all the fleets, with the fleet being scored (#231).
+        // At least 1: with no fleet, the optimizer itself says so, more clearly than the bar.
         ProgressDisplay progress =
-                new ProgressDisplay(fleetCount * scenarioSet.size(), System.out);
+                new ProgressDisplay(Math.max(1, fleetCount * scenarioSet.size()), System.out);
         // The line is redrawn only in a terminal: a log file gets the last line once.
         if (System.console() != null) {
             progress.start();

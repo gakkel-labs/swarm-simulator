@@ -8,6 +8,9 @@ import fr.gakkel.swarmsimulator.swarmserver.evaluation.RatedFleet;
 import fr.gakkel.swarmsimulator.swarmserver.evaluation.ScenarioSet;
 import fr.gakkel.swarmsimulator.swarmserver.evaluation.Scoring;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -23,6 +26,8 @@ import java.util.function.Consumer;
  * (ADR-0010).
  */
 public final class FleetOptimizer {
+
+    private static final Logger LOG = LoggerFactory.getLogger(FleetOptimizer.class);
 
     private final ParallelScoring parallelScoring;
 
@@ -72,15 +77,24 @@ public final class FleetOptimizer {
             int fleetNumber = ratedFleets.size() + 1;
             // The simulations of the fleets before this one: the count goes on from there.
             int doneBefore = ratedFleets.size() * scenarioSet.size();
-            progress.fleetStarted(fleetNumber, fleets.size(), fleet);
+            showProgress(() -> progress.fleetStarted(fleetNumber, fleets.size(), fleet));
             Scoring scoring = new Scoring(fleet, mission, scenarioSet);
             RatedFleet rated = RatedFleet.of(fleet, mission, parallelScoring.simulate(scoring,
                     doneInFleet -> progress.simulationsDone(doneBefore + doneInFleet,
                             simulationCount)));
             ratedFleets.add(rated);
-            progress.fleetRated(fleetNumber, rated);
+            showProgress(() -> progress.fleetRated(fleetNumber, rated));
         }
         return new OptimizerResult(ratedFleets,
                 ProposedFleets.choose(ratedFleets, successThresholdPercent));
+    }
+
+    // Showing the progress must never cost a result, as in ParallelScoring.
+    private static void showProgress(Runnable showing) {
+        try {
+            showing.run();
+        } catch (RuntimeException progressError) {
+            LOG.warn("Progress of the optimizer not shown: {}", progressError.toString());
+        }
     }
 }

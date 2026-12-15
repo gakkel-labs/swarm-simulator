@@ -20,8 +20,11 @@ final class ProgressDisplay {
     private static final String SPINNER = "|/-\\";
     private static final int BAR_CELLS = 20;
     private static final long REFRESH_MILLISECONDS = 250;
-    /** The longest line: longer, it would wrap in a narrow terminal and not be redrawn in place. */
-    static final int MAX_LINE_LENGTH = 100;
+    /**
+     * The longest line, one less than the 80 columns of a small terminal: longer, it would wrap
+     * and not be redrawn in place.
+     */
+    private static final int MAX_LINE_LENGTH = 79;
     private static final String CUT_MARK = "...";
 
     private final int simulationCount;
@@ -100,7 +103,12 @@ final class ProgressDisplay {
             Thread.currentThread().interrupt();
         }
         synchronized (this) {
-            redraw();
+            if (started) {
+                redraw();
+            } else {
+                // Out of a terminal: one plain line, with no carriage return in the log file.
+                out.print(render(doneCount.get(), (System.nanoTime() - startNanos) / 1e9, frame));
+            }
             out.println();
             started = false;
             shownLength = 0;

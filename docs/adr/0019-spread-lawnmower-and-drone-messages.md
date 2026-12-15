@@ -62,6 +62,14 @@ the default list: it makes each run half as long again.
 - The lawnmower alone stays the reference with no communication: the optimizer tells whether the
   messages are worth it.
 
+## First results (2026-12-15)
+Optimizer, 4 x 4 km, 12 h, seed 42, 300 scenarios, side-scan and hovering drones, 10 and 20 of
+each. With the highest loss risk (`extreme`), a mission loses only 0.2 to 0.4 drone on average.
+The spread lawnmower and the lawnmower then stay inside each other's margin of error: for example
+86.0 % against 83.0 % (10 side-scan drones, pairs), 84.3 % against 88.7 % (10 side-scan drones,
+lines every 35 m), 93.7 % against 92.0 % (20 hovering drones). No gain can be seen yet: it needs
+missions where drones are really lost, or much longer ones. This was expected.
+
 ## Alternatives considered
 - **Fixed blocks and take-over of a silent block (#158)**: closed, a hand-written rule.
 - **Each drone counts the drones still there and takes its share by rank**: simpler, no message

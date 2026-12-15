@@ -67,6 +67,15 @@ dans la liste par défaut : il allonge chaque lancement de moitié.
 - La tondeuse seule reste la référence sans communication : l'optimiseur dit si les messages en
   valent la peine.
 
+## Premiers résultats (2026-12-15)
+Optimiseur, 4 × 4 km, 12 h, graine 42, 300 scénarios, drones à sonar latéral et stationnaires, 10
+et 20 de chaque. Avec le risque de perte le plus élevé (`extreme`), une mission ne perd que 0,2 à
+0,4 drone en moyenne. La tondeuse auto-répartie et la tondeuse restent alors dans la marge d'erreur
+l'une de l'autre : par exemple 86,0 % contre 83,0 % (10 drones à sonar latéral, paires), 84,3 %
+contre 88,7 % (10 drones à sonar latéral, lignes tous les 35 m), 93,7 % contre 92,0 % (20 drones
+stationnaires). Aucun gain n'est encore visible : il faut des missions où des drones sont vraiment
+perdus, ou beaucoup plus longues. C'était attendu.
+
 ## Alternatives envisagées
 - **Blocs fixes et reprise d'un bloc silencieux (#158)** : fermée, une règle écrite à la main.
 - **Chaque drone compte les drones encore là et prend sa part selon son rang** : plus simple, sans

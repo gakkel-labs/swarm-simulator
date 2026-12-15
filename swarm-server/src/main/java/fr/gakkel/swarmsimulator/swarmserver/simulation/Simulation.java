@@ -26,6 +26,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Target;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.AntColonySearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.BoidsSearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneIdentity;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneKnowledge;
@@ -211,6 +212,10 @@ public final class Simulation {
             case SearchPatternSettings.SpreadLawnmower spread ->
                     new SpreadLawnmowerSearchPattern(spread.lineSpacing(),
                             spread.silenceBeforeForgetting());
+            case SearchPatternSettings.AntColony antColony ->
+                    new AntColonySearchPattern(antColony.cellMeters(), antColony.seenBand(),
+                            antColony.minimumLegMeters(), antColony.halfLife(),
+                            antColony.messageInterval(), searchPatternRandom);
         };
         Simulation simulation = new Simulation(world, searchPattern,
                 new Random(masterSeed ^ RESPAWN_SEED_SALT), lossRisk,

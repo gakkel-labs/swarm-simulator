@@ -1,8 +1,12 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 
+import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings.AntColony;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings.Lawnmower;
+import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -36,5 +40,49 @@ class SearchPatternSettingsTest {
 
         assertThat(Lawnmower.fittedTo(List.of(SIDE_SCAN, shortForwardSonar)))
                 .isEqualTo(new Lawnmower(new LineSpacing(35, 60)));
+    }
+
+    @Test
+    void antColonyFittedTo_sideScanSonar_marksBesideTheGapAndGoesStraight() {
+        AntColony antColony = AntColony.fittedTo(List.of(SIDE_SCAN));
+
+        assertThat(antColony).isEqualTo(new AntColony(20, new SeenBand(15, 35),
+                AntColony.SIDE_SCAN_MINIMUM_LEG_METERS, AntColony.DEFAULT_HALF_LIFE,
+                AntColony.DEFAULT_MESSAGE_INTERVAL));
+    }
+
+    @Test
+    void antColonyFittedTo_forwardSonar_needsNoMinimumLeg() {
+        AntColony antColony = AntColony.fittedTo(List.of(FORWARD_SONAR));
+
+        assertThat(antColony.seenBand().innerMeters()).isZero();
+        assertThat(antColony.cellMeters())
+                .isCloseTo(antColony.seenBand().widthMeters(), within(1e-9));
+        assertThat(antColony.minimumLegMeters()).isZero();
+    }
+
+    @Test
+    void antColonyFittedTo_bothSonars_keepsTheBandBothSeeAndTheLongestMinimumLeg() {
+        AntColony antColony = AntColony.fittedTo(List.of(FORWARD_SONAR, SIDE_SCAN));
+
+        assertThat(antColony.seenBand()).isEqualTo(new SeenBand(15, 35));
+        assertThat(antColony.minimumLegMeters())
+                .isEqualTo(AntColony.SIDE_SCAN_MINIMUM_LEG_METERS);
+    }
+
+    @Test
+    void antColony_cellNotPositive_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> new AntColony(0, new SeenBand(15, 35), 300,
+                Duration.ofHours(6), Duration.ofMinutes(2)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("cell");
+    }
+
+    @Test
+    void antColony_messageIntervalNotPositive_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> new AntColony(20, new SeenBand(15, 35), 300,
+                Duration.ofHours(6), Duration.ZERO))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("message");
     }
 }

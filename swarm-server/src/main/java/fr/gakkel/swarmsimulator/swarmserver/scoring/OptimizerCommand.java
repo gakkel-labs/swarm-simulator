@@ -161,6 +161,7 @@ public final class OptimizerCommand {
                     + describe(lawnmower.lineSpacing());
             case SearchPatternSettings.SpreadLawnmower spread -> "spread lawnmower, "
                     + describe(spread.lineSpacing());
+            case SearchPatternSettings.AntColony antColony -> "ant colony";
         };
     }
 

@@ -12,6 +12,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -60,6 +61,96 @@ class CatalogFleetsTest {
                 fleet(HOVERING, 5, defaultLawnmower(HOVERING, 5)),
                 fleet(HOVERING, 10, boids),
                 fleet(HOVERING, 10, defaultLawnmower(HOVERING, 10)));
+    }
+
+    @Test
+    void fleets_lawnmowerOnly_triesNoBoids() {
+        List<FleetConfiguration> fleets = new CatalogFleets(CATALOG, CARRIER, List.of(5),
+                SearchPatternsToTry.lawnmowerOnly()).fleets();
+
+        assertThat(fleets).hasSize(3).allSatisfy(fleet -> assertThat(fleet.searchPattern())
+                .isInstanceOf(SearchPatternSettings.Lawnmower.class));
+    }
+
+    @Test
+    void fleets_boidsOnly_triesNoLawnmower() {
+        List<FleetConfiguration> fleets = new CatalogFleets(CATALOG, CARRIER, List.of(5),
+                SearchPatternsToTry.boidsOnly(BOIDS)).fleets();
+
+        assertThat(fleets).containsExactly(
+                fleet(SIDE_SCAN, 5, new SearchPatternSettings.Boids(BOIDS)),
+                fleet(HOVERING, 5, new SearchPatternSettings.Boids(BOIDS)));
+    }
+
+    @Test
+    void fleets_lineSpacingsOfAModel_replaceTheComputedOnesOfThisModelOnly() {
+        LineSpacing pairs = new LineSpacing(40, 70);
+        LineSpacing regular = LineSpacing.regular(30);
+        SearchPatternsToTry patterns = new SearchPatternsToTry(Optional.empty(), true,
+                Map.of(SIDE_SCAN.model(), List.of(pairs, regular)));
+
+        List<FleetConfiguration> fleets =
+                new CatalogFleets(CATALOG, CARRIER, List.of(5), patterns).fleets();
+
+        // A spacing that leaves gaps is allowed: the score shows it.
+        assertThat(fleets).containsExactly(
+                fleet(SIDE_SCAN, 5, new SearchPatternSettings.Lawnmower(pairs)),
+                fleet(SIDE_SCAN, 5, new SearchPatternSettings.Lawnmower(regular)),
+                fleet(HOVERING, 5, defaultLawnmower(HOVERING, 5)));
+    }
+
+    @Test
+    void create_lineSpacingsOfAnUnknownModel_throwsNamingTheModels() {
+        SearchPatternsToTry patterns = new SearchPatternsToTry(Optional.empty(), true,
+                Map.of("side-scan", List.of(LineSpacing.regular(30))));
+
+        assertThatThrownBy(() -> new CatalogFleets(CATALOG, CARRIER, List.of(5), patterns))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("'side-scan'")
+                .hasMessageContaining(SIDE_SCAN.model());
+    }
+
+    @Test
+    void create_lineSpacingsOfADemoOnlyModel_throwsSayingItIsLeftOut() {
+        SearchPatternsToTry patterns = new SearchPatternsToTry(Optional.empty(), true,
+                Map.of(DEMO_DRONE.model(), List.of(LineSpacing.regular(30))));
+
+        assertThatThrownBy(() -> new CatalogFleets(CATALOG, CARRIER, List.of(5), patterns))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("'demo-side-scan-drone'")
+                .hasMessageContaining("live demo");
+    }
+
+    @Test
+    void searchPatternsToTry_sameSpacingTwiceForAModel_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> new SearchPatternsToTry(Optional.empty(), true,
+                Map.of(SIDE_SCAN.model(),
+                        List.of(LineSpacing.regular(35), new LineSpacing(35, 35)))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("twice");
+    }
+
+    @Test
+    void searchPatternsToTry_lineSpacingsWithoutTheLawnmower_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> new SearchPatternsToTry(Optional.of(BOIDS), false,
+                Map.of(SIDE_SCAN.model(), List.of(LineSpacing.regular(30)))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("lawnmower");
+    }
+
+    @Test
+    void searchPatternsToTry_modelWithNoLineSpacing_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> new SearchPatternsToTry(Optional.empty(), true,
+                Map.of(SIDE_SCAN.model(), List.of())))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining(SIDE_SCAN.model());
+    }
+
+    @Test
+    void searchPatternsToTry_none_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> new SearchPatternsToTry(Optional.empty(), false, Map.of()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("at least one search pattern");
     }
 
     @Test

@@ -330,7 +330,8 @@ The **optimizer** tries many fleets on the same mission and proposes three of th
 without `SWARM_SCORING_FLEET`: it builds the fleets itself from the drone catalog. Each fleet has
 one drone model (the demo-only models are left out), one of the drone counts below (never more
 than the drone carrier takes) and one search pattern: Boids, the lawnmower with lines in pairs,
-and, for a side-scan sonar, the lawnmower with regular lines that see the seabed twice.
+and, for a side-scan sonar, the lawnmower with regular lines that see the seabed twice (35 m).
+The search patterns and the line spacings to try can be chosen (table below).
 
 ```bash
 SWARM_SCORING_SEARCH_AREA_WIDTH=4000 SWARM_SCORING_SEARCH_AREA_LENGTH=4000 SWARM_SCORING_SEABED_DEPTH=1000 SWARM_SCORING_DROP_POINT=2000,2000 SWARM_SCORING_LIMIT_TIME_HOURS=12 SWARM_SCORING_DRONE_CARRIER=swarm-carrier mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.OptimizerCommand"
@@ -340,6 +341,8 @@ SWARM_SCORING_SEARCH_AREA_WIDTH=4000 SWARM_SCORING_SEARCH_AREA_LENGTH=4000 SWARM
 |----------|----------|---------|---------|
 | `SWARM_OPTIMIZER_DRONE_COUNTS` | `swarm.optimizer.drone-counts` | `5,10,15,20` | The numbers of drones to try |
 | `SWARM_OPTIMIZER_SUCCESS_THRESHOLD_PERCENT` | `swarm.optimizer.success-threshold-percent` | `80` | The lowest mission success probability accepted: fleets below it are not proposed |
+| `SWARM_OPTIMIZER_SEARCH_PATTERNS` | `swarm.optimizer.search-patterns` | `boids,lawnmower` | The search patterns to try, for example `lawnmower` only |
+| `SWARM_OPTIMIZER_LINE_SPACINGS` | `swarm.optimizer.line-spacings` | computed from each sonar | For some drone models, the only lawnmower line spacings to try: `model=spacing;spacing`, models separated by `\|`, for example `side-scan-drone=35,85;35;40,70 \| hovering-drone=100` (`35,85` = pairs, `35` = regular lines) |
 
 Every fleet is scored on the same scenarios, and the command logs one line per fleet. Among the
 fleets that reach the threshold, it proposes **the safest** (best success probability), **the

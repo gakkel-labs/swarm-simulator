@@ -22,11 +22,17 @@ in a few minutes. Later, the fleets to try will come from the database (Step 3).
   the drone carrier takes. Every search pattern: Boids; the lawnmower with the lines that fit the
   sensor (pairs 35 / 85 m for the side-scan sonar, ADR-0017); and, for a side-scan sonar, regular
   lines that see the seabed twice. Today: 2 models, 20 fleets.
-- **Regular lines that see the seabed twice.** In the AF447 search (Metron report, 2011), the
-  REMUS 6000 lines were 50 m closer than a range of about 650 m. Scaled to our sonar of 50 m per
-  side: about 46 m. On 2 x 2 km they find more than the pairs (97.0 % against 87.7 %); on
-  7 x 7 km the pairs win (38.7 % against 32.3 %). No spacing is the best everywhere, so both are
-  tried.
+- **Regular lines that see the seabed twice** (#227). One line every "range minus half the blind
+  gap": 50 - 15 = 35 m for our side-scan sonar. Each line then sees the gaps under its two
+  neighbours, and every point is seen by two lines. The AF447 search (Metron report, 2011) used
+  the same idea: REMUS 6000 lines 50 m closer than their range of about 650 m. A first version
+  scaled that rule to the range alone (about 46 m); it left a band of about 11 m on each side of
+  each line seen only once. No spacing is the best everywhere, so both are tried.
+- **Chosen by the operator** (#227). The search patterns to try (`swarm.optimizer.search-patterns`,
+  Boids and the lawnmower by default) and, for some drone models, the exact line spacings to try
+  (`swarm.optimizer.line-spacings`, for example `side-scan-drone=35,85;35;40,70`). A line
+  spacing is a test, not a fact about the drone: it is a setting of the run, not a field of the
+  drone catalog. A spacing that leaves gaps is allowed; the score shows it.
 - **Every fleet on the same scenarios**, scored one after the other; the simulations of one fleet
   run in parallel. The results keep the order of the fleets: the same master seed gives the same
   proposals.
@@ -61,11 +67,24 @@ On 4 x 4 km, 1000 m deep, 12 h, 300 scenarios, seed 42: 20 fleets in 133 s on 12
 − Mixed fleets make the number of fleets grow fast. They will need a quick first round on fewer
   scenarios, then 300 scenarios for the best ones only.
 
+Line spacings of the side-scan sonar, 300 scenarios, seed 42 (#227):
+
+| Search area | Drones | Pairs 35 / 85 m | Every 35 m | Boids |
+|---|---|---|---|---|
+| 2 x 2 km | 10 | 87.7 % in 5.8 h | 93.7 % in 6.1 h | 97.0 % in 9.2 h |
+| 4 x 4 km | 10 | 85.7 % in 9.7 h | 92.3 % in 12.0 h | 65.7 % |
+| 4 x 4 km | 15 | 87.0 % in 10.0 h | 92.7 % in 11.2 h | 80.7 % |
+| 7 x 7 km | 20 | 55.7 % | 48.0 % | 45.3 % |
+
+The lines every 35 m win when there is time to cover the search area twice, the pairs when time
+is short. On 7 x 7 km no fleet reaches 80 %: the optimizer proposes nothing (20 fleets in 236 s).
+
 ## Alternatives considered
 - **A smarter search** (genetic algorithm, hill climbing): not needed while every fleet can be
   tried in a few minutes.
 - **The safest fleet among those "not really different" from the best**: a better rule, kept for
   later; it needs a choice between those fleets that the operator has not made yet.
-- **Several line spacings as a setting**: not needed now, the two spacings above cover both cases.
+- **Line spacings in the drone catalog, under the sonar**: rejected (#227). The catalog holds the
+  facts about the equipment; a spacing is what the operator wants to try for one mission.
 - **The economical fleet by the number of drones**: rejected, 20 drones for 5 hours spend fewer
   hours in the water than 10 drones for 12 hours.

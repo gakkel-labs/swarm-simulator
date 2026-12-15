@@ -1,8 +1,10 @@
 package fr.gakkel.swarmsimulator.swarmserver.config;
 
+import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
@@ -59,6 +61,91 @@ class OptimizerSettingsTest {
 
         assertThat(settings.droneCounts()).containsExactly(4, 8);
         assertThat(settings.successThresholdPercent()).isEqualTo(90.0);
+    }
+
+    @Test
+    void searchPatterns_default_areBoidsAndTheLawnmower() {
+        assertThat(load(requiredKeys()).searchPatterns())
+                .containsExactly(SearchPatternName.BOIDS, SearchPatternName.LAWNMOWER);
+    }
+
+    @Test
+    void load_searchPatternsSet_areRead() {
+        Map<String, String> env = requiredKeys();
+        env.put("SWARM_OPTIMIZER_SEARCH_PATTERNS", " lawnmower ");
+
+        assertThat(load(env).searchPatterns()).containsExactly(SearchPatternName.LAWNMOWER);
+    }
+
+    @Test
+    void load_unknownSearchPattern_throwsNamingTheKey() {
+        Map<String, String> env = requiredKeys();
+        env.put("SWARM_OPTIMIZER_SEARCH_PATTERNS", "boids,spiral");
+
+        assertThatThrownBy(() -> load(env))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("SWARM_OPTIMIZER_SEARCH_PATTERNS")
+                .hasMessageContaining("spiral");
+    }
+
+    @Test
+    void lineSpacings_default_isEmpty() {
+        assertThat(load(requiredKeys()).lineSpacingsByModel()).isEmpty();
+    }
+
+    @Test
+    void load_lineSpacingsSet_givesTheSpacingsOfEachModel() {
+        Map<String, String> env = requiredKeys();
+        env.put("SWARM_OPTIMIZER_LINE_SPACINGS",
+                "side-scan-drone=35,85;35;40,70 | hovering-drone=100");
+
+        assertThat(load(env).lineSpacingsByModel()).isEqualTo(Map.of(
+                "side-scan-drone", List.of(new LineSpacing(35, 85), LineSpacing.regular(35),
+                        new LineSpacing(40, 70)),
+                "hovering-drone", List.of(LineSpacing.regular(100))));
+    }
+
+    @Test
+    void load_lineSpacingWithoutModel_throwsNamingTheKey() {
+        Map<String, String> env = requiredKeys();
+        env.put("SWARM_OPTIMIZER_LINE_SPACINGS", "35,85");
+
+        assertThatThrownBy(() -> load(env))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("SWARM_OPTIMIZER_LINE_SPACINGS")
+                .hasMessageContaining("model=");
+    }
+
+    @Test
+    void load_badLineSpacing_throwsNamingTheKey() {
+        Map<String, String> env = requiredKeys();
+        env.put("SWARM_OPTIMIZER_LINE_SPACINGS", "side-scan-drone=85,35");
+
+        assertThatThrownBy(() -> load(env))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("SWARM_OPTIMIZER_LINE_SPACINGS");
+    }
+
+    @Test
+    void load_sameModelTwice_throwsNamingTheModel() {
+        Map<String, String> env = requiredKeys();
+        env.put("SWARM_OPTIMIZER_LINE_SPACINGS", "side-scan-drone=35 | side-scan-drone=40");
+
+        assertThatThrownBy(() -> load(env))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("'side-scan-drone'");
+    }
+
+    @Test
+    void load_lineSpacingsWithoutTheLawnmower_throwsNamingBothKeys() {
+        Map<String, String> env = requiredKeys();
+        env.put("SWARM_OPTIMIZER_SEARCH_PATTERNS", "boids");
+        env.put("SWARM_OPTIMIZER_LINE_SPACINGS", "side-scan-drone=35");
+
+        assertThatThrownBy(() -> load(env))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("SWARM_OPTIMIZER_LINE_SPACINGS")
+                .hasMessageContaining("SWARM_OPTIMIZER_SEARCH_PATTERNS");
     }
 
     @Test

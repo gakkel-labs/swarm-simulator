@@ -24,11 +24,19 @@ base de données (étape 3).
   ce que le porte-drones emporte. Tous les modes de recherche : Boids ; la tondeuse avec les lignes
   qui vont avec le capteur (paires 35 / 85 m pour le sonar latéral, ADR-0017) ; et, pour un sonar
   latéral, des lignes régulières qui voient le fond deux fois. Aujourd'hui : 2 modèles, 20 flottes.
-- **Les lignes régulières qui voient le fond deux fois.** Dans la recherche de l'AF447 (rapport
-  Metron, 2011), les lignes des REMUS 6000 étaient 50 m plus serrées qu'une portée d'environ
-  650 m. Ramené à notre sonar de 50 m par côté : environ 46 m. Sur 2 × 2 km, elles trouvent plus
-  que les paires (97,0 % contre 87,7 %) ; sur 7 × 7 km, les paires gagnent (38,7 % contre
-  32,3 %). Aucun écart n'est le meilleur partout : les deux sont essayés.
+- **Les lignes régulières qui voient le fond deux fois** (#227). Une ligne tous les « portée moins
+  demi-trou » : 50 − 15 = 35 m pour notre sonar latéral. Chaque ligne voit alors les trous sous
+  ses deux voisines, et chaque point est vu par deux lignes. La recherche de l'AF447 (rapport
+  Metron, 2011) suivait la même idée : des lignes de REMUS 6000 50 m plus serrées que leur portée
+  d'environ 650 m. Une première version ramenait cette règle à la portée seule (environ 46 m) ;
+  elle laissait une bande d'environ 11 m de chaque côté de chaque ligne vue une seule fois. Aucun
+  écart n'est le meilleur partout : les deux sont essayés.
+- **Choisis par l'opérateur** (#227). Les modes de recherche à essayer
+  (`swarm.optimizer.search-patterns`, Boids et la tondeuse par défaut) et, pour certains modèles
+  de drone, les écarts exacts à essayer (`swarm.optimizer.line-spacings`, par exemple
+  `side-scan-drone=35,85;35;40,70`). Un écart de lignes est un essai, pas une donnée du drone :
+  c'est un réglage du lancement, pas un champ du catalogue. Un écart qui laisse des trous est
+  permis ; le score le montre.
 - **Toutes les flottes sur les mêmes scénarios**, notées l'une après l'autre ; les simulations
   d'une flotte tournent en parallèle. Les résultats gardent l'ordre des flottes : la même graine
   maîtresse donne les mêmes propositions.
@@ -66,13 +74,26 @@ Sur 4 × 4 km, 1000 m de fond, 12 h, 300 scénarios, graine 42 : 20 flottes en 1
 − Les flottes mixtes font vite grandir le nombre de flottes. Il faudra un premier tri rapide sur
   moins de scénarios, puis 300 scénarios pour les meilleures seulement.
 
+Écarts de lignes du sonar latéral, 300 scénarios, graine 42 (#227) :
+
+| Zone de recherche | Drones | Paires 35 / 85 m | Tous les 35 m | Boids |
+|---|---|---|---|---|
+| 2 × 2 km | 10 | 87,7 % en 5,8 h | 93,7 % en 6,1 h | 97,0 % en 9,2 h |
+| 4 × 4 km | 10 | 85,7 % en 9,7 h | 92,3 % en 12,0 h | 65,7 % |
+| 4 × 4 km | 15 | 87,0 % en 10,0 h | 92,7 % en 11,2 h | 80,7 % |
+| 7 × 7 km | 20 | 55,7 % | 48,0 % | 45,3 % |
+
+Les lignes tous les 35 m gagnent quand il y a le temps de couvrir la zone deux fois, les paires
+quand le temps manque. Sur 7 × 7 km, aucune flotte n'atteint 80 % : l'optimiseur ne propose rien
+(20 flottes en 236 s).
+
 ## Alternatives envisagées
 - **Une recherche plus fine** (algorithme génétique, montée de colline) : inutile tant que toutes
   les flottes peuvent être essayées en quelques minutes.
 - **La plus sûre parmi celles « pas vraiment différentes » de la meilleure** : une meilleure
   règle, gardée pour plus tard ; il faut choisir entre ces flottes, et l'opérateur n'a pas encore
   dit comment.
-- **Plusieurs écarts de lignes en réglage** : inutile pour l'instant, les deux écarts ci-dessus
-  couvrent les deux cas.
+- **Les écarts de lignes dans le catalogue, sous le sonar** : rejeté (#227). Le catalogue décrit
+  le matériel ; un écart, c'est ce que l'opérateur veut essayer pour une mission.
 - **La plus économe au nombre de drones** : rejetée, 20 drones pendant 5 heures passent moins
   d'heures dans l'eau que 10 drones pendant 12 heures.

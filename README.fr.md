@@ -338,7 +338,8 @@ sans `SWARM_SCORING_FLEET` : il construit lui-même les flottes depuis le catalo
 Chaque flotte a un seul modèle de drone (les modèles de démo sont exclus), un des nombres de drones
 ci-dessous (jamais plus que ce que le porte-drones emporte) et un mode de recherche : Boids, la
 tondeuse en lignes par paires et, pour un sonar latéral, la tondeuse en lignes régulières qui
-voient le fond deux fois.
+voient le fond deux fois (35 m).
+Les modes de recherche et les écarts à essayer se choisissent (tableau ci-dessous).
 
 ```bash
 SWARM_SCORING_SEARCH_AREA_WIDTH=4000 SWARM_SCORING_SEARCH_AREA_LENGTH=4000 SWARM_SCORING_SEABED_DEPTH=1000 SWARM_SCORING_DROP_POINT=2000,2000 SWARM_SCORING_LIMIT_TIME_HOURS=12 SWARM_SCORING_DRONE_CARRIER=swarm-carrier mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.OptimizerCommand"
@@ -347,6 +348,8 @@ SWARM_SCORING_SEARCH_AREA_WIDTH=4000 SWARM_SCORING_SEARCH_AREA_LENGTH=4000 SWARM
 | Variable | Propriété | Défaut | Sens |
 |----------|-----------|--------|------|
 | `SWARM_OPTIMIZER_DRONE_COUNTS` | `swarm.optimizer.drone-counts` | `5,10,15,20` | Les nombres de drones à essayer |
+| `SWARM_OPTIMIZER_SEARCH_PATTERNS` | `swarm.optimizer.search-patterns` | `boids,lawnmower` | Les modes de recherche à essayer, par exemple `lawnmower` seul |
+| `SWARM_OPTIMIZER_LINE_SPACINGS` | `swarm.optimizer.line-spacings` | calculés depuis chaque sonar | Pour certains modèles de drone, les seuls écarts de tondeuse à essayer : `modèle=écart;écart`, modèles séparés par `\|`, par exemple `side-scan-drone=35,85;35;40,70 \| hovering-drone=100` (`35,85` = paires, `35` = lignes régulières) |
 | `SWARM_OPTIMIZER_SUCCESS_THRESHOLD_PERCENT` | `swarm.optimizer.success-threshold-percent` | `80` | La plus petite probabilité de réussite acceptée : les flottes en dessous ne sont pas proposées |
 
 Toutes les flottes sont notées sur les mêmes scénarios, et la commande écrit une ligne par flotte.

@@ -2,6 +2,7 @@ package fr.gakkel.swarmsimulator.swarmserver.scoring;
 
 import fr.gakkel.swarmsimulator.swarmserver.config.JsonDroneCatalogRepository;
 import fr.gakkel.swarmsimulator.swarmserver.config.OptimizerSettings;
+import fr.gakkel.swarmsimulator.swarmserver.config.SearchPatternName;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
@@ -11,9 +12,11 @@ import fr.gakkel.swarmsimulator.swarmserver.evaluation.FleetsToTry;
 import fr.gakkel.swarmsimulator.swarmserver.evaluation.ProposedFleets;
 import fr.gakkel.swarmsimulator.swarmserver.evaluation.RatedFleet;
 import fr.gakkel.swarmsimulator.swarmserver.evaluation.ScenarioSet;
+import fr.gakkel.swarmsimulator.swarmserver.evaluation.SearchPatternsToTry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -40,7 +43,7 @@ public final class OptimizerCommand {
                 JsonDroneCatalogRepository.fromLocation(settings.droneCatalogLocation()).load();
         FleetsToTry fleetsToTry = new CatalogFleets(catalog,
                 catalog.droneCarrier(settings.droneCarrierModel()), settings.droneCounts(),
-                settings.boids());
+                searchPatternsToTry(settings));
         int fleetCount = fleetsToTry.fleets().size();
         ScenarioSet scenarioSet = ScenarioSet.draw(settings.mission(),
                 settings.simulationCount(), settings.seed());
@@ -89,6 +92,14 @@ public final class OptimizerCommand {
         fleet.ifPresent(rated -> LOG.info("{} - {} - {} | against the safest fleet: {}", label,
                 describe(rated.fleet()), rated.score().describe(),
                 rated.equals(safest) ? "the same fleet" : rated.comparedWith(safest).describe()));
+    }
+
+    static SearchPatternsToTry searchPatternsToTry(OptimizerSettings settings) {
+        List<SearchPatternName> names = settings.searchPatterns();
+        return new SearchPatternsToTry(
+                names.contains(SearchPatternName.BOIDS)
+                        ? Optional.of(settings.boids()) : Optional.empty(),
+                names.contains(SearchPatternName.LAWNMOWER), settings.lineSpacingsByModel());
     }
 
     /** For example "10 x side-scan-drone, lawnmower, lines in pairs 35 / 85 m". */

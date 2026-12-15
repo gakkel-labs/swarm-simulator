@@ -40,6 +40,26 @@ class ProgressDisplayTest {
         }
 
         @Test
+        void step_isShownAfterTheTime() {
+            ProgressDisplay display = new ProgressDisplay(6000, System.out);
+            display.step("fleet 7/20 - 15 x side-scan-drone, Boids");
+
+            assertThat(display.render(2100, 52.3, 1)).isEqualTo(
+                    "/ [#######.............] 2100/6000 ( 35 %) 52 s"
+                            + " | fleet 7/20 - 15 x side-scan-drone, Boids");
+        }
+
+        @Test
+        void longStep_isCutSoTheLineFitsInOneTerminalLine() {
+            ProgressDisplay display = new ProgressDisplay(6000, System.out);
+            display.step("fleet 7/20 - " + "x".repeat(200));
+
+            String line = display.render(2100, 52.3, 1);
+
+            assertThat(line).hasSize(ProgressDisplay.MAX_LINE_LENGTH).endsWith("...");
+        }
+
+        @Test
         void spinner_turnsEveryFrameAndStartsAgainAfterFour() {
             ProgressDisplay display = new ProgressDisplay(4, System.out);
 
@@ -73,6 +93,35 @@ class ProgressDisplayTest {
 
         assertThat(bytes.toString(StandardCharsets.UTF_8))
                 .isEqualTo("\r| [....................] 0/2 (  0 %) 0 s" + System.lineSeparator());
+    }
+
+    @Test
+    void printAbove_withoutStart_onlyRunsThePrinting() {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        PrintStream out = new PrintStream(bytes, true, StandardCharsets.UTF_8);
+        ProgressDisplay display = new ProgressDisplay(2, out);
+
+        display.printAbove(() -> out.print("fleet 1/2 rated"));
+
+        assertThat(bytes.toString(StandardCharsets.UTF_8)).isEqualTo("fleet 1/2 rated");
+    }
+
+    @Test
+    void printAbove_afterStart_clearsTheBarBeforePrintingAndDrawsItAgainAfter() {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        PrintStream out = new PrintStream(bytes, true, StandardCharsets.UTF_8);
+        ProgressDisplay display = new ProgressDisplay(2, out);
+        display.start();
+        display.simulationDone(1);
+
+        display.printAbove(() -> out.println("fleet 1/2 rated"));
+        display.finish();
+
+        String output = bytes.toString(StandardCharsets.UTF_8);
+        // The bar line keeps its width: 0/2 and 1/2 take as many characters.
+        int barWidth = "| [....................] 0/2 (  0 %) 0 s".length();
+        String cleared = "\r" + " ".repeat(barWidth) + "\r";
+        assertThat(output).contains(cleared + "fleet 1/2 rated" + System.lineSeparator() + "\r");
     }
 
     @Test

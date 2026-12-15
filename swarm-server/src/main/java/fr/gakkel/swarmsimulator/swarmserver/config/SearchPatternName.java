@@ -8,7 +8,8 @@ import java.util.stream.Collectors;
 public enum SearchPatternName {
     BOIDS,
     LAWNMOWER,
-    LAWNMOWER_SPREAD;
+    LAWNMOWER_SPREAD,
+    ANT_COLONY;
 
     String inSettings() {
         return name().toLowerCase(Locale.ROOT).replace('_', '-');

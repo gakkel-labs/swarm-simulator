@@ -447,6 +447,24 @@ class ScoringSettingsTest {
         }
 
         @Test
+        void antColony_isFittedToTheSonar() {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_SEARCH_PATTERN", "ant-colony");
+
+            assertThat(searchPattern(env)).isInstanceOf(SearchPatternSettings.AntColony.class);
+        }
+
+        @Test
+        void lineSpacingWithTheAntColony_throwsNamingTheLawnmowers() {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_SEARCH_PATTERN", "ant-colony");
+            env.put("SWARM_SCORING_LAWNMOWER_LINE_SPACING", "50");
+
+            assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("only for the lawnmowers");
+        }
+
+        @Test
         void unknownSearchPattern_throwsNamingTheKeyAndTheKnownOnes() {
             Map<String, String> env = requiredKeys();
             env.put("SWARM_SCORING_SEARCH_PATTERN", "ants");
@@ -454,7 +472,7 @@ class ScoringSettingsTest {
             assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("SWARM_SCORING_SEARCH_PATTERN")
                     .hasMessageContaining("'ants'")
-                    .hasMessageContaining("boids, lawnmower, lawnmower-spread");
+                    .hasMessageContaining("boids, lawnmower, lawnmower-spread, ant-colony");
         }
 
         @ParameterizedTest

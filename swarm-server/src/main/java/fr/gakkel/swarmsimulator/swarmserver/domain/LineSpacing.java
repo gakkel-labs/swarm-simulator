@@ -2,6 +2,8 @@ package fr.gakkel.swarmsimulator.swarmserver.domain;
 
 import static fr.gakkel.swarmsimulator.swarmserver.domain.SpecificationChecks.requirePositive;
 
+import java.util.Optional;
+
 /**
  * The distances between the parallel lines of the lawnmower (#156, ADR-0017). The lines come in
  * pairs: a short distance inside a pair, so that each line sees the blind gap under the other
@@ -16,6 +18,10 @@ import static fr.gakkel.swarmsimulator.swarmserver.domain.SpecificationChecks.re
 public record LineSpacing(double withinPairMeters, double betweenPairsMeters) {
 
     private static final double MAX_HALF_FAN_DEGREES = 90.0;
+
+    // The AF447 search in 2010 (Metron report, 2011): REMUS 6000 lines 50 m closer than their
+    // range of about 650 m, so almost all the seabed was seen by two lines.
+    private static final double SEEN_TWICE_SHARE_OF_RANGE = (650.0 - 50.0) / 650.0;
 
     public LineSpacing {
         requirePositive("withinPairMeters", withinPairMeters);
@@ -40,6 +46,20 @@ public record LineSpacing(double withinPairMeters, double betweenPairsMeters) {
         return switch (sensor) {
             case SearchSensor.SideScanSonar sideScan -> forSideScan(sideScan);
             case SearchSensor.ForwardImagingSonar forward -> regular(fullChanceWidth(forward));
+        };
+    }
+
+    /**
+     * Regular lines close enough for each line to see again most of what its neighbours saw, as
+     * in the search for the AF447 wreck. On a small search area, where there is time to cover it
+     * all, seeing the seabed twice finds more than the pairs of {@link #forSensor} (#156). Empty
+     * for a sensor whose default lines are already regular: there is no other spacing to try.
+     */
+    public static Optional<LineSpacing> seenTwice(SearchSensor sensor) {
+        return switch (sensor) {
+            case SearchSensor.SideScanSonar sideScan -> Optional.of(
+                    regular(sideScan.rangePerSideMeters() * SEEN_TWICE_SHARE_OF_RANGE));
+            case SearchSensor.ForwardImagingSonar forward -> Optional.empty();
         };
     }
 

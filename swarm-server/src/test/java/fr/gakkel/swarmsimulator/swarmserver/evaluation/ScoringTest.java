@@ -2,6 +2,8 @@ package fr.gakkel.swarmsimulator.swarmserver.evaluation;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneGroup;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LossRiskLevel;
@@ -15,6 +17,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -77,6 +80,22 @@ class ScoringTest {
             assertThatThrownBy(() -> new Scoring(FLEET_WITHOUT_CARRIER, MISSION, SCENARIOS))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("drone carrier");
+        }
+
+        @Test
+        void constructor_demoOnlyModel_throwsNamingTheModel() {
+            // A score of a demo drone would say nothing about a real drone (#204). The rule is
+            // here, so no way of building a fleet (settings, optimizer, web) can skip it (#83).
+            DroneSpecification demoDrone = TestDrones.builder(TestDrones.DEMO_DETECTION_DRONE)
+                    .model("demo-side-scan-drone").demoOnly(true).build();
+            FleetConfiguration mixed = new FleetConfiguration(List.of(
+                    new DroneGroup(TestDrones.scoringDetectionDrone(), 2),
+                    new DroneGroup(demoDrone, 1)), BOIDS).withDroneCarrier(CARRIER);
+
+            assertThatThrownBy(() -> new Scoring(mixed, MISSION, SCENARIOS))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("'demo-side-scan-drone'")
+                    .hasMessageContaining("live demo only");
         }
     }
 

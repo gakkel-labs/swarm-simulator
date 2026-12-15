@@ -3,7 +3,6 @@ package fr.gakkel.swarmsimulator.swarmserver.config;
 import fr.gakkel.swarmsimulator.swarmserver.domain.CoverageGoals;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
-import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
@@ -11,7 +10,6 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.LossRiskLevel;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
-import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
 import fr.gakkel.swarmsimulator.swarmserver.domain.UnknownDroneCarrierModelException;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -20,7 +18,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Duration;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
@@ -293,23 +290,6 @@ class ScoringSettingsTest {
             assertThatThrownBy(() -> load(env).fleetConfiguration(catalog))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("'swarm-carrier' carries 20 drones");
-        }
-
-        @Test
-        void fleetConfiguration_demoOnlyModel_throwsNamingTheModel() {
-            // A score of a demo drone would say nothing about a real drone (#204).
-            Map<String, String> env = requiredKeys();
-            env.put("SWARM_SCORING_FLEET", "side-scan-drone:4,demo-side-scan-drone:4");
-            DroneSpecification demoDrone = TestDrones.builder(TestDrones.DEMO_DETECTION_DRONE)
-                    .model("demo-side-scan-drone").demoOnly(true).build();
-            DroneCatalog catalog = new DroneCatalog(
-                    List.of(TestDrones.scoringDetectionDrone(), demoDrone),
-                    List.of(new DroneCarrierSpecification("swarm-carrier", 20, 1, 1)));
-
-            assertThatThrownBy(() -> load(env).fleetConfiguration(catalog))
-                    .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("'demo-side-scan-drone'")
-                    .hasMessageContaining("live demo only");
         }
     }
 

@@ -5,7 +5,6 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
 import fr.gakkel.swarmsimulator.swarmserver.domain.CoverageGoals;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneGroup;
-import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
@@ -120,19 +119,13 @@ public record ScoringSettings(
      *         fleet names a drone model missing from {@code catalog}
      * @throws fr.gakkel.swarmsimulator.swarmserver.domain.UnknownDroneCarrierModelException when
      *         the drone carrier is missing from {@code catalog}
-     * @throws IllegalArgumentException when the drone carrier cannot carry the whole fleet, or
-     *         when the fleet names a model made for the live demo only
+     * @throws IllegalArgumentException when the drone carrier cannot carry the whole fleet
      */
     public FleetConfiguration fleetConfiguration(DroneCatalog catalog) {
         List<DroneGroup> groups = new ArrayList<>();
         for (RequestedDrones requested : requestedFleet) {
-            DroneSpecification specification = catalog.specification(requested.model());
-            if (specification.demoOnly()) {
-                // A score of a demo drone would say nothing about a real drone (#204).
-                throw new IllegalArgumentException("drone model '" + requested.model()
-                        + "' is for the live demo only: a scoring needs real drone models");
-            }
-            groups.add(new DroneGroup(specification, requested.count()));
+            groups.add(new DroneGroup(catalog.specification(requested.model()),
+                    requested.count()));
         }
         SearchPatternSettings pattern = switch (searchPattern) {
             case BOIDS -> new SearchPatternSettings.Boids(boids);

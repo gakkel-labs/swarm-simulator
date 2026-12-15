@@ -35,7 +35,7 @@ class ScoreTest {
     static final Mission MISSION = new Mission(new SearchArea(2000, 2000), 1000,
             LossRiskLevel.NONE, Optional.empty(), Optional.of(Duration.ofHours(12)));
 
-    private static SimulationResult result(EndReason reason, boolean wreckPresent,
+    static SimulationResult result(EndReason reason, boolean wreckPresent,
                                            double coveragePercent,
                                            Optional<ThresholdReached> threshold,
                                            double missionEndHours, int lostDrones) {

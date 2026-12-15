@@ -1,0 +1,72 @@
+# ADR-0019: Spread the lawnmower strips from short messages between drones
+
+[Français](0019-spread-lawnmower-and-drone-messages.fr.md)
+
+## Status
+Proposed
+Date: 2026-12-15
+
+## Context
+With the lawnmower (#156, ADR-0017), each drone sweeps a fixed block of lines. When a drone is
+lost, or goes up because of a technical problem, its block is never searched again.
+
+The first idea (#158) kept the fixed blocks, added the Boids separation as a safety distance, and
+let a neighbour take over a silent block. It was closed: the safety distance added almost nothing,
+and the take-over was a hand-written rule, not a swarm behaviour. #233 replaces it.
+
+Two facts shape the decision:
+- **Drones do not surface at the same time** (position fix, technical problem), and they are
+  launched one after the other: a silent drone is not always a lost drone.
+- **Drones talk very little under water.** Research trials did use acoustic messages between
+  drones (GOATS 2002, MONSUN), but at about 10 to 100 bits per second, with losses. In real
+  searches (AF447) the drones did not talk to each other. The systems sold today (Exail UMIS) go
+  through a surface relay (DriX) and a central software: a star, not a mesh.
+
+## Decision
+**1. Each drone tells the middle of its strip.** A `DroneMessage` holds the place of the sender in
+the launch order and the middle of its strip: a few bytes. `DroneKnowledge` now has what a drone
+*hears* (`messagesHeard`) apart from what it *sees* (`otherDrones`), and its clock. For now every
+searching drone hears every message at once (`PerfectKnowledge`). This is an **assumption**, taken
+from research trials, not from what is done in operations today. The realistic channel is a
+surface relay, like DriX, which our drone carrier could be. The acoustic modem (#180) will add the
+delays and the losses, in the engine only.
+
+**2. The strips come from the separation rule of Boids, used alone.** The middle of my strip goes
+halfway between the middles of my nearest west and east neighbours still there; a side of the
+search area acts as a mirror. With every drone there, the strips have the same width. When a
+drone is gone, the drones next to it move apart and share its width; several drones lost in a row
+leave no strip unsearched. In robotics this is called a dispersion: a real swarm behaviour (no
+drone decides for the others), but **not the full Boids** (no alignment, no cohesion: the lines
+already give the heading). The name says so: `lawnmower-spread`, not "lawnmower + Boids".
+
+**3. A silent drone is forgotten only after a wait.** 30 minutes by default
+(`SpreadLawnmower.DEFAULT_SILENCE`): longer than a stop at the surface for a position, shorter
+than the search. A drone never heard yet keeps its planned strip while no drone launched after it
+is heard: it may still be diving.
+
+**4. The lines stay the lines of the lawnmower.** A drone sweeps the lines of ADR-0017 that are in
+its strip, so the spacing stays regular. It changes its strip only at the end of a line.
+
+**5. The optimizer can try it, but not by default.** `lawnmower-spread` in
+`swarm.optimizer.search-patterns`, with the same line spacings as the lawnmower. It is left out of
+the default list: it makes each run half as long again.
+
+## Consequences
+- The fleet still searches the whole search area when drones are lost, with no rule about who
+  takes over.
+- `DroneKnowledge` separates seeing from hearing: the modem (#180), the ant colony marks (#157)
+  and a real drone on a separate computer can use the same messages.
+- A strip that changes during a line waits for the end of the line; when a drone takes a new
+  strip, it may sweep again a line it has just seen.
+- With perfect messages the strips settle in a few steps; with the real modem they will be slower.
+- The lawnmower alone stays the reference with no communication: the optimizer tells whether the
+  messages are worth it.
+
+## Alternatives considered
+- **Fixed blocks and take-over of a silent block (#158)**: closed, a hand-written rule.
+- **Each drone counts the drones still there and takes its share by rank**: simpler, no message
+  content, but a global computation, not a rule between neighbours.
+- **The drone carrier gives new strips (like Exail's central software)**: realistic today, but no
+  swarm left. Noted in #120 to compare later.
+- **Separation on the true positions of the neighbours**: a drone moves across its whole strip
+  while it searches, so the strips would shake all the time.

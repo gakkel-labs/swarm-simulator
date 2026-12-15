@@ -72,6 +72,14 @@ final class LawnmowerTrack {
         return aimedPoint.subtract(drone).normalize();
     }
 
+    /**
+     * True while the drone sweeps one of its lines, false while it comes to the first one or
+     * turns from a line to the next. The path alternates: a line, then a turn.
+     */
+    boolean isSweepingALine() {
+        return nextPoint % 2 == 1;
+    }
+
     // The drone reached the end of a leg once it passed beside it, even from a few meters: after
     // a turn it is not exactly on its line, and it cannot come back to a missed point.
     private boolean isNextPointReachedBy(Vector3D drone) {

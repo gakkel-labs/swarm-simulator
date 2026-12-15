@@ -41,11 +41,13 @@ already give the heading). The name says so: `lawnmower-spread`, not "lawnmower 
 
 **3. A silent drone is forgotten only after a wait.** 30 minutes by default
 (`SpreadLawnmower.DEFAULT_SILENCE`): longer than a stop at the surface for a position, shorter
-than the search. A drone never heard yet keeps its planned strip while no drone launched after it
-is heard: it may still be diving.
+than the search. A drone never heard yet may still be diving: it is forgotten 30 minutes after the
+drone launched just before it (or one launched after it) is known to search.
 
 **4. The lines stay the lines of the lawnmower.** A drone sweeps the lines of ADR-0017 that are in
-its strip, so the spacing stays regular. It changes its strip only at the end of a line.
+its strip, so the spacing stays regular. It changes its strip only at the end of a line, never on
+its way to its first line. When its strip changes, it first sweeps the lines it has not seen in
+this pass, then starts a new pass over its whole strip.
 
 **5. The optimizer can try it, but not by default.** `lawnmower-spread` in
 `swarm.optimizer.search-patterns`, with the same line spacings as the lawnmower. It is left out of
@@ -56,8 +58,12 @@ the default list: it makes each run half as long again.
   takes over.
 - `DroneKnowledge` separates seeing from hearing: the modem (#180), the ant colony marks (#157)
   and a real drone on a separate computer can use the same messages.
-- A strip that changes during a line waits for the end of the line; when a drone takes a new
-  strip, it may sweep again a line it has just seen.
+- A strip that changes during a line waits for the end of the line.
+- A drone that goes up as planned, at the end of its search, falls silent like a lost one: 30
+  minutes later its neighbours spread over lines it has already seen. The drones go up a few
+  minutes apart, so this costs little; a last message "I go up" can fix it with the modem (#180).
+- The wait for a drone never heard assumes the drones of a fleet dive the same way. A fleet that
+  mixes slow and fast divers may need a longer wait. The optimizer tries one model per fleet.
 - With perfect messages the strips settle in a few steps; with the real modem they will be slower.
 - The lawnmower alone stays the reference with no communication: the optimizer tells whether the
   messages are worth it.
@@ -65,10 +71,12 @@ the default list: it makes each run half as long again.
 ## First results (2026-12-15)
 Optimizer, 4 x 4 km, 12 h, seed 42, 300 scenarios, side-scan and hovering drones, 10 and 20 of
 each. With the highest loss risk (`extreme`), a mission loses only 0.2 to 0.4 drone on average.
-The spread lawnmower and the lawnmower then stay inside each other's margin of error: for example
-86.0 % against 83.0 % (10 side-scan drones, pairs), 84.3 % against 88.7 % (10 side-scan drones,
-lines every 35 m), 93.7 % against 92.0 % (20 hovering drones). No gain can be seen yet: it needs
-missions where drones are really lost, or much longer ones. This was expected.
+The spread lawnmower and the lawnmower then stay inside each other's margin of error: 87.7 %
+against 83.0 % (10 side-scan drones, pairs), 91.0 % against 88.7 % (10 side-scan drones, lines
+every 35 m), 91.7 % against 93.7 % (20 side-scan drones, lines every 35 m), 94.0 % against 92.0 %
+(20 hovering drones). The spread lawnmower is ahead in 5 fleets out of 6, but no difference is
+proven yet: it needs missions where drones are really lost, or much longer ones. This was
+expected.
 
 ## Alternatives considered
 - **Fixed blocks and take-over of a silent block (#158)**: closed, a hand-written rule.

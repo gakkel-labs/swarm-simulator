@@ -45,11 +45,14 @@ le dit : `lawnmower-spread`, et pas « tondeuse + Boids ».
 
 **3. Un drone silencieux n'est oublié qu'après une attente.** 30 minutes par défaut
 (`SpreadLawnmower.DEFAULT_SILENCE`) : plus long qu'un arrêt en surface pour un recalage, plus
-court que la recherche. Un drone jamais entendu garde sa bande prévue tant qu'aucun drone mis à
-l'eau après lui n'a été entendu : il plonge peut-être encore.
+court que la recherche. Un drone jamais entendu plonge peut-être encore : il est oublié 30 minutes
+après que le drone mis à l'eau juste avant lui (ou un drone mis à l'eau après lui) est connu pour
+chercher.
 
 **4. Les lignes restent celles de la tondeuse.** Un drone balaie les lignes de l'ADR-0017 qui sont
-dans sa bande, donc l'écart reste régulier. Il ne change de bande qu'au bout d'une ligne.
+dans sa bande, donc l'écart reste régulier. Il ne change de bande qu'au bout d'une ligne, jamais
+sur le trajet vers sa première ligne. Quand sa bande change, il balaie d'abord les lignes qu'il n'a
+pas encore vues dans ce passage, puis recommence un passage sur toute sa bande.
 
 **5. L'optimiseur peut l'essayer, mais pas par défaut.** `lawnmower-spread` dans
 `swarm.optimizer.search-patterns`, avec les mêmes écarts de lignes que la tondeuse. Il n'est pas
@@ -60,8 +63,14 @@ dans la liste par défaut : il allonge chaque lancement de moitié.
   sur qui reprend quoi.
 - `DroneKnowledge` sépare voir et entendre : le modem (#180), les marques des fourmis (#157) et un
   vrai drone sur un ordinateur séparé pourront utiliser les mêmes messages.
-- Une bande qui change pendant une ligne attend la fin de la ligne ; quand un drone prend une
-  nouvelle bande, il peut repasser sur une ligne qu'il vient de voir.
+- Une bande qui change pendant une ligne attend la fin de la ligne.
+- Un drone qui remonte comme prévu, à la fin de sa recherche, se tait comme un drone perdu : 30
+  minutes plus tard, ses voisins s'étalent sur des lignes déjà vues. Les drones remontent à
+  quelques minutes d'écart, donc ça coûte peu ; un dernier message « je remonte » pourra le
+  corriger avec le modem (#180).
+- L'attente pour un drone jamais entendu suppose que les drones d'une flotte plongent de la même
+  façon. Une flotte qui mélange des drones lents et rapides à plonger pourra demander une attente
+  plus longue. L'optimiseur essaie un seul modèle par flotte.
 - Avec des messages parfaits, les bandes se stabilisent en quelques pas ; avec le vrai modem, ce
   sera plus lent.
 - La tondeuse seule reste la référence sans communication : l'optimiseur dit si les messages en
@@ -71,10 +80,11 @@ dans la liste par défaut : il allonge chaque lancement de moitié.
 Optimiseur, 4 × 4 km, 12 h, graine 42, 300 scénarios, drones à sonar latéral et stationnaires, 10
 et 20 de chaque. Avec le risque de perte le plus élevé (`extreme`), une mission ne perd que 0,2 à
 0,4 drone en moyenne. La tondeuse auto-répartie et la tondeuse restent alors dans la marge d'erreur
-l'une de l'autre : par exemple 86,0 % contre 83,0 % (10 drones à sonar latéral, paires), 84,3 %
-contre 88,7 % (10 drones à sonar latéral, lignes tous les 35 m), 93,7 % contre 92,0 % (20 drones
-stationnaires). Aucun gain n'est encore visible : il faut des missions où des drones sont vraiment
-perdus, ou beaucoup plus longues. C'était attendu.
+l'une de l'autre : 87,7 % contre 83,0 % (10 drones à sonar latéral, paires), 91,0 % contre 88,7 %
+(10 drones à sonar latéral, lignes tous les 35 m), 91,7 % contre 93,7 % (20 drones à sonar
+latéral, lignes tous les 35 m), 94,0 % contre 92,0 % (20 drones stationnaires). La tondeuse
+auto-répartie est devant pour 5 flottes sur 6, mais aucune différence n'est encore prouvée : il
+faut des missions où des drones sont vraiment perdus, ou beaucoup plus longues. C'était attendu.
 
 ## Alternatives envisagées
 - **Blocs fixes et reprise d'un bloc silencieux (#158)** : fermée, une règle écrite à la main.

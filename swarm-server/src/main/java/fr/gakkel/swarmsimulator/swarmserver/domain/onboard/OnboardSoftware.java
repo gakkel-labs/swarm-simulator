@@ -4,6 +4,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.PlannedDrone;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * The software of a drone: every decision it takes by itself (#216, ADR-0016). It only gets what
@@ -26,6 +27,11 @@ public final class OnboardSoftware {
     /** Where the drone wants to go while it searches, as a steering force. */
     public Vector3D steer(DroneKnowledge knowledge) {
         return searchPattern.steer(knowledge);
+    }
+
+    /** What the drone tells the other drones now, if anything (#233). */
+    public Optional<DroneMessage> messageOf(DroneIdentity identity) {
+        return searchPattern.messageOf(identity);
     }
 
     /**

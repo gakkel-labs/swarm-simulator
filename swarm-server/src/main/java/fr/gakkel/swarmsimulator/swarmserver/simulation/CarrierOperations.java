@@ -145,11 +145,12 @@ final class CarrierOperations implements DroneOperations {
     // comes up has its sonar off and no horizontal speed, so the swarm must not flock with it.
     // The drones move in the sorted order of the world (ADR-0010).
     @Override
-    public void move(World world, OnboardSoftware onboardSoftware, double stepSeconds) {
+    public void move(World world, OnboardSoftware onboardSoftware, double nowSeconds,
+                     double stepSeconds) {
         Map<UUID, Vector3D> steers = new HashMap<>();
         List<Agent> searchingDrones = world.agents().stream().filter(this::canDetect).toList();
         List<Vector3D> wishes = Simulation.checkedSteers(onboardSoftware, searchingDrones, world,
-                agent -> byId.get(agent.id()).identity);
+                agent -> byId.get(agent.id()).identity, nowSeconds);
         for (int index = 0; index < searchingDrones.size(); index++) {
             steers.put(searchingDrones.get(index).id(), wishes.get(index));
         }

@@ -142,7 +142,8 @@ public final class OptimizerCommand {
         return new SearchPatternsToTry(
                 names.contains(SearchPatternName.BOIDS)
                         ? Optional.of(settings.boids()) : Optional.empty(),
-                names.contains(SearchPatternName.LAWNMOWER), settings.lineSpacingsByModel());
+                names.contains(SearchPatternName.LAWNMOWER), settings.lineSpacingsByModel(),
+                names.contains(SearchPatternName.LAWNMOWER_SPREAD));
     }
 
     /** For example "10 x side-scan-drone, lawnmower, lines in pairs 35 / 85 m". */
@@ -158,6 +159,8 @@ public final class OptimizerCommand {
             case SearchPatternSettings.Boids boids -> "Boids";
             case SearchPatternSettings.Lawnmower lawnmower -> "lawnmower, "
                     + describe(lawnmower.lineSpacing());
+            case SearchPatternSettings.SpreadLawnmower spread -> "spread lawnmower, "
+                    + describe(spread.lineSpacing());
         };
     }
 

@@ -53,6 +53,13 @@ public record OptimizerSettings(
     /** The success threshold when none is set (#83). */
     public static final double DEFAULT_SUCCESS_THRESHOLD_PERCENT = 80.0;
 
+    /**
+     * The search patterns tried when none is set. The spread lawnmower (#233) is not one of them:
+     * it makes each run half as long again, the operator adds it to compare.
+     */
+    public static final List<SearchPatternName> DEFAULT_SEARCH_PATTERNS =
+            List.of(SearchPatternName.BOIDS, SearchPatternName.LAWNMOWER);
+
     private static final Logger LOG = LoggerFactory.getLogger(OptimizerSettings.class);
 
     private static final String LINE_SPACINGS_KEYS =
@@ -88,10 +95,11 @@ public record OptimizerSettings(
         warnAboutScoringFleetKeys(env, props);
         List<SearchPatternName> searchPatterns = readSearchPatterns(env, props);
         Map<String, List<LineSpacing>> lineSpacings = readLineSpacings(env, props);
-        if (!lineSpacings.isEmpty() && !searchPatterns.contains(SearchPatternName.LAWNMOWER)) {
-            throw new IllegalArgumentException(LINE_SPACINGS_KEYS + " is only for the lawnmower,"
-                    + " but SWARM_OPTIMIZER_SEARCH_PATTERNS / swarm.optimizer.search-patterns"
-                    + " does not try it");
+        if (!lineSpacings.isEmpty()
+                && searchPatterns.stream().noneMatch(SearchPatternName::followsLines)) {
+            throw new IllegalArgumentException(LINE_SPACINGS_KEYS + " is only for the lawnmowers"
+                    + " (lawnmower, lawnmower-spread), but SWARM_OPTIMIZER_SEARCH_PATTERNS /"
+                    + " swarm.optimizer.search-patterns tries none of them");
         }
         return new OptimizerSettings(ScoringSettings.readMission(env, props),
                 ScoringSettings.readDroneCarrierModel(env, props),
@@ -150,7 +158,7 @@ public record OptimizerSettings(
         Optional<String> value = Settings.raw(env, props, "SWARM_OPTIMIZER_SEARCH_PATTERNS",
                 "swarm.optimizer.search-patterns");
         if (value.isEmpty()) {
-            return List.of(SearchPatternName.values());
+            return DEFAULT_SEARCH_PATTERNS;
         }
         Set<SearchPatternName> patterns = new LinkedHashSet<>();
         for (String name : value.get().split(",")) {

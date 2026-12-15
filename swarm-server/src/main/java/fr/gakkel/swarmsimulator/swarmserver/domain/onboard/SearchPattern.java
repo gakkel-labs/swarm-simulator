@@ -1,6 +1,7 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain.onboard;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
+import java.util.Optional;
 
 
 /**
@@ -18,4 +19,13 @@ public interface SearchPattern {
      * any of them moves.
      */
     Vector3D steer(DroneKnowledge knowledge);
+
+    /**
+     * What the drone {@code identity} tells the others now (#233), or empty when this pattern
+     * sends nothing. The engine asks every drone before any of them steers, so the messages heard
+     * at a step are the ones sent after the steer of the step before.
+     */
+    default Optional<DroneMessage> messageOf(DroneIdentity identity) {
+        return Optional.empty();
+    }
 }

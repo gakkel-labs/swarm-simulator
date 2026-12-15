@@ -10,6 +10,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneIdentity;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneKnowledge;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneMessage;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
@@ -34,7 +35,8 @@ class PerfectKnowledgeTest {
     @Test
     void ofEach_givesEachDroneItsTrueMotionAndTheOthersInOrder() {
         List<DroneKnowledge> knowledge =
-                PerfectKnowledge.ofEach(List.of(first, second, third), world, identities);
+                PerfectKnowledge.ofEach(List.of(first, second, third), world, identities, 0,
+                        List.of());
 
         assertThat(knowledge).extracting(DroneKnowledge::estimatedMotion)
                 .containsExactly(first.motion(), second.motion(), third.motion());
@@ -45,7 +47,7 @@ class PerfectKnowledgeTest {
     @Test
     void ofEach_givesEachDroneItsOwnIdentity() {
         List<DroneKnowledge> knowledge =
-                PerfectKnowledge.ofEach(List.of(third, first), world, identities);
+                PerfectKnowledge.ofEach(List.of(third, first), world, identities, 0, List.of());
 
         assertThat(knowledge).extracting(DroneKnowledge::identity)
                 .containsExactly(identities.apply(third), identities.apply(first));
@@ -57,7 +59,8 @@ class PerfectKnowledgeTest {
         world.addObstacle(rock);
 
         DroneKnowledge knowledge =
-                PerfectKnowledge.ofEach(List.of(first), world, identities).get(0);
+                PerfectKnowledge.ofEach(List.of(first), world, identities, 0, List.of())
+                        .get(0);
 
         assertThat(knowledge.searchArea()).isEqualTo(new SearchArea(100, 50));
         assertThat(knowledge.seabedDepthMeters()).isEqualTo(80);
@@ -67,7 +70,8 @@ class PerfectKnowledgeTest {
     @Test
     void ofEach_noPredator_givesNoThreat() {
         DroneKnowledge knowledge =
-                PerfectKnowledge.ofEach(List.of(first), world, identities).get(0);
+                PerfectKnowledge.ofEach(List.of(first), world, identities, 0, List.of())
+                        .get(0);
 
         assertThat(knowledge.threatPosition()).isEmpty();
     }
@@ -78,8 +82,29 @@ class PerfectKnowledgeTest {
         world.setPredator(TestDrones.predatorAt(predatorPosition));
 
         DroneKnowledge knowledge =
-                PerfectKnowledge.ofEach(List.of(first), world, identities).get(0);
+                PerfectKnowledge.ofEach(List.of(first), world, identities, 0, List.of())
+                        .get(0);
 
         assertThat(knowledge.threatPosition()).contains(predatorPosition);
+    }
+
+    @Test
+    void ofEach_givesTheClockToEachDrone() {
+        List<DroneKnowledge> knowledge =
+                PerfectKnowledge.ofEach(List.of(first, second), world, identities, 90, List.of());
+
+        assertThat(knowledge).extracting(DroneKnowledge::clockSeconds).containsExactly(90.0, 90.0);
+    }
+
+    @Test
+    void ofEach_eachDroneHearsTheMessagesOfTheOthers_notItsOwn() {
+        DroneMessage fromFirst = new DroneMessage(0, 10);
+        DroneMessage fromSecond = new DroneMessage(1, 20);
+        DroneMessage fromThird = new DroneMessage(2, 30);
+
+        List<DroneKnowledge> knowledge = PerfectKnowledge.ofEach(List.of(first, second, third),
+                world, identities, 0, List.of(fromFirst, fromSecond, fromThird));
+
+        assertThat(knowledge.get(1).messagesHeard()).containsExactly(fromFirst, fromThird);
     }
 }

@@ -18,12 +18,6 @@ import java.util.Objects;
  */
 public final class LawnmowerSearchPattern implements SearchPattern {
 
-    /**
-     * How far ahead on its line a drone aims, in turn radiuses: closer, it swings around the
-     * line; farther, it is slow to come back to it after a turn.
-     */
-    private static final double LOOK_AHEAD_TURN_RADIUSES = 2.0;
-
     private final LineSpacing lineSpacing;
     private final Map<Integer, LawnmowerTrack> trackByLaunchIndex = new HashMap<>();
 
@@ -33,15 +27,9 @@ public final class LawnmowerSearchPattern implements SearchPattern {
 
     @Override
     public Vector3D steer(DroneKnowledge knowledge) {
-        DroneIdentity identity = knowledge.identity();
-        LawnmowerTrack track = trackByLaunchIndex.computeIfAbsent(identity.launchIndex(),
-                launchIndex -> startTrack(knowledge));
-        Vector3D direction = track.directionFrom(knowledge.estimatedPosition(),
-                LOOK_AHEAD_TURN_RADIUSES * identity.turnRadiusMeters());
-        Vector3D velocity = knowledge.estimatedMotion().velocity();
-        return withoutGoingBackwards(direction, velocity)
-                .scale(identity.movement().cruiseSpeedMetersPerSecond())
-                .subtract(velocity);
+        LawnmowerTrack track = trackByLaunchIndex.computeIfAbsent(
+                knowledge.identity().launchIndex(), launchIndex -> startTrack(knowledge));
+        return LawnmowerSteering.along(track, knowledge);
     }
 
     private LawnmowerTrack startTrack(DroneKnowledge knowledge) {
@@ -50,19 +38,5 @@ public final class LawnmowerSearchPattern implements SearchPattern {
                 identity.droneCount());
         return LawnmowerTrack.from(knowledge.estimatedPosition(),
                 lines.blockOf(identity.launchIndex()), knowledge.searchArea());
-    }
-
-    // A drone cannot go backwards: to reach a point behind it, it first turns to the side. A
-    // wish straight behind would only cancel its speed, and it would never start to turn.
-    private static Vector3D withoutGoingBackwards(Vector3D direction, Vector3D velocity) {
-        Vector3D heading = new Vector3D(velocity.x(), 0, velocity.z()).normalize();
-        double forwardPart = direction.dot(heading);
-        if (forwardPart >= 0) {
-            return direction;
-        }
-        Vector3D side = direction.subtract(heading.scale(forwardPart)).normalize();
-        return side.equals(Vector3D.ZERO)
-                ? new Vector3D(-heading.z(), 0, heading.x())
-                : side;
     }
 }

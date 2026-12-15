@@ -148,6 +148,10 @@ public record ScoringSettings(
             case LAWNMOWER -> lawnmowerLineSpacing
                     .map(SearchPatternSettings.Lawnmower::new)
                     .orElseGet(() -> SearchPatternSettings.Lawnmower.fittedTo(groups));
+            case LAWNMOWER_SPREAD -> lawnmowerLineSpacing
+                    .map(spacing -> new SearchPatternSettings.SpreadLawnmower(spacing,
+                            SearchPatternSettings.SpreadLawnmower.DEFAULT_SILENCE))
+                    .orElseGet(() -> SearchPatternSettings.SpreadLawnmower.fittedTo(groups));
         };
         return new FleetConfiguration(groups, pattern)
                 .withDroneCarrier(catalog.droneCarrier(droneCarrierModel));
@@ -205,8 +209,9 @@ public record ScoringSettings(
         if (value.isEmpty()) {
             return Optional.empty();
         }
-        if (searchPattern != SearchPatternName.LAWNMOWER) {
-            throw new IllegalArgumentException(key + " is only for the lawnmower, but the search"
+        if (!searchPattern.followsLines()) {
+            throw new IllegalArgumentException(key + " is only for the lawnmowers (lawnmower,"
+                    + " lawnmower-spread), but the search"
                     + " pattern is " + searchPattern.inSettings()
                     + " (SWARM_SCORING_SEARCH_PATTERN / swarm.scoring.search-pattern)");
         }

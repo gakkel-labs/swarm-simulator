@@ -64,7 +64,16 @@ with messages every 2 minutes. For 20 drones, it is about 13 bits per second, li
 announcements. As before, each drone hears every message at once; the acoustic modem (#180) will
 add the delays, the losses and the range, in the engine only.
 
-**4. Not in the default list of the optimizer**, like the ant colony: the operator adds
+**4. By default, the marks "searched" no longer fade**, for both ant colonies. ADR-0020 made
+them fade by half in 6 h, like the pheromone of a real ant, which must go when the food is gone.
+But a wreck does not move: a place searched stays searched. Each pass still adds 1 to the mark,
+so once the search area is covered, the drones go by themselves where the fewest passes were
+made, with no fading. Fading becomes a setting of the fleet configuration: unset by default,
+`swarm.ant-colony.mark-half-life-hours` to bring it back (for example 6). The **intentions** still
+fade in 15 minutes: the one of a lost drone must go, or the others would avoid forever a place
+nobody searched. This changes decision 1 of ADR-0020 on this point.
+
+**5. Not in the default list of the optimizer**, like the ant colony: the operator adds
 `ant-colony-boids` to compare.
 
 ## Consequences
@@ -76,6 +85,7 @@ add the delays, the losses and the range, in the engine only.
 - `DroneMessage` has a third kind: `StripCenter` (ADR-0019), `Leg` (ADR-0020), `Position`.
 - The heading choice from the marks is shared with the ant colony (`MarkedHeadings`): a change of
   the rule changes both patterns.
+- The measures of the table below use the fading of 6 h; the ones with no fading follow.
 - The settings (60 s, 2 minutes, weight of 2) are first choices. The optimizer may try several
   weights later; for now, the operator chooses one per run.
 
@@ -107,12 +117,28 @@ What it says:
 - As for the ant colony, the interest is not on a flat seabed with perfect messages. It will come
   with the limited range of the modem (#180), then the obstacles and the real seabed (step 3.5).
 
+### With or without fading (2026-12-17)
+Same settings, weight of 2. "6 h" is the fading of ADR-0020, used in the table above; "never" is
+the new default.
+
+| Fleet | Ant colony, 6 h | Ant colony, never | Ant colony + Boids, 6 h | Ant colony + Boids, never |
+|---|---|---|---|---|
+| 10 side-scan | 61.7 % | 58.7 % | 61.3 % | 60.3 % |
+| 20 side-scan | 93.0 % | 92.0 % | 94.0 % | 93.7 % |
+| 10 forward sonar (manoeuvring) | 56.3 % | 57.3 % | 60.0 % | 56.7 % |
+| 20 forward sonar (manoeuvring) | 92.3 % | 94.0 % | 93.3 % | 96.0 % |
+
+Everything is within the margin of error: on a mission of 12 h, fading does not change the
+result. "Never" stays the default because it fits a wreck that does not move, and fading stays
+possible for longer missions or a moving target.
+
 ## Alternatives considered
 - **The legs of the ant colony, with the separation of Boids added**: it would be mostly the ant
   colony. ADR-0020 already noted that the marks keep the drones apart, so separation alone brings
   almost nothing. Refused: Boids would not be visible.
 - **Drawing the heading at each step**: too costly, and the drone zigzags.
 - **Keeping 60 s for every sensor**: measured above, bad for the side-scan sonar.
+- **Removing fading with no setting**: refused, the operator keeps both options to compare.
 - **Announcing legs like the ant colony**: a Boids drone does not know its leg in advance.
 - **A force that follows the slope of the marks around the drone** (gradient): more "Boids", but
   it only looks around the drone. ADR-0020 showed that a drone must look far (1 km) to leave a

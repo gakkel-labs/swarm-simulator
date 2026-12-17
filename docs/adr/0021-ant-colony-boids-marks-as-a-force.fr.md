@@ -67,7 +67,18 @@ avec des messages toutes les 2 minutes. Pour 20 drones, cela fait environ 13 bit
 comme les annonces de branche. Comme avant, chaque drone entend tout de suite tous les messages ;
 le modem acoustique (#180) ajoutera les délais, les pertes et la portée, dans le moteur seulement.
 
-**4. Hors de la liste par défaut de l'optimiseur**, comme la colonie de fourmis : l'opérateur
+**4. Par défaut, les marques « fouillé » ne s'effacent plus**, pour les deux colonies de fourmis.
+L'ADR-0020 les faisait baisser de moitié en 6 h, comme la phéromone d'une vraie fourmi, qui doit
+disparaître quand la nourriture n'est plus là. Mais une épave ne bouge pas : un endroit fouillé
+reste fouillé. Chaque passage ajoute toujours 1 à la marque, donc une fois la zone de recherche
+couverte, les drones vont d'eux-mêmes vers les endroits vus le moins de fois, sans effacement.
+L'effacement devient un réglage de la configuration de flotte : vide par défaut,
+`swarm.ant-colony.mark-half-life-hours` pour le remettre (par exemple 6). Les **intentions**
+s'effacent toujours en 15 minutes : celle d'un drone perdu doit disparaître, sinon les autres
+éviteraient pour toujours un endroit que personne n'a fouillé. Cela change la décision 1 de
+l'ADR-0020 sur ce point.
+
+**5. Hors de la liste par défaut de l'optimiseur**, comme la colonie de fourmis : l'opérateur
 l'ajoute avec `ant-colony-boids` pour comparer.
 
 ## Conséquences
@@ -79,6 +90,8 @@ l'ajoute avec `ant-colony-boids` pour comparer.
 - `DroneMessage` a un troisième type : `StripCenter` (ADR-0019), `Leg` (ADR-0020), `Position`.
 - Le choix du cap selon les marques est partagé avec la colonie de fourmis (`MarkedHeadings`) :
   un changement de la règle change les deux schémas.
+- Les mesures du tableau ci-dessous sont faites avec l'effacement de 6 h ; celles sans
+  effacement suivent.
 - Les réglages (60 s, 2 minutes, poids de 2) sont des premiers choix. L'optimiseur pourra
   essayer plusieurs poids plus tard ; pour l'instant, l'opérateur en choisit un par lancement.
 
@@ -113,6 +126,21 @@ Ce que ça dit :
   parfaits. Il viendra avec la portée limitée du modem (#180), puis les obstacles et le vrai fond
   marin (étape 3.5).
 
+### Avec ou sans effacement (2026-12-17)
+Mêmes réglages, poids de 2. « 6 h » est l'effacement de l'ADR-0020, utilisé dans le tableau
+ci-dessus ; « jamais » est le nouveau défaut.
+
+| Flotte | Fourmis, 6 h | Fourmis, jamais | Fourmis + Boids, 6 h | Fourmis + Boids, jamais |
+|---|---|---|---|---|
+| 10 sonar latéral | 61,7 % | 58,7 % | 61,3 % | 60,3 % |
+| 20 sonar latéral | 93,0 % | 92,0 % | 94,0 % | 93,7 % |
+| 10 sonar frontal (manœuvrants) | 56,3 % | 57,3 % | 60,0 % | 56,7 % |
+| 20 sonar frontal (manœuvrants) | 92,3 % | 94,0 % | 93,3 % | 96,0 % |
+
+Tout est dans la marge d'erreur : sur une mission de 12 h, l'effacement ne change pas le
+résultat. On garde « jamais » par défaut parce que c'est ce qui colle à une épave immobile, et
+l'effacement reste possible pour des missions plus longues ou une cible qui bouge.
+
 ## Alternatives envisagées
 - **Les branches de la colonie de fourmis, avec la séparation de Boids en plus** : ce serait
   surtout la colonie de fourmis. L'ADR-0020 notait déjà que les marques écartent les drones les
@@ -120,6 +148,8 @@ Ce que ça dit :
   visible.
 - **Tirer le cap à chaque pas** : trop coûteux, et le drone zigzague.
 - **Garder 60 s pour tous les capteurs** : mesuré plus haut, mauvais pour le sonar latéral.
+- **Supprimer l'effacement sans réglage** : refusé, l'opérateur garde les deux options pour
+  comparer.
 - **Annoncer des branches comme la colonie de fourmis** : un drone Boids ne connaît pas sa
   branche à l'avance.
 - **Une force qui suit la pente des marques autour du drone** (gradient) : plus « Boids », mais

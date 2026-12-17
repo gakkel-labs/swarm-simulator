@@ -161,10 +161,12 @@ public sealed interface SearchPatternSettings {
      * @param cellMeters the size of a cell of the map of each drone
      * @param seenBand   what the sensor sees on each side of the track, where the drones mark
      *                   their maps
+     * @param minimumLegMeters the shortest straight leg the sensor needs, 0 for none: the
+     *                         heading of the marks is kept at least that long
      * @param halfLife   how long a mark takes to fade by half
      */
     record AntColonyBoids(BoidsConfig boids, double markWeight, double cellMeters,
-                          SeenBand seenBand, Duration halfLife)
+                          SeenBand seenBand, double minimumLegMeters, Duration halfLife)
             implements SearchPatternSettings {
 
         /**
@@ -185,6 +187,10 @@ public sealed interface SearchPatternSettings {
                         + cellMeters);
             }
             Objects.requireNonNull(seenBand, "seenBand");
+            if (!(minimumLegMeters >= 0) || !Double.isFinite(minimumLegMeters)) {
+                throw new IllegalArgumentException("the minimum leg must be >= 0 m, got "
+                        + minimumLegMeters);
+            }
             AntColony.requirePositive(halfLife, "the half-life of a mark");
         }
 
@@ -201,7 +207,7 @@ public sealed interface SearchPatternSettings {
                                               List<DroneGroup> droneGroups) {
             AntColony antColony = AntColony.fittedTo(droneGroups);
             return new AntColonyBoids(boids, markWeight, antColony.cellMeters(),
-                    antColony.seenBand(), antColony.halfLife());
+                    antColony.seenBand(), antColony.minimumLegMeters(), antColony.halfLife());
         }
     }
 }

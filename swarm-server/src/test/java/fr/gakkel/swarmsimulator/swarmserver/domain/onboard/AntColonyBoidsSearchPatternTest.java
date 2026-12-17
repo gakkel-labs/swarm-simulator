@@ -32,8 +32,8 @@ class AntColonyBoidsSearchPatternTest {
     private static final Vector3D NORTH = new Vector3D(0, 0, 1.5);
 
     private static AntColonyBoidsSearchPattern pattern(double markWeight, long seed) {
-        return new AntColonyBoidsSearchPattern(BOIDS, markWeight, CELL_METERS, BAND, HALF_LIFE,
-                new Random(seed), new Random(~seed));
+        return new AntColonyBoidsSearchPattern(BOIDS, markWeight, CELL_METERS, BAND, 0,
+                HALF_LIFE, new Random(seed), new Random(~seed));
     }
 
     private static AntColonyBoidsSearchPattern pattern(long seed) {
@@ -153,6 +153,19 @@ class AntColonyBoidsSearchPatternTest {
             Vector3D first = pattern.steer(knowledge(at(500, 500), 0, List.of()));
 
             Vector3D later = pattern.steer(knowledge(at(500, 530), 20, List.of()));
+
+            assertThat(later).isEqualTo(first);
+        }
+
+        @Test
+        void sensorThatNeedsLongStraightLegs_keepsItsHeadingLonger() {
+            // A leg of 300 m at 1.5 m/s: 200 s on the same heading, not 60 s.
+            AntColonyBoidsSearchPattern pattern = new AntColonyBoidsSearchPattern(BOIDS,
+                    MARK_WEIGHT, CELL_METERS, BAND, 300, HALF_LIFE, new Random(5),
+                    new Random(6));
+            Vector3D first = pattern.steer(knowledge(at(500, 500), 0, List.of()));
+
+            Vector3D later = pattern.steer(knowledge(at(500, 650), 100, List.of()));
 
             assertThat(later).isEqualTo(first);
         }

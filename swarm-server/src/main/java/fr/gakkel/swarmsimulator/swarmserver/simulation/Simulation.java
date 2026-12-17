@@ -223,7 +223,8 @@ public final class Simulation {
             case SearchPatternSettings.AntColonyBoids antColonyBoids ->
                     new AntColonyBoidsSearchPattern(antColonyBoids.boids(),
                             antColonyBoids.markWeight(), antColonyBoids.cellMeters(),
-                            antColonyBoids.seenBand(), antColonyBoids.halfLife(),
+                            antColonyBoids.seenBand(), antColonyBoids.minimumLegMeters(),
+                            antColonyBoids.halfLife(),
                             searchPatternRandom, new Random(masterSeed ^ MARK_HEADING_SEED_SALT));
         };
         Simulation simulation = new Simulation(world, searchPattern,

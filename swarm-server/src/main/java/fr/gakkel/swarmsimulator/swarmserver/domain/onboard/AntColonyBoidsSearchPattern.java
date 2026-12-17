@@ -20,10 +20,11 @@ import java.util.Random;
  * heading drawn with the probability rule of the ant colony ({@link MarkedHeadings}), times the
  * mark weight of the fleet configuration. With a weight of 0, it is Boids alone.
  *
- * <p>The heading is drawn again every {@value #HEADING_INTERVAL_SECONDS} s, not at each step:
- * drawing costs a look at the map along 16 headings, and a heading that changes at each step
- * would only make the drone zigzag. At each draw, the drone marks its own track since the draw
- * before.
+ * <p>The heading is drawn again after a leg, not at each step: drawing costs a look at the map
+ * along 16 headings, and a heading that changes at each step would only make the drone zigzag. A
+ * leg lasts {@value #HEADING_INTERVAL_SECONDS} s at cruise speed, or longer when the sensor needs
+ * longer straight legs (a side-scan sonar does, a forward-imaging sonar does not), and at least
+ * two cells. At each draw, the drone marks its own track since the draw before.
  *
  * <p>A Boids drone does not plan its legs, so it cannot announce them like the ant colony. Every
  * {@value #MESSAGE_INTERVAL_SECONDS} s, it tells where it is and its velocity, in a short
@@ -37,12 +38,12 @@ import java.util.Random;
  */
 public final class AntColonyBoidsSearchPattern implements SearchPattern {
 
-    /** How often a drone draws the heading of its mark force again. */
+    /** How often a drone draws the heading of its mark force again, when its sensor allows. */
     static final double HEADING_INTERVAL_SECONDS = 60;
     /** How often a drone tells where it is: the 2 minutes planned in ADR-0020. */
     static final double MESSAGE_INTERVAL_SECONDS = 120;
-    /** The heading draw looks at least this many cells ahead. */
-    private static final double MINIMUM_LOOK_CELLS = 2;
+    /** A leg is at least this many cells long. */
+    private static final double MINIMUM_LEG_CELLS = 2;
 
     /** What one drone remembers during its search. */
     private static final class DroneMemory {
@@ -69,28 +70,32 @@ public final class AntColonyBoidsSearchPattern implements SearchPattern {
     private final double markWeight;
     private final double cellMeters;
     private final SeenBand seenBand;
+    private final double minimumLegMeters;
     private final double halfLifeSeconds;
     private final Random headingRandom;
     private final Map<Integer, DroneMemory> memoryByLaunchIndex = new HashMap<>();
 
     /**
-     * @param boids         the Boids weights and radii
-     * @param markWeight    the weight of the mark force, 0 for Boids alone
-     * @param cellMeters    the size of a cell of the map of each drone
-     * @param seenBand      what the sensor of the drones sees on each side of their track
-     * @param halfLife      how long a mark takes to fade by half
-     * @param wanderRandom  drives the wander force of Boids: give it a generator built from the
-     *                      seed
-     * @param headingRandom draws the headings of the mark force: another generator built from
-     *                      the seed
+     * @param boids            the Boids weights and radii
+     * @param markWeight       the weight of the mark force, 0 for Boids alone
+     * @param cellMeters       the size of a cell of the map of each drone
+     * @param seenBand         what the sensor of the drones sees on each side of their track
+     * @param minimumLegMeters the shortest straight leg the sensor needs, 0 for none
+     * @param halfLife         how long a mark takes to fade by half
+     * @param wanderRandom     drives the wander force of Boids: give it a generator built from the
+     *                         seed
+     * @param headingRandom    draws the headings of the mark force: another generator built from
+     *                         the seed
      */
     public AntColonyBoidsSearchPattern(BoidsConfig boids, double markWeight, double cellMeters,
-                                       SeenBand seenBand, Duration halfLife, Random wanderRandom,
+                                       SeenBand seenBand, double minimumLegMeters,
+                                       Duration halfLife, Random wanderRandom,
                                        Random headingRandom) {
         this.boidsRules = new BoidsRules(boids, wanderRandom);
         this.markWeight = markWeight;
         this.cellMeters = cellMeters;
         this.seenBand = Objects.requireNonNull(seenBand, "seenBand");
+        this.minimumLegMeters = minimumLegMeters;
         this.halfLifeSeconds = halfLife.toMillis() / 1000.0;
         this.headingRandom = Objects.requireNonNull(headingRandom, "headingRandom");
     }
@@ -147,13 +152,14 @@ public final class AntColonyBoidsSearchPattern implements SearchPattern {
         if (memory.lastDrawPosition != null) {
             memory.searched.markSegment(memory.lastDrawPosition, position, seenBand, now);
         }
-        double lookMeters = Math.max(MINIMUM_LOOK_CELLS * cellMeters, HEADING_INTERVAL_SECONDS
-                * knowledge.identity().movement().cruiseSpeedMetersPerSecond());
+        double cruiseSpeed = knowledge.identity().movement().cruiseSpeedMetersPerSecond();
+        double legMeters = Math.max(Math.max(minimumLegMeters, MINIMUM_LEG_CELLS * cellMeters),
+                HEADING_INTERVAL_SECONDS * cruiseSpeed);
         Vector3D end = MarkedHeadings.drawLegEnd(memory.searched, memory.intended, seenBand,
-                position, lookMeters, knowledge.searchArea(), now, headingRandom);
+                position, legMeters, knowledge.searchArea(), now, headingRandom);
         memory.markForce = end.subtract(position).normalize();
         memory.lastDrawPosition = position;
-        memory.nextDrawSeconds = now + HEADING_INTERVAL_SECONDS;
+        memory.nextDrawSeconds = now + legMeters / cruiseSpeed;
     }
 
     // Keeps the track each position heard announces as an intention, and marks the track since

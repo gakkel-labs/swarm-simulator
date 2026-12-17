@@ -26,6 +26,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Target;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.AntColonyBoidsSearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.AntColonySearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.BoidsSearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneIdentity;
@@ -78,6 +79,7 @@ public final class Simulation {
     private static final long SEARCH_PATTERN_SEED_SALT = 0xC2B2AE3D27D4EB4FL;
     private static final long LOSS_RISK_SEED_SALT = 0x165667B19E3779F9L;
     private static final long DETECTION_SEED_SALT = 0x27D4EB2F165667C5L;
+    private static final long MARK_HEADING_SEED_SALT = 0x85EBCA77C2B2AE63L;
 
     /** A drone eaten by the demo predator, waiting to come back into the search area. */
     private record PendingRespawn(Agent agent, double dueAtSeconds) {}
@@ -216,6 +218,13 @@ public final class Simulation {
                     new AntColonySearchPattern(antColony.cellMeters(), antColony.seenBand(),
                             antColony.minimumLegMeters(), antColony.halfLife(),
                             searchPatternRandom);
+            // Two generators: the heading draws never change the wander of Boids, so with a
+            // mark weight of 0 the drones fly exactly like Boids alone.
+            case SearchPatternSettings.AntColonyBoids antColonyBoids ->
+                    new AntColonyBoidsSearchPattern(antColonyBoids.boids(),
+                            antColonyBoids.markWeight(), antColonyBoids.cellMeters(),
+                            antColonyBoids.seenBand(), antColonyBoids.halfLife(),
+                            searchPatternRandom, new Random(masterSeed ^ MARK_HEADING_SEED_SALT));
         };
         Simulation simulation = new Simulation(world, searchPattern,
                 new Random(masterSeed ^ RESPAWN_SEED_SALT), lossRisk,

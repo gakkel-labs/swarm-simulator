@@ -108,6 +108,10 @@ public final class ScoringCommand {
                     + format(antColony.cellMeters()) + " m, legs of at least "
                     + format(antColony.minimumLegMeters()) + " m, marks fade by half in "
                     + format(antColony.halfLife().toMillis() / 3_600_000.0) + " h)";
+            case SearchPatternSettings.AntColonyBoids antColonyBoids -> "ant colony + Boids"
+                    + " (marks weigh " + format(antColonyBoids.markWeight()) + ", cells of "
+                    + format(antColonyBoids.cellMeters()) + " m, marks fade by half in "
+                    + format(antColonyBoids.halfLife().toMillis() / 3_600_000.0) + " h)";
         };
     }
 

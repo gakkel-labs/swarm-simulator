@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings.AntColony;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings.AntColonyBoids;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings.Lawnmower;
 import java.time.Duration;
 import java.util.List;
@@ -82,5 +83,41 @@ class SearchPatternSettingsTest {
         assertThatThrownBy(() -> new AntColony(20, new SeenBand(15, 35), 300, Duration.ZERO))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("half-life");
+    }
+
+    @Test
+    void antColonyBoidsFittedTo_sideScan_takesTheMapsOfTheAntColonyAndTheDefaultWeight() {
+        BoidsConfig boids = BoidsConfig.builder().build();
+
+        AntColonyBoids antColonyBoids = AntColonyBoids.fittedTo(boids, List.of(SIDE_SCAN));
+
+        AntColony antColony = AntColony.fittedTo(List.of(SIDE_SCAN));
+        assertThat(antColonyBoids).isEqualTo(new AntColonyBoids(boids,
+                AntColonyBoids.DEFAULT_MARK_WEIGHT, antColony.cellMeters(),
+                antColony.seenBand(), antColony.halfLife()));
+    }
+
+    @Test
+    void antColonyBoids_negativeMarkWeight_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> new AntColonyBoids(BoidsConfig.builder().build(), -1, 20,
+                new SeenBand(15, 35), Duration.ofHours(6)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("mark weight");
+    }
+
+    @Test
+    void antColonyBoids_markWeightNotFinite_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> new AntColonyBoids(BoidsConfig.builder().build(), Double.NaN,
+                20, new SeenBand(15, 35), Duration.ofHours(6)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("mark weight");
+    }
+
+    @Test
+    void antColonyBoids_cellNotPositive_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> new AntColonyBoids(BoidsConfig.builder().build(), 2, 0,
+                new SeenBand(15, 35), Duration.ofHours(6)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("cell");
     }
 }

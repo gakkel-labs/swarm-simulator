@@ -149,4 +149,53 @@ public sealed interface SearchPatternSettings {
             }
         }
     }
+
+    /**
+     * The ant colony + Boids (#159, ADR-0021): the drones flock with the Boids rules, and the
+     * marks of the ant colony are one more force, which pushes each drone towards the places it
+     * believes not searched yet.
+     *
+     * @param boids      the Boids weights and radii
+     * @param markWeight the weight of the mark force, next to the Boids weights: 0 for Boids
+     *                   alone
+     * @param cellMeters the size of a cell of the map of each drone
+     * @param seenBand   what the sensor sees on each side of the track, where the drones mark
+     *                   their maps
+     * @param halfLife   how long a mark takes to fade by half
+     */
+    record AntColonyBoids(BoidsConfig boids, double markWeight, double cellMeters,
+                          SeenBand seenBand, Duration halfLife)
+            implements SearchPatternSettings {
+
+        /**
+         * Close to the separation weight of Boids (1.8): the marks count as much as keeping
+         * apart. Our first choice, measured in ADR-0021.
+         */
+        public static final double DEFAULT_MARK_WEIGHT = 2;
+
+        public AntColonyBoids {
+            Objects.requireNonNull(boids, "boids");
+            // "!(x >= 0)" also refuses NaN, which fails every comparison.
+            if (!(markWeight >= 0) || !Double.isFinite(markWeight)) {
+                throw new IllegalArgumentException("the mark weight must be >= 0, got "
+                        + markWeight);
+            }
+            if (!(cellMeters > 0) || !Double.isFinite(cellMeters)) {
+                throw new IllegalArgumentException("the cell size must be > 0 m, got "
+                        + cellMeters);
+            }
+            Objects.requireNonNull(seenBand, "seenBand");
+            AntColony.requirePositive(halfLife, "the half-life of a mark");
+        }
+
+        /**
+         * The ant colony + Boids for these drones: the maps of {@link AntColony#fittedTo}, the
+         * Boids settings given and the default mark weight.
+         */
+        public static AntColonyBoids fittedTo(BoidsConfig boids, List<DroneGroup> droneGroups) {
+            AntColony antColony = AntColony.fittedTo(droneGroups);
+            return new AntColonyBoids(boids, DEFAULT_MARK_WEIGHT, antColony.cellMeters(),
+                    antColony.seenBand(), antColony.halfLife());
+        }
+    }
 }

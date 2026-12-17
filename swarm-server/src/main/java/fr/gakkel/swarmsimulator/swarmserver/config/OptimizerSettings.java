@@ -3,6 +3,7 @@ package fr.gakkel.swarmsimulator.swarmserver.config;
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -110,7 +111,9 @@ public record OptimizerSettings(
                 searchPatterns,
                 lineSpacings,
                 Settings.resolveBoids(env, props),
-                ScoringSettings.readMarkWeight(env, props),
+                searchPatterns.contains(SearchPatternName.ANT_COLONY_BOIDS)
+                        ? ScoringSettings.readMarkWeight(env, props)
+                        : SearchPatternSettings.AntColonyBoids.DEFAULT_MARK_WEIGHT,
                 ScoringSettings.readSimulationCount(env, props),
                 ScoringSettings.readDroneCatalogLocation(env, props),
                 Settings.resolveSeed(env, props));

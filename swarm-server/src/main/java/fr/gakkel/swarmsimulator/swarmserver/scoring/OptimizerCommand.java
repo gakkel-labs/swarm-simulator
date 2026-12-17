@@ -167,8 +167,8 @@ public final class OptimizerCommand {
             case SearchPatternSettings.SpreadLawnmower spread -> "spread lawnmower, "
                     + describe(spread.lineSpacing());
             case SearchPatternSettings.AntColony antColony -> "ant colony";
-            case SearchPatternSettings.AntColonyBoids antColonyBoids -> String.format(Locale.ROOT,
-                    "ant colony + Boids, marks weigh %.1f", antColonyBoids.markWeight());
+            case SearchPatternSettings.AntColonyBoids antColonyBoids ->
+                    "ant colony + Boids, marks weigh " + antColonyBoids.markWeight();
         };
     }
 

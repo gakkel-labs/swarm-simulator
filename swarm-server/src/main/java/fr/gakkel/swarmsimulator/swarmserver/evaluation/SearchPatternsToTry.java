@@ -43,6 +43,11 @@ public record SearchPatternsToTry(Optional<BoidsConfig> boids, boolean lawnmower
 
         public AntColonyBoids {
             Objects.requireNonNull(boids, "boids");
+            // "!(x >= 0)" also refuses NaN, which fails every comparison.
+            if (!(markWeight >= 0) || !Double.isFinite(markWeight)) {
+                throw new IllegalArgumentException("the mark weight must be >= 0, got "
+                        + markWeight);
+            }
         }
     }
 

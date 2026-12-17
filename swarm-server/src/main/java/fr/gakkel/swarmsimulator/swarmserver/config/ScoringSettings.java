@@ -35,8 +35,8 @@ import java.util.Properties;
  *
  * @param droneCarrierModel    the drone carrier of the fleet, by its name in the drone catalog
  * @param boids                the weights and radii of Boids, read even for another pattern
- * @param markWeight           the weight of the marks of the ant colony + Boids (#159), read
- *                             even for another pattern
+ * @param markWeight           the weight of the marks of the ant colony + Boids (#159), the
+ *                             default for another pattern
  * @param lawnmowerLineSpacing the distances between the lines of the lawnmower, or empty to take
  *                             the ones that fit the sensors of the fleet
  */
@@ -91,7 +91,10 @@ public record ScoringSettings(
         String droneCatalog = readDroneCatalogLocation(env, props);
         SearchPatternName searchPattern = readSearchPattern(env, props);
         return new ScoringSettings(mission, droneCarrier, fleet, searchPattern,
-                Settings.resolveBoids(env, props), readMarkWeight(env, props),
+                Settings.resolveBoids(env, props),
+                searchPattern == SearchPatternName.ANT_COLONY_BOIDS
+                        ? readMarkWeight(env, props)
+                        : SearchPatternSettings.AntColonyBoids.DEFAULT_MARK_WEIGHT,
                 readLineSpacing(env, props, searchPattern), simulationCount, droneCatalog,
                 Settings.resolveSeed(env, props));
     }

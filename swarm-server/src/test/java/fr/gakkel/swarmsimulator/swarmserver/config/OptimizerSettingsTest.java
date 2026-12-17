@@ -110,6 +110,15 @@ class OptimizerSettingsTest {
     }
 
     @Test
+    void load_badMarkWeightWithoutTheAntColonyBoids_isNotRead() {
+        Map<String, String> env = requiredKeys();
+        env.put("SWARM_ANT_COLONY_BOIDS_MARK_WEIGHT", "-1");
+
+        assertThat(load(env).markWeight())
+                .isEqualTo(SearchPatternSettings.AntColonyBoids.DEFAULT_MARK_WEIGHT);
+    }
+
+    @Test
     void load_noMarkWeight_takesTheDefault() {
         assertThat(load(requiredKeys()).markWeight())
                 .isEqualTo(SearchPatternSettings.AntColonyBoids.DEFAULT_MARK_WEIGHT);

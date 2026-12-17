@@ -158,6 +158,20 @@ class AntColonyBoidsSearchPatternTest {
         }
 
         @Test
+        void headingThatLeavesTheSearchArea_isDrawnAgainAtTheSide() {
+            // The heading drawn in the middle may point east; at 5 m from the east side, a heavy
+            // mark force must not press the drone against it until the end of the leg.
+            for (long seed : fiftySeeds()) {
+                AntColonyBoidsSearchPattern pattern = pattern(5, seed);
+                pattern.steer(knowledge(at(500, 500), 0, List.of()));
+
+                Vector3D atTheSide = pattern.steer(knowledge(at(995, 500), 10, List.of()));
+
+                assertThat(atTheSide.x()).as("seed %d", seed).isLessThanOrEqualTo(0);
+            }
+        }
+
+        @Test
         void sensorThatNeedsLongStraightLegs_keepsItsHeadingLonger() {
             // A leg of 300 m at 1.5 m/s: 200 s on the same heading, not 60 s.
             AntColonyBoidsSearchPattern pattern = new AntColonyBoidsSearchPattern(BOIDS,

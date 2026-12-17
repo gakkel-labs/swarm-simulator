@@ -478,6 +478,15 @@ class ScoringSettingsTest {
         }
 
         @Test
+        void badMarkWeightWithAnotherPattern_isNotRead() {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_SEARCH_PATTERN", "lawnmower");
+            env.put("SWARM_ANT_COLONY_BOIDS_MARK_WEIGHT", "-1");
+
+            assertThat(searchPattern(env)).isInstanceOf(SearchPatternSettings.Lawnmower.class);
+        }
+
+        @Test
         void lineSpacingWithTheAntColony_throwsNamingTheLawnmowers() {
             Map<String, String> env = requiredKeys();
             env.put("SWARM_SCORING_SEARCH_PATTERN", "ant-colony");

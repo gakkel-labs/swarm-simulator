@@ -1,6 +1,7 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain.onboard;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SeenBand;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import java.time.Duration;
@@ -23,8 +24,11 @@ import java.util.Random;
  * <p>The heading is drawn again after a leg, not at each step: drawing costs a look at the map
  * along 16 headings, and a heading that changes at each step would only make the drone zigzag. A
  * leg lasts {@value #HEADING_INTERVAL_SECONDS} s at cruise speed, or longer when the sensor needs
- * longer straight legs (a side-scan sonar does, a forward-imaging sonar does not), and at least
- * two cells. At each draw, the drone marks its own track since the draw before.
+ * longer straight legs (a side-scan sonar does, a forward-imaging sonar does not), at least a few
+ * turn radiuses (a torpedo turns wide) and at least two cells. At each draw, the drone marks its
+ * own track since the draw before. The heading is also drawn again when it would take the drone
+ * out of the search area at the side: a heavy mark force would beat the walls of Boids, and press
+ * the drone against the side until the end of the leg.
  *
  * <p>A Boids drone does not plan its legs, so it cannot announce them like the ant colony. Every
  * {@value #MESSAGE_INTERVAL_SECONDS} s, it tells where it is and its velocity, in a short
@@ -42,6 +46,8 @@ public final class AntColonyBoidsSearchPattern implements SearchPattern {
     static final double HEADING_INTERVAL_SECONDS = 60;
     /** How often a drone tells where it is: the 2 minutes planned in ADR-0020. */
     static final double MESSAGE_INTERVAL_SECONDS = 120;
+    /** A leg is at least this many turn radiuses long, like in the ant colony. */
+    private static final double LEG_TURN_RADIUSES = 4;
     /** A leg is at least this many cells long. */
     private static final double MINIMUM_LEG_CELLS = 2;
 
@@ -67,6 +73,7 @@ public final class AntColonyBoidsSearchPattern implements SearchPattern {
     }
 
     private final BoidsRules boidsRules;
+    private final double boundaryRadiusMeters;
     private final double markWeight;
     private final double cellMeters;
     private final SeenBand seenBand;
@@ -92,6 +99,7 @@ public final class AntColonyBoidsSearchPattern implements SearchPattern {
                                        Duration halfLife, Random wanderRandom,
                                        Random headingRandom) {
         this.boidsRules = new BoidsRules(boids, wanderRandom);
+        this.boundaryRadiusMeters = boids.boundaryRepulsionRadius();
         this.markWeight = markWeight;
         this.cellMeters = cellMeters;
         this.seenBand = Objects.requireNonNull(seenBand, "seenBand");
@@ -111,7 +119,8 @@ public final class AntColonyBoidsSearchPattern implements SearchPattern {
                         new PheromoneMap(knowledge.searchArea(), cellMeters,
                                 AntColonySearchPattern.INTENTION_HALF_LIFE_SECONDS)));
         hear(memory, knowledge, now);
-        if (memory.markForce == null || now >= memory.nextDrawSeconds) {
+        if (memory.markForce == null || now >= memory.nextDrawSeconds
+                || leavesTheSearchArea(position, memory.markForce, knowledge.searchArea())) {
             drawMarkForce(memory, knowledge, position, now);
         }
         if (memory.messageToSend == null && now >= memory.nextMessageSeconds) {
@@ -153,8 +162,10 @@ public final class AntColonyBoidsSearchPattern implements SearchPattern {
             memory.searched.markSegment(memory.lastDrawPosition, position, seenBand, now);
         }
         double cruiseSpeed = knowledge.identity().movement().cruiseSpeedMetersPerSecond();
-        double legMeters = Math.max(Math.max(minimumLegMeters, MINIMUM_LEG_CELLS * cellMeters),
-                HEADING_INTERVAL_SECONDS * cruiseSpeed);
+        double legMeters = Math.max(
+                Math.max(minimumLegMeters, MINIMUM_LEG_CELLS * cellMeters),
+                Math.max(LEG_TURN_RADIUSES * knowledge.identity().turnRadiusMeters(),
+                        HEADING_INTERVAL_SECONDS * cruiseSpeed));
         Vector3D end = MarkedHeadings.drawLegEnd(memory.searched, memory.intended, seenBand,
                 position, legMeters, knowledge.searchArea(), now, headingRandom);
         memory.markForce = end.subtract(position).normalize();
@@ -191,6 +202,16 @@ public final class AntColonyBoidsSearchPattern implements SearchPattern {
                         seenBand, now);
             }
         }
+    }
+
+    // True when the mark force points out of the search area, from closer to its side than the
+    // walls of Boids push.
+    private boolean leavesTheSearchArea(Vector3D position, Vector3D markForce,
+                                        SearchArea searchArea) {
+        double east = position.x() + markForce.x() * boundaryRadiusMeters;
+        double north = position.z() + markForce.z() * boundaryRadiusMeters;
+        return east < 0 || east > searchArea.widthEastMeters()
+                || north < 0 || north > searchArea.lengthNorthMeters();
     }
 
     private static Vector3D flat(Vector3D position) {

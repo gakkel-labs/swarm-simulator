@@ -4,7 +4,6 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SeenBand;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
-import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -78,7 +77,6 @@ public final class AntColonyBoidsSearchPattern implements SearchPattern {
     private final double cellMeters;
     private final SeenBand seenBand;
     private final double minimumLegMeters;
-    private final double halfLifeSeconds;
     private final Random headingRandom;
     private final Map<Integer, DroneMemory> memoryByLaunchIndex = new HashMap<>();
 
@@ -88,7 +86,6 @@ public final class AntColonyBoidsSearchPattern implements SearchPattern {
      * @param cellMeters       the size of a cell of the map of each drone
      * @param seenBand         what the sensor of the drones sees on each side of their track
      * @param minimumLegMeters the shortest straight leg the sensor needs, 0 for none
-     * @param halfLife         how long a mark takes to fade by half
      * @param wanderRandom     drives the wander force of Boids: give it a generator built from the
      *                         seed
      * @param headingRandom    draws the headings of the mark force: another generator built from
@@ -96,15 +93,13 @@ public final class AntColonyBoidsSearchPattern implements SearchPattern {
      */
     public AntColonyBoidsSearchPattern(BoidsConfig boids, double markWeight, double cellMeters,
                                        SeenBand seenBand, double minimumLegMeters,
-                                       Duration halfLife, Random wanderRandom,
-                                       Random headingRandom) {
+                                       Random wanderRandom, Random headingRandom) {
         this.boidsRules = new BoidsRules(boids, wanderRandom);
         this.boundaryRadiusMeters = boids.boundaryRepulsionRadius();
         this.markWeight = markWeight;
         this.cellMeters = cellMeters;
         this.seenBand = Objects.requireNonNull(seenBand, "seenBand");
         this.minimumLegMeters = minimumLegMeters;
-        this.halfLifeSeconds = halfLife.toMillis() / 1000.0;
         this.headingRandom = Objects.requireNonNull(headingRandom, "headingRandom");
     }
 
@@ -115,7 +110,7 @@ public final class AntColonyBoidsSearchPattern implements SearchPattern {
         DroneMemory memory = memoryByLaunchIndex.computeIfAbsent(
                 knowledge.identity().launchIndex(),
                 launchIndex -> new DroneMemory(
-                        new PheromoneMap(knowledge.searchArea(), cellMeters, halfLifeSeconds),
+                        PheromoneMap.lasting(knowledge.searchArea(), cellMeters),
                         new PheromoneMap(knowledge.searchArea(), cellMeters,
                                 AntColonySearchPattern.INTENTION_HALF_LIFE_SECONDS)));
         hear(memory, knowledge, now);

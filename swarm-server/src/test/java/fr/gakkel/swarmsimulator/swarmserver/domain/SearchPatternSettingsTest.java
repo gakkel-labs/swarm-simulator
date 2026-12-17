@@ -7,7 +7,6 @@ import static org.assertj.core.api.Assertions.within;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings.AntColony;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings.AntColonyBoids;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings.Lawnmower;
-import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -48,7 +47,7 @@ class SearchPatternSettingsTest {
         AntColony antColony = AntColony.fittedTo(List.of(SIDE_SCAN));
 
         assertThat(antColony).isEqualTo(new AntColony(20, new SeenBand(15, 35),
-                AntColony.SIDE_SCAN_MINIMUM_LEG_METERS, AntColony.DEFAULT_HALF_LIFE));
+                AntColony.SIDE_SCAN_MINIMUM_LEG_METERS));
     }
 
     @Test
@@ -72,17 +71,9 @@ class SearchPatternSettingsTest {
 
     @Test
     void antColony_cellNotPositive_throwsIllegalArgumentException() {
-        assertThatThrownBy(() -> new AntColony(0, new SeenBand(15, 35), 300,
-                Duration.ofHours(6)))
+        assertThatThrownBy(() -> new AntColony(0, new SeenBand(15, 35), 300))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("cell");
-    }
-
-    @Test
-    void antColony_halfLifeNotPositive_throwsIllegalArgumentException() {
-        assertThatThrownBy(() -> new AntColony(20, new SeenBand(15, 35), 300, Duration.ZERO))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("half-life");
     }
 
     @Test
@@ -94,13 +85,13 @@ class SearchPatternSettingsTest {
         AntColony antColony = AntColony.fittedTo(List.of(SIDE_SCAN));
         assertThat(antColonyBoids).isEqualTo(new AntColonyBoids(boids,
                 AntColonyBoids.DEFAULT_MARK_WEIGHT, antColony.cellMeters(),
-                antColony.seenBand(), antColony.minimumLegMeters(), antColony.halfLife()));
+                antColony.seenBand(), antColony.minimumLegMeters()));
     }
 
     @Test
     void antColonyBoids_negativeMarkWeight_throwsIllegalArgumentException() {
         assertThatThrownBy(() -> new AntColonyBoids(BoidsConfig.builder().build(), -1, 20,
-                new SeenBand(15, 35), 300, Duration.ofHours(6)))
+                new SeenBand(15, 35), 300))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("mark weight");
     }
@@ -108,7 +99,7 @@ class SearchPatternSettingsTest {
     @Test
     void antColonyBoids_markWeightNotFinite_throwsIllegalArgumentException() {
         assertThatThrownBy(() -> new AntColonyBoids(BoidsConfig.builder().build(), Double.NaN,
-                20, new SeenBand(15, 35), 300, Duration.ofHours(6)))
+                20, new SeenBand(15, 35), 300))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("mark weight");
     }
@@ -116,7 +107,7 @@ class SearchPatternSettingsTest {
     @Test
     void antColonyBoids_cellNotPositive_throwsIllegalArgumentException() {
         assertThatThrownBy(() -> new AntColonyBoids(BoidsConfig.builder().build(), 2, 0,
-                new SeenBand(15, 35), 300, Duration.ofHours(6)))
+                new SeenBand(15, 35), 300))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("cell");
     }

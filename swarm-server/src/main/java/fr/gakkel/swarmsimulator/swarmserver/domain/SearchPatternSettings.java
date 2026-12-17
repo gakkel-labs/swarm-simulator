@@ -90,10 +90,8 @@ public sealed interface SearchPatternSettings {
      * @param seenBand         what the sensor sees on each side of the track, where the drones
      *                         mark their maps
      * @param minimumLegMeters the shortest straight leg the sensor needs, 0 for none
-     * @param halfLife         how long a mark takes to fade by half
      */
-    record AntColony(double cellMeters, SeenBand seenBand, double minimumLegMeters,
-                     Duration halfLife)
+    record AntColony(double cellMeters, SeenBand seenBand, double minimumLegMeters)
             implements SearchPatternSettings {
 
         /**
@@ -101,8 +99,6 @@ public sealed interface SearchPatternSettings {
          * when it goes straight. 300 m is about 3 min at 1.5 m/s; our choice, to tune later.
          */
         public static final double SIDE_SCAN_MINIMUM_LEG_METERS = 300;
-        /** Longer than one pass over the search area by the fleet, shorter than the mission. */
-        public static final Duration DEFAULT_HALF_LIFE = Duration.ofHours(6);
 
         public AntColony {
             // "!(x > 0)" also refuses NaN, which fails every comparison.
@@ -115,12 +111,11 @@ public sealed interface SearchPatternSettings {
                 throw new IllegalArgumentException("the minimum leg must be >= 0 m, got "
                         + minimumLegMeters);
             }
-            requirePositive(halfLife, "the half-life of a mark");
         }
 
         /**
          * The ant colony for these drones: the band all their sensors see, cells as wide as that
-         * band, the longest minimum leg of their sensors and the default times.
+         * band and the longest minimum leg of their sensors.
          */
         public static AntColony fittedTo(List<DroneGroup> droneGroups) {
             SeenBand band = droneGroups.stream()
@@ -132,7 +127,7 @@ public sealed interface SearchPatternSettings {
                     .mapToDouble(group -> minimumLegFor(group.specification().searchSensor()))
                     .max()
                     .orElseThrow();
-            return new AntColony(band.widthMeters(), band, minimumLeg, DEFAULT_HALF_LIFE);
+            return new AntColony(band.widthMeters(), band, minimumLeg);
         }
 
         private static double minimumLegFor(SearchSensor sensor) {
@@ -140,13 +135,6 @@ public sealed interface SearchPatternSettings {
                 case SearchSensor.SideScanSonar sideScan -> SIDE_SCAN_MINIMUM_LEG_METERS;
                 case SearchSensor.ForwardImagingSonar forward -> 0;
             };
-        }
-
-        private static void requirePositive(Duration duration, String name) {
-            Objects.requireNonNull(duration, name);
-            if (duration.isNegative() || duration.isZero()) {
-                throw new IllegalArgumentException(name + " must be positive, got " + duration);
-            }
         }
     }
 
@@ -163,10 +151,9 @@ public sealed interface SearchPatternSettings {
      *                   their maps
      * @param minimumLegMeters the shortest straight leg the sensor needs, 0 for none: the
      *                         heading of the marks is kept at least that long
-     * @param halfLife   how long a mark takes to fade by half
      */
     record AntColonyBoids(BoidsConfig boids, double markWeight, double cellMeters,
-                          SeenBand seenBand, double minimumLegMeters, Duration halfLife)
+                          SeenBand seenBand, double minimumLegMeters)
             implements SearchPatternSettings {
 
         /**
@@ -191,7 +178,6 @@ public sealed interface SearchPatternSettings {
                 throw new IllegalArgumentException("the minimum leg must be >= 0 m, got "
                         + minimumLegMeters);
             }
-            AntColony.requirePositive(halfLife, "the half-life of a mark");
         }
 
         /**
@@ -207,7 +193,7 @@ public sealed interface SearchPatternSettings {
                                               List<DroneGroup> droneGroups) {
             AntColony antColony = AntColony.fittedTo(droneGroups);
             return new AntColonyBoids(boids, markWeight, antColony.cellMeters(),
-                    antColony.seenBand(), antColony.minimumLegMeters(), antColony.halfLife());
+                    antColony.seenBand(), antColony.minimumLegMeters());
         }
     }
 }

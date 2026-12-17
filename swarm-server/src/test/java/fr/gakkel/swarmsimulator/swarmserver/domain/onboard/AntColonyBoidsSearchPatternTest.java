@@ -9,7 +9,6 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.MovementLimits;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SeenBand;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -25,7 +24,6 @@ class AntColonyBoidsSearchPatternTest {
     /** A band with no gap, 25 m on each side: lines 40 m apart see everything. */
     private static final SeenBand BAND = new SeenBand(0, 25);
     private static final double CELL_METERS = 10;
-    private static final Duration HALF_LIFE = Duration.ofHours(6);
     private static final BoidsConfig BOIDS = BoidsConfig.builder().build();
     private static final double MARK_WEIGHT = 2;
     private static final DroneIdentity FIRST_OF_TWO = new DroneIdentity(0, 2, MOVEMENT);
@@ -33,7 +31,7 @@ class AntColonyBoidsSearchPatternTest {
 
     private static AntColonyBoidsSearchPattern pattern(double markWeight, long seed) {
         return new AntColonyBoidsSearchPattern(BOIDS, markWeight, CELL_METERS, BAND, 0,
-                HALF_LIFE, new Random(seed), new Random(~seed));
+                new Random(seed), new Random(~seed));
     }
 
     private static AntColonyBoidsSearchPattern pattern(long seed) {
@@ -175,7 +173,7 @@ class AntColonyBoidsSearchPatternTest {
         void sensorThatNeedsLongStraightLegs_keepsItsHeadingLonger() {
             // A leg of 300 m at 1.5 m/s: 200 s on the same heading, not 60 s.
             AntColonyBoidsSearchPattern pattern = new AntColonyBoidsSearchPattern(BOIDS,
-                    MARK_WEIGHT, CELL_METERS, BAND, 300, HALF_LIFE, new Random(5),
+                    MARK_WEIGHT, CELL_METERS, BAND, 300, new Random(5),
                     new Random(6));
             Vector3D first = pattern.steer(knowledge(at(500, 500), 0, List.of()));
 

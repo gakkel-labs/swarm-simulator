@@ -8,7 +8,6 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.MovementLimits;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SeenBand;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -24,12 +23,11 @@ class AntColonySearchPatternTest {
     private static final SeenBand BAND = new SeenBand(0, 25);
     private static final double CELL_METERS = 10;
     private static final double MINIMUM_LEG_METERS = 200;
-    private static final Duration HALF_LIFE = Duration.ofHours(6);
     private static final DroneIdentity FIRST_OF_TWO = new DroneIdentity(0, 2, MOVEMENT);
     private static final Vector3D NORTH = new Vector3D(0, 0, 1.5);
 
     private static AntColonySearchPattern pattern(long seed) {
-        return new AntColonySearchPattern(CELL_METERS, BAND, MINIMUM_LEG_METERS, HALF_LIFE,
+        return new AntColonySearchPattern(CELL_METERS, BAND, MINIMUM_LEG_METERS,
                 new Random(seed));
     }
 
@@ -252,7 +250,7 @@ class AntColonySearchPatternTest {
     @Test
     void steer_searchAreaShorterThanALeg_stillGoesSomewhere() {
         AntColonySearchPattern antColony = new AntColonySearchPattern(CELL_METERS, BAND, 300,
-                HALF_LIFE, new Random(1));
+                new Random(1));
         SearchArea small = new SearchArea(250, 250);
         Vector3D middle = at(125, 125);
         DroneKnowledge atTheMiddle = new DroneKnowledge(FIRST_OF_TWO, new Motion(middle, NORTH),

@@ -2,7 +2,6 @@ package fr.gakkel.swarmsimulator.swarmserver.domain.onboard;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.SeenBand;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
-import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -72,7 +71,6 @@ public final class AntColonySearchPattern implements SearchPattern {
     private final double cellMeters;
     private final SeenBand seenBand;
     private final double minimumLegMeters;
-    private final double halfLifeSeconds;
     private final Random headingRandom;
     private final Map<Integer, DroneMemory> memoryByLaunchIndex = new HashMap<>();
 
@@ -80,15 +78,13 @@ public final class AntColonySearchPattern implements SearchPattern {
      * @param cellMeters       the size of a cell of the map of each drone
      * @param seenBand         what the sensor of the drones sees on each side of their track
      * @param minimumLegMeters the shortest straight leg the sensor needs, 0 for none
-     * @param halfLife         how long a mark takes to fade by half
      * @param headingRandom    draws the headings: give it a generator built from the seed
      */
     public AntColonySearchPattern(double cellMeters, SeenBand seenBand, double minimumLegMeters,
-                                  Duration halfLife, Random headingRandom) {
+                                  Random headingRandom) {
         this.cellMeters = cellMeters;
         this.seenBand = Objects.requireNonNull(seenBand, "seenBand");
         this.minimumLegMeters = minimumLegMeters;
-        this.halfLifeSeconds = halfLife.toMillis() / 1000.0;
         this.headingRandom = Objects.requireNonNull(headingRandom, "headingRandom");
     }
 
@@ -99,7 +95,7 @@ public final class AntColonySearchPattern implements SearchPattern {
         DroneMemory memory = memoryByLaunchIndex.computeIfAbsent(
                 knowledge.identity().launchIndex(),
                 launchIndex -> new DroneMemory(
-                        new PheromoneMap(knowledge.searchArea(), cellMeters, halfLifeSeconds),
+                        PheromoneMap.lasting(knowledge.searchArea(), cellMeters),
                         new PheromoneMap(knowledge.searchArea(), cellMeters,
                                 INTENTION_HALF_LIFE_SECONDS)));
         hear(memory, knowledge, now);

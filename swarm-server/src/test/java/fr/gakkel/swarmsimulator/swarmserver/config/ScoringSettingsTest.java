@@ -455,6 +455,72 @@ class ScoringSettingsTest {
         }
 
         @Test
+        void antColonyBoids_takesTheMarkWeightSet() {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_SEARCH_PATTERN", "ant-colony-boids");
+            env.put("SWARM_ANT_COLONY_BOIDS_MARK_WEIGHT", "5");
+
+            assertThat(searchPattern(env))
+                    .isInstanceOfSatisfying(SearchPatternSettings.AntColonyBoids.class,
+                            antColonyBoids -> assertThat(antColonyBoids.markWeight())
+                                    .isEqualTo(5));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"-1", "heavy", "NaN", "Infinity"})
+        void badMarkWeight_throwsNamingTheKey(String weight) {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_SEARCH_PATTERN", "ant-colony-boids");
+            env.put("SWARM_ANT_COLONY_BOIDS_MARK_WEIGHT", weight);
+
+            assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("SWARM_ANT_COLONY_BOIDS_MARK_WEIGHT");
+        }
+
+        @Test
+        void antColonyWithAHalfLife_marksFade() {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_SEARCH_PATTERN", "ant-colony");
+            env.put("SWARM_ANT_COLONY_MARK_HALF_LIFE_HOURS", "6");
+
+            assertThat(searchPattern(env))
+                    .isInstanceOfSatisfying(SearchPatternSettings.AntColony.class,
+                            antColony -> assertThat(antColony.markHalfLife())
+                                    .contains(Duration.ofHours(6)));
+        }
+
+        @Test
+        void antColonyBoidsWithoutHalfLife_marksLast() {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_SEARCH_PATTERN", "ant-colony-boids");
+
+            assertThat(searchPattern(env))
+                    .isInstanceOfSatisfying(SearchPatternSettings.AntColonyBoids.class,
+                            antColonyBoids -> assertThat(antColonyBoids.markHalfLife())
+                                    .isEmpty());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"0", "-6", "long", "NaN"})
+        void badHalfLife_throwsNamingTheKey(String hours) {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_SEARCH_PATTERN", "ant-colony");
+            env.put("SWARM_ANT_COLONY_MARK_HALF_LIFE_HOURS", hours);
+
+            assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("SWARM_ANT_COLONY_MARK_HALF_LIFE_HOURS");
+        }
+
+        @Test
+        void badMarkWeightWithAnotherPattern_isNotRead() {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_SEARCH_PATTERN", "lawnmower");
+            env.put("SWARM_ANT_COLONY_BOIDS_MARK_WEIGHT", "-1");
+
+            assertThat(searchPattern(env)).isInstanceOf(SearchPatternSettings.Lawnmower.class);
+        }
+
+        @Test
         void lineSpacingWithTheAntColony_throwsNamingTheLawnmowers() {
             Map<String, String> env = requiredKeys();
             env.put("SWARM_SCORING_SEARCH_PATTERN", "ant-colony");
@@ -472,7 +538,8 @@ class ScoringSettingsTest {
             assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("SWARM_SCORING_SEARCH_PATTERN")
                     .hasMessageContaining("'ants'")
-                    .hasMessageContaining("boids, lawnmower, lawnmower-spread, ant-colony");
+                    .hasMessageContaining(
+                            "boids, lawnmower, lawnmower-spread, ant-colony, ant-colony-boids");
         }
 
         @ParameterizedTest

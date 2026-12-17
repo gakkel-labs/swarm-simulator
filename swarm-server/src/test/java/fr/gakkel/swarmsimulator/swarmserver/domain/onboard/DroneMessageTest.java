@@ -40,4 +40,33 @@ class DroneMessageTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("launch index");
     }
+
+    @Test
+    void create_positionNotFinite_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> new DroneMessage.Position(0, 0, 10, Double.NaN, 1, 0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("position");
+    }
+
+    @Test
+    void create_positionWithInfiniteVelocity_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> new DroneMessage.Position(0, 0, 10, 10,
+                Double.POSITIVE_INFINITY, 0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("velocity");
+    }
+
+    @Test
+    void create_positionWithNegativeSequence_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> new DroneMessage.Position(0, -1, 10, 10, 1, 0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("sequence");
+    }
+
+    @Test
+    void create_positionWithNegativeSender_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> new DroneMessage.Position(-1, 0, 10, 10, 1, 0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("launch index");
+    }
 }

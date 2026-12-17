@@ -1,8 +1,10 @@
 package fr.gakkel.swarmsimulator.swarmserver.config;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -93,6 +95,43 @@ class OptimizerSettingsTest {
 
         assertThat(load(env).searchPatterns()).containsExactly(SearchPatternName.LAWNMOWER,
                 SearchPatternName.ANT_COLONY);
+    }
+
+    @Test
+    void load_antColonyBoidsAndItsMarkWeight_areRead() {
+        Map<String, String> env = requiredKeys();
+        env.put("SWARM_OPTIMIZER_SEARCH_PATTERNS", "ant-colony,ant-colony-boids");
+        env.put("SWARM_ANT_COLONY_BOIDS_MARK_WEIGHT", "0.5");
+
+        OptimizerSettings settings = load(env);
+
+        assertThat(settings.searchPatterns()).containsExactly(SearchPatternName.ANT_COLONY,
+                SearchPatternName.ANT_COLONY_BOIDS);
+        assertThat(settings.markWeight()).isEqualTo(0.5);
+    }
+
+    @Test
+    void load_badMarkWeightWithoutTheAntColonyBoids_isNotRead() {
+        Map<String, String> env = requiredKeys();
+        env.put("SWARM_ANT_COLONY_BOIDS_MARK_WEIGHT", "-1");
+
+        assertThat(load(env).markWeight())
+                .isEqualTo(SearchPatternSettings.AntColonyBoids.DEFAULT_MARK_WEIGHT);
+    }
+
+    @Test
+    void load_halfLife_isRead() {
+        Map<String, String> env = requiredKeys();
+        env.put("SWARM_OPTIMIZER_SEARCH_PATTERNS", "ant-colony");
+        env.put("SWARM_ANT_COLONY_MARK_HALF_LIFE_HOURS", "1.5");
+
+        assertThat(load(env).markHalfLife()).contains(Duration.ofMinutes(90));
+    }
+
+    @Test
+    void load_noMarkWeight_takesTheDefault() {
+        assertThat(load(requiredKeys()).markWeight())
+                .isEqualTo(SearchPatternSettings.AntColonyBoids.DEFAULT_MARK_WEIGHT);
     }
 
     @Test

@@ -35,6 +35,10 @@ import java.util.Properties;
  *
  * @param droneCarrierModel    the drone carrier of the fleet, by its name in the drone catalog
  * @param boids                the weights and radii of Boids, read even for another pattern
+ * @param markWeight           the weight of the marks of the ant colony + Boids (#159), the
+ *                             default for another pattern
+ * @param markHalfLife         how long a mark "searched" of the ant colonies takes to fade by
+ *                             half, empty for never (ADR-0021)
  * @param lawnmowerLineSpacing the distances between the lines of the lawnmower, or empty to take
  *                             the ones that fit the sensors of the fleet
  */
@@ -44,6 +48,8 @@ public record ScoringSettings(
         List<RequestedDrones> requestedFleet,
         SearchPatternName searchPattern,
         BoidsConfig boids,
+        double markWeight,
+        Optional<Duration> markHalfLife,
         Optional<LineSpacing> lawnmowerLineSpacing,
         int simulationCount,
         String droneCatalogLocation,
@@ -61,6 +67,7 @@ public record ScoringSettings(
         Objects.requireNonNull(droneCarrierModel, "droneCarrierModel");
         Objects.requireNonNull(searchPattern, "searchPattern");
         Objects.requireNonNull(boids, "boids");
+        Objects.requireNonNull(markHalfLife, "markHalfLife");
         Objects.requireNonNull(lawnmowerLineSpacing, "lawnmowerLineSpacing");
         Objects.requireNonNull(droneCatalogLocation, "droneCatalogLocation");
         requestedFleet = List.copyOf(requestedFleet);
@@ -89,6 +96,10 @@ public record ScoringSettings(
         SearchPatternName searchPattern = readSearchPattern(env, props);
         return new ScoringSettings(mission, droneCarrier, fleet, searchPattern,
                 Settings.resolveBoids(env, props),
+                searchPattern == SearchPatternName.ANT_COLONY_BOIDS
+                        ? readMarkWeight(env, props)
+                        : SearchPatternSettings.AntColonyBoids.DEFAULT_MARK_WEIGHT,
+                searchPattern.marksTheMap() ? readMarkHalfLife(env, props) : Optional.empty(),
                 readLineSpacing(env, props, searchPattern), simulationCount, droneCatalog,
                 Settings.resolveSeed(env, props));
     }
@@ -118,6 +129,43 @@ public record ScoringSettings(
     static int readSimulationCount(Map<String, String> env, Properties props) {
         return Settings.intValue(env, props, "SWARM_SCORING_SIMULATION_COUNT",
                 "swarm.scoring.simulation-count", DEFAULT_SIMULATION_COUNT);
+    }
+
+    /**
+     * The weight of the marks of the ant colony + Boids (#159), shared by the scoring and the
+     * optimizer like the Boids weights.
+     */
+    static double readMarkWeight(Map<String, String> env, Properties props) {
+        String envKey = "SWARM_ANT_COLONY_BOIDS_MARK_WEIGHT";
+        double weight = Settings.doubleValue(env, props, envKey,
+                "swarm.ant-colony-boids.mark-weight",
+                SearchPatternSettings.AntColonyBoids.DEFAULT_MARK_WEIGHT);
+        // "!(x >= 0)" also refuses NaN, which fails every comparison.
+        if (!(weight >= 0) || !Double.isFinite(weight)) {
+            throw new IllegalArgumentException(envKey + " / swarm.ant-colony-boids.mark-weight"
+                    + " must be a number >= 0, got " + weight);
+        }
+        return weight;
+    }
+
+    /**
+     * How long a mark "searched" of the ant colonies takes to fade by half, shared by the scoring
+     * and the optimizer; empty, the default, for marks that never fade (ADR-0021).
+     */
+    static Optional<Duration> readMarkHalfLife(Map<String, String> env, Properties props) {
+        String envKey = "SWARM_ANT_COLONY_MARK_HALF_LIFE_HOURS";
+        String propKey = "swarm.ant-colony.mark-half-life-hours";
+        if (Settings.raw(env, props, envKey, propKey).isEmpty()) {
+            return Optional.empty();
+        }
+        double hours = Settings.doubleValue(env, props, envKey, propKey, Double.NaN);
+        // "!(x > 0)" also refuses NaN, which fails every comparison.
+        if (!(hours > 0) || !Double.isFinite(hours)) {
+            throw new IllegalArgumentException(envKey + " / " + propKey
+                    + " must be a number of hours > 0, or unset for marks that never fade, got "
+                    + hours);
+        }
+        return Optional.of(Duration.ofMillis(Math.round(hours * 3_600_000)));
     }
 
     static String readDroneCatalogLocation(Map<String, String> env, Properties props) {
@@ -152,7 +200,11 @@ public record ScoringSettings(
                     .map(spacing -> new SearchPatternSettings.SpreadLawnmower(spacing,
                             SearchPatternSettings.SpreadLawnmower.DEFAULT_SILENCE))
                     .orElseGet(() -> SearchPatternSettings.SpreadLawnmower.fittedTo(groups));
-            case ANT_COLONY -> SearchPatternSettings.AntColony.fittedTo(groups);
+            case ANT_COLONY -> SearchPatternSettings.AntColony.fittedTo(groups)
+                    .withMarkHalfLife(markHalfLife);
+            case ANT_COLONY_BOIDS ->
+                    SearchPatternSettings.AntColonyBoids.fittedTo(boids, markWeight, groups)
+                            .withMarkHalfLife(markHalfLife);
         };
         return new FleetConfiguration(groups, pattern)
                 .withDroneCarrier(catalog.droneCarrier(droneCarrierModel));

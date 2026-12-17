@@ -9,7 +9,8 @@ public enum SearchPatternName {
     BOIDS,
     LAWNMOWER,
     LAWNMOWER_SPREAD,
-    ANT_COLONY;
+    ANT_COLONY,
+    ANT_COLONY_BOIDS;
 
     String inSettings() {
         return name().toLowerCase(Locale.ROOT).replace('_', '-');
@@ -18,6 +19,11 @@ public enum SearchPatternName {
     /** True for the patterns that follow the lines of the lawnmower, so take a line spacing. */
     boolean followsLines() {
         return this == LAWNMOWER || this == LAWNMOWER_SPREAD;
+    }
+
+    /** True for the ant colonies, whose drones mark a map of the places searched. */
+    boolean marksTheMap() {
+        return this == ANT_COLONY || this == ANT_COLONY_BOIDS;
     }
 
     /** @throws IllegalArgumentException when {@code value} is no search pattern, with the list */

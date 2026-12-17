@@ -144,7 +144,12 @@ public final class OptimizerCommand {
                         ? Optional.of(settings.boids()) : Optional.empty(),
                 names.contains(SearchPatternName.LAWNMOWER), settings.lineSpacingsByModel(),
                 names.contains(SearchPatternName.LAWNMOWER_SPREAD),
-                names.contains(SearchPatternName.ANT_COLONY));
+                names.contains(SearchPatternName.ANT_COLONY),
+                names.contains(SearchPatternName.ANT_COLONY_BOIDS)
+                        ? Optional.of(new SearchPatternsToTry.AntColonyBoids(settings.boids(),
+                                settings.markWeight()))
+                        : Optional.empty(),
+                settings.markHalfLife());
     }
 
     /** For example "10 x side-scan-drone, lawnmower, lines in pairs 35 / 85 m". */
@@ -163,6 +168,8 @@ public final class OptimizerCommand {
             case SearchPatternSettings.SpreadLawnmower spread -> "spread lawnmower, "
                     + describe(spread.lineSpacing());
             case SearchPatternSettings.AntColony antColony -> "ant colony";
+            case SearchPatternSettings.AntColonyBoids antColonyBoids ->
+                    "ant colony + Boids, marks weigh " + antColonyBoids.markWeight();
         };
     }
 

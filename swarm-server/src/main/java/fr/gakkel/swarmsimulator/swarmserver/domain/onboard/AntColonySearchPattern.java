@@ -1,6 +1,5 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain.onboard;
 
-import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SeenBand;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import java.time.Duration;
@@ -8,6 +7,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Random;
 
 /**
@@ -25,29 +25,17 @@ import java.util.Random;
  * new one: that one is marked as searched. After a lost announcement, nothing is marked: a leg
  * can end before its announced end, so the drone cannot know where the lost one went.
  *
- * <p>A drone goes in straight legs. At the end of a leg, it looks at {@value #HEADING_COUNT}
- * headings and draws one at random, more likely where the marks are low: the probability rule of
- * the ant colony, with a weight of {@code (1 / (1 + mean mark)) ^ }{@value #MARK_AVOIDANCE}. It
- * judges a heading by the marks up to {@value #LOOK_AHEAD_METERS} m ahead, or the side of the
- * search area, not only along the next leg: in the middle of a searched place, every short leg
- * looks the same, and the drone would wander there for long. A leg is as long as the longest of:
- * the minimum leg of the sensor (a side-scan sonar needs to go straight), a few turn radiuses of
- * the drone (a torpedo turns wide, a small drone almost on the spot) and two cells.
+ * <p>A drone goes in straight legs. At the end of a leg, it draws the next heading with the
+ * probability rule of the ant colony ({@link MarkedHeadings}), more likely where the marks are
+ * low. A leg is as long as the longest of: the minimum leg of the sensor (a side-scan sonar
+ * needs to go straight, a forward-imaging sonar does not), a few turn radiuses of the drone (a
+ * torpedo turns wide, a small drone almost on the spot) and two cells.
  *
  * <p>The same object steers every drone of a run, so it keeps the memory of each of them, by
  * place in the fleet. A drone never reads the memory of another one: it only hears messages.
  */
 public final class AntColonySearchPattern implements SearchPattern {
 
-    /** How many headings a drone compares at the end of a leg: one every 22.5 degrees. */
-    static final int HEADING_COUNT = 16;
-    /** How strongly a drone avoids the marks: 0 would ignore them, more follows them blindly. */
-    static final int MARK_AVOIDANCE = 4;
-    /**
-     * How far ahead a drone looks at the marks to judge a heading, when its leg is shorter. 1 km
-     * gave the best first results (ADR-0020); the map of the drone holds it, no sensor is needed.
-     */
-    static final double LOOK_AHEAD_METERS = 1000;
     /**
      * How long the mark of a leg announced but not done yet takes to fade by half: longer than a
      * leg, so the intention lasts while the other drone sweeps it, and short enough to be gone
@@ -85,7 +73,7 @@ public final class AntColonySearchPattern implements SearchPattern {
     private final double cellMeters;
     private final SeenBand seenBand;
     private final double minimumLegMeters;
-    private final double halfLifeSeconds;
+    private final OptionalDouble markHalfLifeSeconds;
     private final Random headingRandom;
     private final Map<Integer, DroneMemory> memoryByLaunchIndex = new HashMap<>();
 
@@ -93,15 +81,15 @@ public final class AntColonySearchPattern implements SearchPattern {
      * @param cellMeters       the size of a cell of the map of each drone
      * @param seenBand         what the sensor of the drones sees on each side of their track
      * @param minimumLegMeters the shortest straight leg the sensor needs, 0 for none
-     * @param halfLife         how long a mark takes to fade by half
+     * @param markHalfLife     how long a mark "searched" takes to fade by half, empty for never
      * @param headingRandom    draws the headings: give it a generator built from the seed
      */
     public AntColonySearchPattern(double cellMeters, SeenBand seenBand, double minimumLegMeters,
-                                  Duration halfLife, Random headingRandom) {
+                                  Optional<Duration> markHalfLife, Random headingRandom) {
         this.cellMeters = cellMeters;
         this.seenBand = Objects.requireNonNull(seenBand, "seenBand");
         this.minimumLegMeters = minimumLegMeters;
-        this.halfLifeSeconds = halfLife.toMillis() / 1000.0;
+        this.markHalfLifeSeconds = PheromoneMap.halfLifeSeconds(markHalfLife);
         this.headingRandom = Objects.requireNonNull(headingRandom, "headingRandom");
     }
 
@@ -112,7 +100,10 @@ public final class AntColonySearchPattern implements SearchPattern {
         DroneMemory memory = memoryByLaunchIndex.computeIfAbsent(
                 knowledge.identity().launchIndex(),
                 launchIndex -> new DroneMemory(
-                        new PheromoneMap(knowledge.searchArea(), cellMeters, halfLifeSeconds),
+                        markHalfLifeSeconds.isPresent()
+                                ? new PheromoneMap(knowledge.searchArea(), cellMeters,
+                                        markHalfLifeSeconds.getAsDouble())
+                                : PheromoneMap.lasting(knowledge.searchArea(), cellMeters),
                         new PheromoneMap(knowledge.searchArea(), cellMeters,
                                 INTENTION_HALF_LIFE_SECONDS)));
         hear(memory, knowledge, now);
@@ -126,7 +117,8 @@ public final class AntColonySearchPattern implements SearchPattern {
             double legMeters = Math.max(minimumLegMeters,
                     Math.max(LEG_TURN_RADIUSES * turnRadius, LEG_CELLS * cellMeters));
             memory.legStart = position;
-            memory.legEnd = nextLegEnd(memory, position, legMeters, knowledge.searchArea(), now);
+            memory.legEnd = MarkedHeadings.drawLegEnd(memory.searched, memory.intended, seenBand,
+                    position, legMeters, knowledge.searchArea(), now, headingRandom);
             memory.legDeadlineSeconds = now + LEG_TIME_MARGIN * legMeters
                     / knowledge.identity().movement().cruiseSpeedMetersPerSecond();
             memory.messageToSend = new DroneMessage.Leg(knowledge.identity().launchIndex(),
@@ -182,89 +174,6 @@ public final class AntColonySearchPattern implements SearchPattern {
                 memory.searched.markSegment(startBefore, start, seenBand, now);
             }
         }
-    }
-
-    // Draws the end of the next leg among the headings that stay in the search area, more likely
-    // where the marks are low. When no whole leg fits (a search area smaller than a leg), goes as
-    // far as it can, to the side of the search area farthest away.
-    private Vector3D nextLegEnd(DroneMemory memory, Vector3D position, double legMeters,
-                                SearchArea searchArea, double now) {
-        Vector3D[] ends = new Vector3D[HEADING_COUNT];
-        double[] weights = new double[HEADING_COUNT];
-        double totalWeight = 0;
-        for (int heading = 0; heading < HEADING_COUNT; heading++) {
-            double angle = 2 * Math.PI * heading / HEADING_COUNT;
-            Vector3D end = new Vector3D(position.x() + legMeters * StrictMath.cos(angle), 0,
-                    position.z() + legMeters * StrictMath.sin(angle));
-            if (isInside(end, searchArea)) {
-                ends[heading] = end;
-                double lookAhead = Math.min(Math.max(legMeters, LOOK_AHEAD_METERS),
-                        distanceToTheSide(position, angle, searchArea));
-                Vector3D lookedAt = new Vector3D(
-                        position.x() + lookAhead * StrictMath.cos(angle), 0,
-                        position.z() + lookAhead * StrictMath.sin(angle));
-                double meanMark =
-                        memory.searched.meanLevelSeenAlong(position, lookedAt, seenBand, now)
-                        + memory.intended.meanLevelSeenAlong(position, lookedAt, seenBand, now);
-                weights[heading] = StrictMath.pow(1 / (1 + meanMark), MARK_AVOIDANCE);
-                totalWeight += weights[heading];
-            }
-        }
-        if (totalWeight == 0) {
-            return farthestSide(position, searchArea);
-        }
-        double draw = headingRandom.nextDouble() * totalWeight;
-        Vector3D chosen = null;
-        for (int heading = 0; heading < HEADING_COUNT; heading++) {
-            if (ends[heading] != null) {
-                chosen = ends[heading];
-                draw -= weights[heading];
-                if (draw < 0) {
-                    break;
-                }
-            }
-        }
-        return chosen;
-    }
-
-    private static Vector3D farthestSide(Vector3D position, SearchArea searchArea) {
-        double bestAngle = 0;
-        double bestDistance = -1;
-        for (int heading = 0; heading < HEADING_COUNT; heading++) {
-            double angle = 2 * Math.PI * heading / HEADING_COUNT;
-            double distance = distanceToTheSide(position, angle, searchArea);
-            if (distance > bestDistance) {
-                bestDistance = distance;
-                bestAngle = angle;
-            }
-        }
-        return new Vector3D(position.x() + bestDistance * StrictMath.cos(bestAngle), 0,
-                position.z() + bestDistance * StrictMath.sin(bestAngle));
-    }
-
-    // How far the drone can go from position at angle before it reaches a side of the search
-    // area.
-    private static double distanceToTheSide(Vector3D position, double angle,
-                                            SearchArea searchArea) {
-        double east = StrictMath.cos(angle);
-        double north = StrictMath.sin(angle);
-        double distance = Double.MAX_VALUE;
-        if (east > 0) {
-            distance = Math.min(distance, (searchArea.widthEastMeters() - position.x()) / east);
-        } else if (east < 0) {
-            distance = Math.min(distance, -position.x() / east);
-        }
-        if (north > 0) {
-            distance = Math.min(distance, (searchArea.lengthNorthMeters() - position.z()) / north);
-        } else if (north < 0) {
-            distance = Math.min(distance, -position.z() / north);
-        }
-        return distance;
-    }
-
-    private static boolean isInside(Vector3D point, SearchArea searchArea) {
-        return point.x() >= 0 && point.x() <= searchArea.widthEastMeters()
-                && point.z() >= 0 && point.z() <= searchArea.lengthNorthMeters();
     }
 
     private static Vector3D flat(Vector3D position) {

@@ -24,7 +24,7 @@ class KnownStripsTest {
 
     /** The planned middles of the five strips: 100, 300, 500, 700 and 900 m. */
     private static DroneMessage planned(int launchIndex) {
-        return new DroneMessage(launchIndex, 100 + 200 * launchIndex);
+        return new DroneMessage.StripCenter(launchIndex, 100 + 200 * launchIndex);
     }
 
     private static List<DroneMessage> plannedBut(int... missing) {
@@ -145,8 +145,8 @@ class KnownStripsTest {
         // They tell each other the middle of their strip at each step, until it settles.
         for (int step = 0; step < 100; step++) {
             now++;
-            western.hear(List.of(new DroneMessage(4, eastern.centerEastMeters())), now);
-            eastern.hear(List.of(new DroneMessage(0, western.centerEastMeters())), now);
+            western.hear(List.of(new DroneMessage.StripCenter(4, eastern.centerEastMeters())), now);
+            eastern.hear(List.of(new DroneMessage.StripCenter(0, western.centerEastMeters())), now);
             western.stripAt(now);
             eastern.stripAt(now);
         }

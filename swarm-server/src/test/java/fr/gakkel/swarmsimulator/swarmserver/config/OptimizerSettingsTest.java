@@ -87,6 +87,15 @@ class OptimizerSettingsTest {
     }
 
     @Test
+    void load_antColonySet_isRead() {
+        Map<String, String> env = requiredKeys();
+        env.put("SWARM_OPTIMIZER_SEARCH_PATTERNS", "lawnmower,ant-colony");
+
+        assertThat(load(env).searchPatterns()).containsExactly(SearchPatternName.LAWNMOWER,
+                SearchPatternName.ANT_COLONY);
+    }
+
+    @Test
     void load_lineSpacingsWithTheSpreadLawnmowerOnly_areRead() {
         Map<String, String> env = requiredKeys();
         env.put("SWARM_OPTIMIZER_SEARCH_PATTERNS", "lawnmower-spread");

@@ -293,7 +293,7 @@ stops the scoring and names the key.
 | `SWARM_SCORING_LIMIT_TIME_HOURS` | `swarm.scoring.limit-time-hours` | **required** | How long the whole mission may last, from the first launch to the last recovery (h) |
 | `SWARM_SCORING_DRONE_CARRIER` | `swarm.scoring.drone-carrier` | **required** | The drone carrier of the fleet, by its name in the drone catalog, for example `swarm-carrier` |
 | `SWARM_SCORING_FLEET` | `swarm.scoring.fleet` | **required** | Drone models and counts, for example `side-scan-drone:10`; the drone carrier must hold them all |
-| `SWARM_SCORING_SEARCH_PATTERN` | `swarm.scoring.search-pattern` | `boids` | How the drones search: `boids`, `lawnmower` (parallel lines, [ADR-0017](docs/adr/0017-lawnmower-lines-in-pairs.md)) or `lawnmower-spread` (the same lines, strips that spread out when a drone is gone, [ADR-0019](docs/adr/0019-spread-lawnmower-and-drone-messages.md)) |
+| `SWARM_SCORING_SEARCH_PATTERN` | `swarm.scoring.search-pattern` | `boids` | How the drones search: `boids`, `lawnmower` (parallel lines, [ADR-0017](docs/adr/0017-lawnmower-lines-in-pairs.md)), `lawnmower-spread` (the same lines, strips that spread out when a drone is gone, [ADR-0019](docs/adr/0019-spread-lawnmower-and-drone-messages.md)) or `ant-colony` (each drone avoids the places it believes searched, [ADR-0020](docs/adr/0020-ant-colony-one-map-per-drone.md)) |
 | `SWARM_SCORING_LAWNMOWER_LINE_SPACING` | `swarm.scoring.lawnmower.line-spacing` | from the search sensors | Both lawnmowers only: the distances between the lines (m), `within a pair,between two pairs`, for example `35,85`; one distance gives regular lines |
 | `SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT` | `swarm.scoring.coverage-threshold-percent` | `95` | The share of the search area to cover before saying that the wreck is not there (above 0, up to 100; above 99, also set the stop coverage) |
 | `SWARM_SCORING_STOP_COVERAGE_PERCENT` | `swarm.scoring.stop-coverage-percent` | `99` | The coverage where the search stops; from the coverage threshold up to 100, an error below it |
@@ -344,7 +344,7 @@ SWARM_SCORING_SEARCH_AREA_WIDTH=4000 SWARM_SCORING_SEARCH_AREA_LENGTH=4000 SWARM
 |----------|----------|---------|---------|
 | `SWARM_OPTIMIZER_DRONE_COUNTS` | `swarm.optimizer.drone-counts` | `5,10,15,20` | The numbers of drones to try |
 | `SWARM_OPTIMIZER_SUCCESS_THRESHOLD_PERCENT` | `swarm.optimizer.success-threshold-percent` | `80` | The lowest mission success probability accepted: fleets below it are not proposed |
-| `SWARM_OPTIMIZER_SEARCH_PATTERNS` | `swarm.optimizer.search-patterns` | `boids,lawnmower` | The search patterns to try, for example `lawnmower` only, or `lawnmower,lawnmower-spread` to compare them |
+| `SWARM_OPTIMIZER_SEARCH_PATTERNS` | `swarm.optimizer.search-patterns` | `boids,lawnmower` | The search patterns to try, for example `lawnmower` only, or `lawnmower,lawnmower-spread,ant-colony` to compare them |
 | `SWARM_OPTIMIZER_LINE_SPACINGS` | `swarm.optimizer.line-spacings` | computed from each sonar | For some drone models, the only lawnmower line spacings to try (both lawnmowers): `model=spacing;spacing`, models separated by `\|`, for example `side-scan-drone=35,85;35;40,70 \| hovering-drone=100` (`35,85` = pairs, `35` = regular lines) |
 
 Every fleet is scored on the same scenarios, and the command logs one line per fleet. In a terminal, a progress bar

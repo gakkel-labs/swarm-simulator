@@ -126,6 +126,10 @@ public final class CatalogFleets implements FleetsToTry {
                     patterns.add(new SearchPatternSettings.SpreadLawnmower(spacing,
                             SearchPatternSettings.SpreadLawnmower.DEFAULT_SILENCE)));
         }
+        if (searchPatterns.antColony()) {
+            patterns.add(SearchPatternSettings.AntColony.fittedTo(
+                    List.of(new DroneGroup(specification, count))));
+        }
         return patterns;
     }
 

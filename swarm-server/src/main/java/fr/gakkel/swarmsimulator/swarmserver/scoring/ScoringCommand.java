@@ -104,6 +104,10 @@ public final class ScoringCommand {
                     + " forgotten after "
                     + format(spread.silenceBeforeForgetting().toMillis() / 60_000.0)
                     + " min of silence)";
+            case SearchPatternSettings.AntColony antColony -> "ant colony (cells of "
+                    + format(antColony.cellMeters()) + " m, legs of at least "
+                    + format(antColony.minimumLegMeters()) + " m, marks fade by half in "
+                    + format(antColony.halfLife().toMillis() / 3_600_000.0) + " h)";
         };
     }
 

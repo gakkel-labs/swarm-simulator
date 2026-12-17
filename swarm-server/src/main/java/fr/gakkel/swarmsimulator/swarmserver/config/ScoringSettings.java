@@ -152,6 +152,7 @@ public record ScoringSettings(
                     .map(spacing -> new SearchPatternSettings.SpreadLawnmower(spacing,
                             SearchPatternSettings.SpreadLawnmower.DEFAULT_SILENCE))
                     .orElseGet(() -> SearchPatternSettings.SpreadLawnmower.fittedTo(groups));
+            case ANT_COLONY -> SearchPatternSettings.AntColony.fittedTo(groups);
         };
         return new FleetConfiguration(groups, pattern)
                 .withDroneCarrier(catalog.droneCarrier(droneCarrierModel));

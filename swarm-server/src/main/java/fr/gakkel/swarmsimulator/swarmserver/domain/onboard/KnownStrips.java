@@ -75,11 +75,14 @@ final class KnownStrips {
     /** Keeps what the other drones tell at {@code nowSeconds}. */
     void hear(List<DroneMessage> messages, double nowSeconds) {
         for (DroneMessage message : messages) {
-            int sender = message.senderLaunchIndex();
+            if (!(message instanceof DroneMessage.StripCenter stripCenter)) {
+                continue;
+            }
+            int sender = stripCenter.senderLaunchIndex();
             if (sender == ownLaunchIndex || sender >= centerEastMeters.length) {
                 continue;
             }
-            centerEastMeters[sender] = message.stripCenterEastMeters();
+            centerEastMeters[sender] = stripCenter.stripCenterEastMeters();
             heardAtSeconds[sender] = nowSeconds;
             searches(sender, nowSeconds);
         }

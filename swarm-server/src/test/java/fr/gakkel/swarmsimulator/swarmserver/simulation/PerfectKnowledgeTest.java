@@ -98,9 +98,9 @@ class PerfectKnowledgeTest {
 
     @Test
     void ofEach_eachDroneHearsTheMessagesOfTheOthers_notItsOwn() {
-        DroneMessage fromFirst = new DroneMessage(0, 10);
-        DroneMessage fromSecond = new DroneMessage(1, 20);
-        DroneMessage fromThird = new DroneMessage(2, 30);
+        DroneMessage fromFirst = new DroneMessage.StripCenter(0, 10);
+        DroneMessage fromSecond = new DroneMessage.StripCenter(1, 20);
+        DroneMessage fromThird = new DroneMessage.StripCenter(2, 30);
 
         List<DroneKnowledge> knowledge = PerfectKnowledge.ofEach(List.of(first, second, third),
                 world, identities, 0, List.of(fromFirst, fromSecond, fromThird));

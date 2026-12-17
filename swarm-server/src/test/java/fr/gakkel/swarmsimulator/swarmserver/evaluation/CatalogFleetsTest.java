@@ -103,7 +103,7 @@ class CatalogFleetsTest {
     @Test
     void fleets_spreadLawnmower_getsTheSameSpacingsAsTheLawnmower() {
         SearchPatternsToTry patterns =
-                new SearchPatternsToTry(Optional.empty(), false, Map.of(), true);
+                new SearchPatternsToTry(Optional.empty(), false, Map.of(), true, false);
 
         List<FleetConfiguration> fleets =
                 new CatalogFleets(CATALOG, CARRIER, List.of(5), patterns).fleets();
@@ -116,6 +116,21 @@ class CatalogFleetsTest {
                         LineSpacing.seenTwice(SIDE_SCAN.searchSensor()).orElseThrow(), wait)),
                 fleet(HOVERING, 5, new SearchPatternSettings.SpreadLawnmower(
                         LineSpacing.forSensor(HOVERING.searchSensor()), wait)));
+    }
+
+    @Test
+    void fleets_antColony_getsOneFleetFittedToEachModel() {
+        SearchPatternsToTry patterns =
+                new SearchPatternsToTry(Optional.empty(), false, Map.of(), false, true);
+
+        List<FleetConfiguration> fleets =
+                new CatalogFleets(CATALOG, CARRIER, List.of(5), patterns).fleets();
+
+        assertThat(fleets).containsExactly(
+                fleet(SIDE_SCAN, 5, SearchPatternSettings.AntColony.fittedTo(
+                        List.of(new DroneGroup(SIDE_SCAN, 5)))),
+                fleet(HOVERING, 5, SearchPatternSettings.AntColony.fittedTo(
+                        List.of(new DroneGroup(HOVERING, 5)))));
     }
 
     @Test

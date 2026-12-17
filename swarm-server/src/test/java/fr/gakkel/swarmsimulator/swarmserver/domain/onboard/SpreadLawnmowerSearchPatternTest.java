@@ -26,7 +26,7 @@ class SpreadLawnmowerSearchPatternTest {
     private static final LineSpacing PAIRS = new LineSpacing(35, 85);
     private static final Duration SILENCE = Duration.ofMinutes(5);
     private static final DroneIdentity WEST_OF_TWO = new DroneIdentity(0, 2, MOVEMENT);
-    private static final DroneMessage EAST_DRONE_IN_PLACE = new DroneMessage(1, 180);
+    private static final DroneMessage EAST_DRONE_IN_PLACE = new DroneMessage.StripCenter(1, 180);
 
     private final SpreadLawnmowerSearchPattern pattern =
             new SpreadLawnmowerSearchPattern(PAIRS, SILENCE);
@@ -143,6 +143,6 @@ class SpreadLawnmowerSearchPatternTest {
         pattern.steer(knowledge(WEST_OF_TWO, at(42.5, 0), Vector3D.ZERO, 0,
                 List.of(EAST_DRONE_IN_PLACE)));
 
-        assertThat(pattern.messageOf(WEST_OF_TWO)).contains(new DroneMessage(0, 60));
+        assertThat(pattern.messageOf(WEST_OF_TWO)).contains(new DroneMessage.StripCenter(0, 60));
     }
 }

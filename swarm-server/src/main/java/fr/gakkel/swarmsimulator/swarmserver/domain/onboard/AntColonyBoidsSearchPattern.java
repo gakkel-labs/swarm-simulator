@@ -1,0 +1,193 @@
+package fr.gakkel.swarmsimulator.swarmserver.domain.onboard;
+
+import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SeenBand;
+import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
+import java.time.Duration;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Random;
+
+/**
+ * The ant colony + Boids (#159, ADR-0021): each drone flocks with the Boids rules, and the marks
+ * of the ant colony (#157) are one more force, which pushes it towards the places it believes not
+ * searched yet.
+ *
+ * <p>Boids moves the drone: separation, alignment and cohesion keep the swarm together, the sides
+ * of the search area and the obstacles push it back. The mark force is a unit vector towards a
+ * heading drawn with the probability rule of the ant colony ({@link MarkedHeadings}), times the
+ * mark weight of the fleet configuration. With a weight of 0, it is Boids alone.
+ *
+ * <p>The heading is drawn again every {@value #HEADING_INTERVAL_SECONDS} s, not at each step:
+ * drawing costs a look at the map along 16 headings, and a heading that changes at each step
+ * would only make the drone zigzag. At each draw, the drone marks its own track since the draw
+ * before.
+ *
+ * <p>A Boids drone does not plan its legs, so it cannot announce them like the ant colony. Every
+ * {@value #MESSAGE_INTERVAL_SECONDS} s, it tells where it is and its velocity, in a short
+ * {@link DroneMessage.Position}. A drone that hears two positions of the same sender that follow
+ * each other marks the straight track between them as searched, and keeps the track the sender
+ * will do until the next position, at its velocity, as an intention. After a lost position,
+ * nothing is marked.
+ *
+ * <p>The same object steers every drone of a run, so it keeps the memory of each of them, by
+ * place in the fleet. A drone never reads the memory of another one: it only hears messages.
+ */
+public final class AntColonyBoidsSearchPattern implements SearchPattern {
+
+    /** How often a drone draws the heading of its mark force again. */
+    static final double HEADING_INTERVAL_SECONDS = 60;
+    /** How often a drone tells where it is: the 2 minutes planned in ADR-0020. */
+    static final double MESSAGE_INTERVAL_SECONDS = 120;
+    /** The heading draw looks at least this many cells ahead. */
+    private static final double MINIMUM_LOOK_CELLS = 2;
+
+    /** What one drone remembers during its search. */
+    private static final class DroneMemory {
+        /** Where the drone believes the fleet has searched. */
+        private final PheromoneMap searched;
+        /** Where the other drones are going, from their last position and velocity. */
+        private final PheromoneMap intended;
+        private final Map<Integer, DroneMessage.Position> lastPositionByLaunchIndex =
+                new HashMap<>();
+        private Vector3D markForce;
+        private Vector3D lastDrawPosition;
+        private double nextDrawSeconds;
+        private double nextMessageSeconds;
+        private int messagesSent;
+        private DroneMessage.Position messageToSend;
+
+        private DroneMemory(PheromoneMap searched, PheromoneMap intended) {
+            this.searched = searched;
+            this.intended = intended;
+        }
+    }
+
+    private final BoidsRules boidsRules;
+    private final double markWeight;
+    private final double cellMeters;
+    private final SeenBand seenBand;
+    private final double halfLifeSeconds;
+    private final Random headingRandom;
+    private final Map<Integer, DroneMemory> memoryByLaunchIndex = new HashMap<>();
+
+    /**
+     * @param boids         the Boids weights and radii
+     * @param markWeight    the weight of the mark force, 0 for Boids alone
+     * @param cellMeters    the size of a cell of the map of each drone
+     * @param seenBand      what the sensor of the drones sees on each side of their track
+     * @param halfLife      how long a mark takes to fade by half
+     * @param wanderRandom  drives the wander force of Boids: give it a generator built from the
+     *                      seed
+     * @param headingRandom draws the headings of the mark force: another generator built from
+     *                      the seed
+     */
+    public AntColonyBoidsSearchPattern(BoidsConfig boids, double markWeight, double cellMeters,
+                                       SeenBand seenBand, Duration halfLife, Random wanderRandom,
+                                       Random headingRandom) {
+        this.boidsRules = new BoidsRules(boids, wanderRandom);
+        this.markWeight = markWeight;
+        this.cellMeters = cellMeters;
+        this.seenBand = Objects.requireNonNull(seenBand, "seenBand");
+        this.halfLifeSeconds = halfLife.toMillis() / 1000.0;
+        this.headingRandom = Objects.requireNonNull(headingRandom, "headingRandom");
+    }
+
+    @Override
+    public Vector3D steer(DroneKnowledge knowledge) {
+        double now = knowledge.clockSeconds();
+        Vector3D position = flat(knowledge.estimatedPosition());
+        DroneMemory memory = memoryByLaunchIndex.computeIfAbsent(
+                knowledge.identity().launchIndex(),
+                launchIndex -> new DroneMemory(
+                        new PheromoneMap(knowledge.searchArea(), cellMeters, halfLifeSeconds),
+                        new PheromoneMap(knowledge.searchArea(), cellMeters,
+                                AntColonySearchPattern.INTENTION_HALF_LIFE_SECONDS)));
+        hear(memory, knowledge, now);
+        if (memory.markForce == null || now >= memory.nextDrawSeconds) {
+            drawMarkForce(memory, knowledge, position, now);
+        }
+        if (memory.messageToSend == null && now >= memory.nextMessageSeconds) {
+            Vector3D velocity = knowledge.estimatedMotion().velocity();
+            memory.messageToSend = new DroneMessage.Position(knowledge.identity().launchIndex(),
+                    memory.messagesSent++, position.x(), position.z(), velocity.x(),
+                    velocity.z());
+            memory.nextMessageSeconds = now + MESSAGE_INTERVAL_SECONDS;
+        }
+        return boidsRules.steer(knowledge).add(memory.markForce.scale(markWeight));
+    }
+
+    /**
+     * Only for the tests, never for steering: the mark of the cell at {@code point} in the map of
+     * what drone {@code identity} believes searched, 0 before its first steer. A drone never reads
+     * the map of another one.
+     */
+    double markAt(DroneIdentity identity, Vector3D point, double nowSeconds) {
+        DroneMemory memory = memoryByLaunchIndex.get(identity.launchIndex());
+        return memory == null ? 0 : memory.searched.levelAt(point, nowSeconds);
+    }
+
+    /** Sends the position told at the last steer, once. */
+    @Override
+    public Optional<DroneMessage> messageOf(DroneIdentity identity) {
+        DroneMemory memory = memoryByLaunchIndex.get(identity.launchIndex());
+        if (memory == null || memory.messageToSend == null) {
+            return Optional.empty();
+        }
+        DroneMessage message = memory.messageToSend;
+        memory.messageToSend = null;
+        return Optional.of(message);
+    }
+
+    // Marks the own track since the last draw, then draws the heading the marks push towards.
+    private void drawMarkForce(DroneMemory memory, DroneKnowledge knowledge, Vector3D position,
+                               double now) {
+        if (memory.lastDrawPosition != null) {
+            memory.searched.markSegment(memory.lastDrawPosition, position, seenBand, now);
+        }
+        double lookMeters = Math.max(MINIMUM_LOOK_CELLS * cellMeters, HEADING_INTERVAL_SECONDS
+                * knowledge.identity().movement().cruiseSpeedMetersPerSecond());
+        Vector3D end = MarkedHeadings.drawLegEnd(memory.searched, memory.intended, seenBand,
+                position, lookMeters, knowledge.searchArea(), now, headingRandom);
+        memory.markForce = end.subtract(position).normalize();
+        memory.lastDrawPosition = position;
+        memory.nextDrawSeconds = now + HEADING_INTERVAL_SECONDS;
+    }
+
+    // Keeps the track each position heard announces as an intention, and marks the track since
+    // the position before of the same sender as searched.
+    private void hear(DroneMemory memory, DroneKnowledge knowledge, double now) {
+        int ownLaunchIndex = knowledge.identity().launchIndex();
+        for (DroneMessage message : knowledge.messagesHeard()) {
+            if (!(message instanceof DroneMessage.Position heard)
+                    || heard.senderLaunchIndex() == ownLaunchIndex) {
+                continue;
+            }
+            DroneMessage.Position before =
+                    memory.lastPositionByLaunchIndex.get(heard.senderLaunchIndex());
+            if (before != null && heard.sequence() <= before.sequence()) {
+                continue; // heard again, or late: already known
+            }
+            memory.lastPositionByLaunchIndex.put(heard.senderLaunchIndex(), heard);
+            Vector3D here = new Vector3D(heard.eastMeters(), 0, heard.northMeters());
+            Vector3D goingTo = new Vector3D(
+                    heard.eastMeters() + heard.eastMetersPerSecond() * MESSAGE_INTERVAL_SECONDS, 0,
+                    heard.northMeters()
+                            + heard.northMetersPerSecond() * MESSAGE_INTERVAL_SECONDS);
+            memory.intended.markSegment(here, goingTo, seenBand, now);
+            // Between two positions the drone may have turned: the straight track is a guess,
+            // good enough at 2 minutes apart (ADR-0020). After a lost one, nothing is marked.
+            if (before != null && heard.sequence() == before.sequence() + 1) {
+                memory.searched.markSegment(
+                        new Vector3D(before.eastMeters(), 0, before.northMeters()), here,
+                        seenBand, now);
+            }
+        }
+    }
+
+    private static Vector3D flat(Vector3D position) {
+        return new Vector3D(position.x(), 0, position.z());
+    }
+}

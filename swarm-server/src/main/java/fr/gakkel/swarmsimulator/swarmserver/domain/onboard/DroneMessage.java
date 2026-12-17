@@ -82,7 +82,7 @@ public sealed interface DroneMessage {
      * @param eastMeters           where the sender is, from the west side of the search area
      * @param northMeters          where the sender is, from the south side
      * @param eastMetersPerSecond  its velocity towards the east
-     * @param northMetersPerSecond  its velocity towards the north
+     * @param northMetersPerSecond its velocity towards the north
      */
     record Position(int senderLaunchIndex, int sequence, double eastMeters, double northMeters,
                     double eastMetersPerSecond, double northMetersPerSecond)

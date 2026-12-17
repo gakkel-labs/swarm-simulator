@@ -144,7 +144,11 @@ public final class OptimizerCommand {
                         ? Optional.of(settings.boids()) : Optional.empty(),
                 names.contains(SearchPatternName.LAWNMOWER), settings.lineSpacingsByModel(),
                 names.contains(SearchPatternName.LAWNMOWER_SPREAD),
-                names.contains(SearchPatternName.ANT_COLONY));
+                names.contains(SearchPatternName.ANT_COLONY),
+                names.contains(SearchPatternName.ANT_COLONY_BOIDS)
+                        ? Optional.of(new SearchPatternsToTry.AntColonyBoids(settings.boids(),
+                                settings.markWeight()))
+                        : Optional.empty());
     }
 
     /** For example "10 x side-scan-drone, lawnmower, lines in pairs 35 / 85 m". */

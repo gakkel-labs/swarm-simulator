@@ -31,6 +31,7 @@ import java.util.Set;
  * @param lineSpacingsByModel     for a drone model named here, the only lawnmower line spacings
  *                                to try (#227); empty to try the ones computed from each sonar
  * @param boids                   the Boids settings of the fleets that flock
+ * @param markWeight              the weight of the marks of the ant colony + Boids (#159)
  * @param simulationCount         the number of scenarios each fleet is scored on
  * @param droneCatalogLocation    where the drone catalog is
  * @param seed                    the master seed of the scenario set
@@ -43,6 +44,7 @@ public record OptimizerSettings(
         List<SearchPatternName> searchPatterns,
         Map<String, List<LineSpacing>> lineSpacingsByModel,
         BoidsConfig boids,
+        double markWeight,
         int simulationCount,
         String droneCatalogLocation,
         long seed) {
@@ -108,6 +110,7 @@ public record OptimizerSettings(
                 searchPatterns,
                 lineSpacings,
                 Settings.resolveBoids(env, props),
+                ScoringSettings.readMarkWeight(env, props),
                 ScoringSettings.readSimulationCount(env, props),
                 ScoringSettings.readDroneCatalogLocation(env, props),
                 Settings.resolveSeed(env, props));

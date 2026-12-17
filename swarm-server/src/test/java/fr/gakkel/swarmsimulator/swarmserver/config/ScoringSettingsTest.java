@@ -455,6 +455,29 @@ class ScoringSettingsTest {
         }
 
         @Test
+        void antColonyBoids_takesTheMarkWeightSet() {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_SEARCH_PATTERN", "ant-colony-boids");
+            env.put("SWARM_ANT_COLONY_BOIDS_MARK_WEIGHT", "5");
+
+            assertThat(searchPattern(env))
+                    .isInstanceOfSatisfying(SearchPatternSettings.AntColonyBoids.class,
+                            antColonyBoids -> assertThat(antColonyBoids.markWeight())
+                                    .isEqualTo(5));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"-1", "heavy", "NaN", "Infinity"})
+        void badMarkWeight_throwsNamingTheKey(String weight) {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_SEARCH_PATTERN", "ant-colony-boids");
+            env.put("SWARM_ANT_COLONY_BOIDS_MARK_WEIGHT", weight);
+
+            assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("SWARM_ANT_COLONY_BOIDS_MARK_WEIGHT");
+        }
+
+        @Test
         void lineSpacingWithTheAntColony_throwsNamingTheLawnmowers() {
             Map<String, String> env = requiredKeys();
             env.put("SWARM_SCORING_SEARCH_PATTERN", "ant-colony");
@@ -472,7 +495,7 @@ class ScoringSettingsTest {
             assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("SWARM_SCORING_SEARCH_PATTERN")
                     .hasMessageContaining("'ants'")
-                    .hasMessageContaining("boids, lawnmower, lawnmower-spread, ant-colony");
+                    .hasMessageContaining("boids, lawnmower, lawnmower-spread, ant-colony, ant-colony-boids");
         }
 
         @ParameterizedTest

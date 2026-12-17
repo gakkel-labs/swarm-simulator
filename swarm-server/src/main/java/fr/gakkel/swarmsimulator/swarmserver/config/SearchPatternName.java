@@ -9,7 +9,8 @@ public enum SearchPatternName {
     BOIDS,
     LAWNMOWER,
     LAWNMOWER_SPREAD,
-    ANT_COLONY;
+    ANT_COLONY,
+    ANT_COLONY_BOIDS;
 
     String inSettings() {
         return name().toLowerCase(Locale.ROOT).replace('_', '-');

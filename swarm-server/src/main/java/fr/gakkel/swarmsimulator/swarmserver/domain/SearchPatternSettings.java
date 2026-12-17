@@ -193,8 +193,14 @@ public sealed interface SearchPatternSettings {
          * Boids settings given and the default mark weight.
          */
         public static AntColonyBoids fittedTo(BoidsConfig boids, List<DroneGroup> droneGroups) {
+            return fittedTo(boids, DEFAULT_MARK_WEIGHT, droneGroups);
+        }
+
+        /** The same, with the mark weight chosen by the operator. */
+        public static AntColonyBoids fittedTo(BoidsConfig boids, double markWeight,
+                                              List<DroneGroup> droneGroups) {
             AntColony antColony = AntColony.fittedTo(droneGroups);
-            return new AntColonyBoids(boids, DEFAULT_MARK_WEIGHT, antColony.cellMeters(),
+            return new AntColonyBoids(boids, markWeight, antColony.cellMeters(),
                     antColony.seenBand(), antColony.halfLife());
         }
     }

@@ -119,6 +119,22 @@ class CatalogFleetsTest {
     }
 
     @Test
+    void fleets_antColonyBoids_getsOneFleetFittedToEachModelWithTheMarkWeight() {
+        SearchPatternsToTry patterns = new SearchPatternsToTry(Optional.empty(), false,
+                Map.of(), false, false,
+                Optional.of(new SearchPatternsToTry.AntColonyBoids(BOIDS, 0.5)));
+
+        List<FleetConfiguration> fleets =
+                new CatalogFleets(CATALOG, CARRIER, List.of(5), patterns).fleets();
+
+        assertThat(fleets).containsExactly(
+                fleet(SIDE_SCAN, 5, SearchPatternSettings.AntColonyBoids.fittedTo(BOIDS, 0.5,
+                        List.of(new DroneGroup(SIDE_SCAN, 5)))),
+                fleet(HOVERING, 5, SearchPatternSettings.AntColonyBoids.fittedTo(BOIDS, 0.5,
+                        List.of(new DroneGroup(HOVERING, 5)))));
+    }
+
+    @Test
     void fleets_antColony_getsOneFleetFittedToEachModel() {
         SearchPatternsToTry patterns =
                 new SearchPatternsToTry(Optional.empty(), false, Map.of(), false, true);

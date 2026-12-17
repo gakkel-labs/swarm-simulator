@@ -13,8 +13,8 @@ import java.util.Set;
 
 /**
  * The search patterns the optimizer tries, chosen by the operator (#227): Boids, the lawnmower,
- * the spread lawnmower (#233), the ant colony (#157), and for the lawnmowers the line spacings of
- * some drone models.
+ * the spread lawnmower (#233), the ant colony (#157), the ant colony + Boids (#159), and for the
+ * lawnmowers the line spacings of some drone models.
  *
  * <p>A value object: no id, never changes.
  *
@@ -25,15 +25,33 @@ import java.util.Set;
  *                            their sonar
  * @param spreadLawnmower     true to try the spread lawnmower, with the same line spacings
  * @param antColony           true to try the ant colony, fitted to the sensor of each model
+ * @param antColonyBoids      the settings of the ant colony + Boids (#159), or empty to try
+ *                            none
  */
 public record SearchPatternsToTry(Optional<BoidsConfig> boids, boolean lawnmower,
                                   Map<String, List<LineSpacing>> lineSpacingsByModel,
-                                  boolean spreadLawnmower, boolean antColony) {
+                                  boolean spreadLawnmower, boolean antColony,
+                                  Optional<AntColonyBoids> antColonyBoids) {
+
+    /**
+     * What the ant colony + Boids is tried with: its maps are fitted to the sensor of each model.
+     *
+     * @param boids      the Boids weights and radii
+     * @param markWeight the weight of the marks
+     */
+    public record AntColonyBoids(BoidsConfig boids, double markWeight) {
+
+        public AntColonyBoids {
+            Objects.requireNonNull(boids, "boids");
+        }
+    }
 
     public SearchPatternsToTry {
         Objects.requireNonNull(boids, "boids");
         Objects.requireNonNull(lineSpacingsByModel, "lineSpacingsByModel");
-        if (boids.isEmpty() && !lawnmower && !spreadLawnmower && !antColony) {
+        Objects.requireNonNull(antColonyBoids, "antColonyBoids");
+        if (boids.isEmpty() && !lawnmower && !spreadLawnmower && !antColony
+                && antColonyBoids.isEmpty()) {
             throw new IllegalArgumentException("the optimizer needs at least one search pattern");
         }
         if (!lawnmower && !spreadLawnmower && !lineSpacingsByModel.isEmpty()) {
@@ -55,6 +73,14 @@ public record SearchPatternsToTry(Optional<BoidsConfig> boids, boolean lawnmower
         });
         // Keeps the order of the models, so the messages name them in the operator's order.
         lineSpacingsByModel = Collections.unmodifiableMap(copy);
+    }
+
+    /** Without the ant colony + Boids, as before #159. */
+    public SearchPatternsToTry(Optional<BoidsConfig> boids, boolean lawnmower,
+                               Map<String, List<LineSpacing>> lineSpacingsByModel,
+                               boolean spreadLawnmower, boolean antColony) {
+        this(boids, lawnmower, lineSpacingsByModel, spreadLawnmower, antColony,
+                Optional.empty());
     }
 
     /** Without the spread lawnmower, as before #233. */

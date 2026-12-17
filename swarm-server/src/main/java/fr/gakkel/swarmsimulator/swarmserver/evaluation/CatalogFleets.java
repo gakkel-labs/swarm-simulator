@@ -130,6 +130,10 @@ public final class CatalogFleets implements FleetsToTry {
             patterns.add(SearchPatternSettings.AntColony.fittedTo(
                     List.of(new DroneGroup(specification, count))));
         }
+        searchPatterns.antColonyBoids().ifPresent(antColonyBoids -> patterns.add(
+                SearchPatternSettings.AntColonyBoids.fittedTo(antColonyBoids.boids(),
+                        antColonyBoids.markWeight(),
+                        List.of(new DroneGroup(specification, count)))));
         return patterns;
     }
 

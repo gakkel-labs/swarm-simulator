@@ -35,6 +35,8 @@ import java.util.Properties;
  *
  * @param droneCarrierModel    the drone carrier of the fleet, by its name in the drone catalog
  * @param boids                the weights and radii of Boids, read even for another pattern
+ * @param markWeight           the weight of the marks of the ant colony + Boids (#159), read
+ *                             even for another pattern
  * @param lawnmowerLineSpacing the distances between the lines of the lawnmower, or empty to take
  *                             the ones that fit the sensors of the fleet
  */
@@ -44,6 +46,7 @@ public record ScoringSettings(
         List<RequestedDrones> requestedFleet,
         SearchPatternName searchPattern,
         BoidsConfig boids,
+        double markWeight,
         Optional<LineSpacing> lawnmowerLineSpacing,
         int simulationCount,
         String droneCatalogLocation,
@@ -88,7 +91,7 @@ public record ScoringSettings(
         String droneCatalog = readDroneCatalogLocation(env, props);
         SearchPatternName searchPattern = readSearchPattern(env, props);
         return new ScoringSettings(mission, droneCarrier, fleet, searchPattern,
-                Settings.resolveBoids(env, props),
+                Settings.resolveBoids(env, props), readMarkWeight(env, props),
                 readLineSpacing(env, props, searchPattern), simulationCount, droneCatalog,
                 Settings.resolveSeed(env, props));
     }
@@ -118,6 +121,23 @@ public record ScoringSettings(
     static int readSimulationCount(Map<String, String> env, Properties props) {
         return Settings.intValue(env, props, "SWARM_SCORING_SIMULATION_COUNT",
                 "swarm.scoring.simulation-count", DEFAULT_SIMULATION_COUNT);
+    }
+
+    /**
+     * The weight of the marks of the ant colony + Boids (#159), shared by the scoring and the
+     * optimizer like the Boids weights.
+     */
+    static double readMarkWeight(Map<String, String> env, Properties props) {
+        String envKey = "SWARM_ANT_COLONY_BOIDS_MARK_WEIGHT";
+        double weight = Settings.doubleValue(env, props, envKey,
+                "swarm.ant-colony-boids.mark-weight",
+                SearchPatternSettings.AntColonyBoids.DEFAULT_MARK_WEIGHT);
+        // "!(x >= 0)" also refuses NaN, which fails every comparison.
+        if (!(weight >= 0) || !Double.isFinite(weight)) {
+            throw new IllegalArgumentException(envKey + " / swarm.ant-colony-boids.mark-weight"
+                    + " must be a number >= 0, got " + weight);
+        }
+        return weight;
     }
 
     static String readDroneCatalogLocation(Map<String, String> env, Properties props) {
@@ -153,6 +173,8 @@ public record ScoringSettings(
                             SearchPatternSettings.SpreadLawnmower.DEFAULT_SILENCE))
                     .orElseGet(() -> SearchPatternSettings.SpreadLawnmower.fittedTo(groups));
             case ANT_COLONY -> SearchPatternSettings.AntColony.fittedTo(groups);
+            case ANT_COLONY_BOIDS ->
+                    SearchPatternSettings.AntColonyBoids.fittedTo(boids, markWeight, groups);
         };
         return new FleetConfiguration(groups, pattern)
                 .withDroneCarrier(catalog.droneCarrier(droneCarrierModel));

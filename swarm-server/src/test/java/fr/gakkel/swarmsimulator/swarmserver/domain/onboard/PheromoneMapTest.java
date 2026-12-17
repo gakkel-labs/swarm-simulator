@@ -71,6 +71,25 @@ class PheromoneMapTest {
     }
 
     @Test
+    void levelAt_lastingMapAfterAWholeMission_isStillOne() {
+        PheromoneMap searched = PheromoneMap.lasting(SEARCH_AREA, CELL_METERS);
+        searched.markSegment(point(100, 0), point(100, 200), SIDE_SCAN, 0);
+
+        assertThat(searched.levelAt(point(125, 100), 365 * 24 * 3600))
+                .isCloseTo(1, within(1e-6));
+    }
+
+    @Test
+    void markSegment_lastingMapPassedTwice_countsTwoPasses() {
+        PheromoneMap searched = PheromoneMap.lasting(SEARCH_AREA, CELL_METERS);
+        searched.markSegment(point(100, 0), point(100, 200), SIDE_SCAN, 0);
+
+        searched.markSegment(point(100, 0), point(100, 200), SIDE_SCAN, 12 * 3600);
+
+        assertThat(searched.levelAt(point(125, 100), 12 * 3600)).isCloseTo(2, within(1e-6));
+    }
+
+    @Test
     void markSegment_secondPassAfterOneHalfLife_addsToWhatIsLeft() {
         markLegNorth(0);
 

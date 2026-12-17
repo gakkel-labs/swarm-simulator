@@ -14,10 +14,12 @@ import fr.gakkel.swarmsimulator.swarmserver.simulation.SimulationResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.Duration;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * The command of Step 2: scores one fleet configuration on one mission, with no display. It
@@ -106,12 +108,21 @@ public final class ScoringCommand {
                     + " min of silence)";
             case SearchPatternSettings.AntColony antColony -> "ant colony (cells of "
                     + format(antColony.cellMeters()) + " m, legs of at least "
-                    + format(antColony.minimumLegMeters()) + " m)";
+                    + format(antColony.minimumLegMeters()) + " m, " + describeFading(
+                            antColony.markHalfLife()) + ")";
             case SearchPatternSettings.AntColonyBoids antColonyBoids -> "ant colony + Boids"
                     + " (marks weigh " + antColonyBoids.markWeight() + ", cells of "
                     + format(antColonyBoids.cellMeters()) + " m, headings kept at least "
-                    + format(antColonyBoids.minimumLegMeters()) + " m)";
+                    + format(antColonyBoids.minimumLegMeters()) + " m, " + describeFading(
+                            antColonyBoids.markHalfLife()) + ")";
         };
+    }
+
+    private static String describeFading(Optional<Duration> markHalfLife) {
+        return markHalfLife
+                .map(halfLife -> "marks fade by half in "
+                        + format(halfLife.toMillis() / 3_600_000.0) + " h")
+                .orElse("marks never fade");
     }
 
     private static String format(double value) {

@@ -478,6 +478,40 @@ class ScoringSettingsTest {
         }
 
         @Test
+        void antColonyWithAHalfLife_marksFade() {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_SEARCH_PATTERN", "ant-colony");
+            env.put("SWARM_ANT_COLONY_MARK_HALF_LIFE_HOURS", "6");
+
+            assertThat(searchPattern(env))
+                    .isInstanceOfSatisfying(SearchPatternSettings.AntColony.class,
+                            antColony -> assertThat(antColony.markHalfLife())
+                                    .contains(Duration.ofHours(6)));
+        }
+
+        @Test
+        void antColonyBoidsWithoutHalfLife_marksLast() {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_SEARCH_PATTERN", "ant-colony-boids");
+
+            assertThat(searchPattern(env))
+                    .isInstanceOfSatisfying(SearchPatternSettings.AntColonyBoids.class,
+                            antColonyBoids -> assertThat(antColonyBoids.markHalfLife())
+                                    .isEmpty());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"0", "-6", "long", "NaN"})
+        void badHalfLife_throwsNamingTheKey(String hours) {
+            Map<String, String> env = requiredKeys();
+            env.put("SWARM_SCORING_SEARCH_PATTERN", "ant-colony");
+            env.put("SWARM_ANT_COLONY_MARK_HALF_LIFE_HOURS", hours);
+
+            assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("SWARM_ANT_COLONY_MARK_HALF_LIFE_HOURS");
+        }
+
+        @Test
         void badMarkWeightWithAnotherPattern_isNotRead() {
             Map<String, String> env = requiredKeys();
             env.put("SWARM_SCORING_SEARCH_PATTERN", "lawnmower");
@@ -504,7 +538,8 @@ class ScoringSettingsTest {
             assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("SWARM_SCORING_SEARCH_PATTERN")
                     .hasMessageContaining("'ants'")
-                    .hasMessageContaining("boids, lawnmower, lawnmower-spread, ant-colony, ant-colony-boids");
+                    .hasMessageContaining(
+                            "boids, lawnmower, lawnmower-spread, ant-colony, ant-colony-boids");
         }
 
         @ParameterizedTest

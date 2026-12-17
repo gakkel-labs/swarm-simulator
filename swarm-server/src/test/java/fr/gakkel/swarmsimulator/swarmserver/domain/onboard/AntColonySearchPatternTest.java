@@ -8,6 +8,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.MovementLimits;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SeenBand;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -28,7 +29,7 @@ class AntColonySearchPatternTest {
 
     private static AntColonySearchPattern pattern(long seed) {
         return new AntColonySearchPattern(CELL_METERS, BAND, MINIMUM_LEG_METERS,
-                new Random(seed));
+                Optional.empty(), new Random(seed));
     }
 
     /**
@@ -150,6 +151,29 @@ class AntColonySearchPatternTest {
     }
 
     @Test
+    void hear_withoutHalfLife_markStaysAfterTwelveHours() {
+        AntColonySearchPattern antColony = pattern(1);
+
+        antColony.steer(knowledge(at(100, 100), 0, List.of(
+                leg(0, 600, 0, 600, 1000), leg(1, 600, 1000, 640, 1000))));
+
+        assertThat(antColony.markAt(FIRST_OF_TWO, at(610, 500), 12 * 3600))
+                .isCloseTo(1, within(1e-6));
+    }
+
+    @Test
+    void hear_withAHalfLife_markFadesByHalf() {
+        AntColonySearchPattern antColony = new AntColonySearchPattern(CELL_METERS, BAND,
+                MINIMUM_LEG_METERS, Optional.of(Duration.ofHours(6)), new Random(1));
+
+        antColony.steer(knowledge(at(100, 100), 0, List.of(
+                leg(0, 600, 0, 600, 1000), leg(1, 600, 1000, 640, 1000))));
+
+        assertThat(antColony.markAt(FIRST_OF_TWO, at(610, 500), 6 * 3600))
+                .isCloseTo(0.5, within(1e-6));
+    }
+
+    @Test
     void hear_legNotFinishedYet_isNotMarkedAsSearched() {
         AntColonySearchPattern antColony = pattern(1);
 
@@ -250,7 +274,7 @@ class AntColonySearchPatternTest {
     @Test
     void steer_searchAreaShorterThanALeg_stillGoesSomewhere() {
         AntColonySearchPattern antColony = new AntColonySearchPattern(CELL_METERS, BAND, 300,
-                new Random(1));
+                Optional.empty(), new Random(1));
         SearchArea small = new SearchArea(250, 250);
         Vector3D middle = at(125, 125);
         DroneKnowledge atTheMiddle = new DroneKnowledge(FIRST_OF_TWO, new Motion(middle, NORTH),

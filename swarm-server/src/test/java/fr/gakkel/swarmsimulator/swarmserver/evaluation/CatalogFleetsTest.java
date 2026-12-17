@@ -122,7 +122,8 @@ class CatalogFleetsTest {
     void fleets_antColonyBoids_getsOneFleetFittedToEachModelWithTheMarkWeight() {
         SearchPatternsToTry patterns = new SearchPatternsToTry(Optional.empty(), false,
                 Map.of(), false, false,
-                Optional.of(new SearchPatternsToTry.AntColonyBoids(BOIDS, 0.5)));
+                Optional.of(new SearchPatternsToTry.AntColonyBoids(BOIDS, 0.5)),
+                Optional.empty());
 
         List<FleetConfiguration> fleets =
                 new CatalogFleets(CATALOG, CARRIER, List.of(5), patterns).fleets();
@@ -132,6 +133,20 @@ class CatalogFleetsTest {
                         List.of(new DroneGroup(SIDE_SCAN, 5)))),
                 fleet(HOVERING, 5, SearchPatternSettings.AntColonyBoids.fittedTo(BOIDS, 0.5,
                         List.of(new DroneGroup(HOVERING, 5)))));
+    }
+
+    @Test
+    void fleets_antColonyWithAHalfLife_givesItToEachFleet() {
+        SearchPatternsToTry patterns = new SearchPatternsToTry(Optional.empty(), false,
+                Map.of(), false, true, Optional.empty(), Optional.of(Duration.ofHours(6)));
+
+        List<FleetConfiguration> fleets =
+                new CatalogFleets(CATALOG, CARRIER, List.of(5), patterns).fleets();
+
+        assertThat(fleets).extracting(FleetConfiguration::searchPattern)
+                .allSatisfy(pattern -> assertThat(
+                        ((SearchPatternSettings.AntColony) pattern).markHalfLife())
+                        .contains(Duration.ofHours(6)));
     }
 
     @Test

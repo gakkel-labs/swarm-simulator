@@ -216,7 +216,7 @@ public final class Simulation {
                             spread.silenceBeforeForgetting());
             case SearchPatternSettings.AntColony antColony ->
                     new AntColonySearchPattern(antColony.cellMeters(), antColony.seenBand(),
-                            antColony.minimumLegMeters(),
+                            antColony.minimumLegMeters(), antColony.markHalfLife(),
                             searchPatternRandom);
             // Two generators: the heading draws never change the wander of Boids, so with a
             // mark weight of 0 the drones fly exactly like Boids alone.
@@ -224,6 +224,7 @@ public final class Simulation {
                     new AntColonyBoidsSearchPattern(antColonyBoids.boids(),
                             antColonyBoids.markWeight(), antColonyBoids.cellMeters(),
                             antColonyBoids.seenBand(), antColonyBoids.minimumLegMeters(),
+                            antColonyBoids.markHalfLife(),
                             searchPatternRandom, new Random(masterSeed ^ MARK_HEADING_SEED_SALT));
         };
         Simulation simulation = new Simulation(world, searchPattern,

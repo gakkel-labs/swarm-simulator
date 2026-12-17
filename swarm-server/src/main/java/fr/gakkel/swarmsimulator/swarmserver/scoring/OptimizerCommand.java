@@ -148,7 +148,8 @@ public final class OptimizerCommand {
                 names.contains(SearchPatternName.ANT_COLONY_BOIDS)
                         ? Optional.of(new SearchPatternsToTry.AntColonyBoids(settings.boids(),
                                 settings.markWeight()))
-                        : Optional.empty());
+                        : Optional.empty(),
+                settings.markHalfLife());
     }
 
     /** For example "10 x side-scan-drone, lawnmower, lines in pairs 35 / 85 m". */

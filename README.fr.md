@@ -352,6 +352,7 @@ SWARM_SCORING_SEARCH_AREA_WIDTH=4000 SWARM_SCORING_SEARCH_AREA_LENGTH=4000 SWARM
 |----------|-----------|--------|------|
 | `SWARM_OPTIMIZER_DRONE_COUNTS` | `swarm.optimizer.drone-counts` | `5,10,15,20` | Les nombres de drones à essayer |
 | `SWARM_OPTIMIZER_SEARCH_PATTERNS` | `swarm.optimizer.search-patterns` | `boids,lawnmower` | Les modes de recherche à essayer, par exemple `lawnmower` seul, ou `lawnmower,lawnmower-spread,ant-colony,ant-colony-boids` pour les comparer |
+| `SWARM_ANT_COLONY_MARK_HALF_LIFE_HOURS` | `swarm.ant-colony.mark-half-life-hours` | vide | Pour `ant-colony` et `ant-colony-boids` : les marques « fouillé » baissent de moitié en ce nombre d'heures ; vide, elles ne s'effacent pas (une épave ne bouge pas) |
 | `SWARM_ANT_COLONY_BOIDS_MARK_WEIGHT` | `swarm.ant-colony-boids.mark-weight` | `2` | Pour `ant-colony-boids`, dans le scoring et l'optimiseur : combien les marques comptent à côté des poids de Boids ; `0` donne Boids seul |
 | `SWARM_OPTIMIZER_LINE_SPACINGS` | `swarm.optimizer.line-spacings` | calculés depuis chaque sonar | Pour certains modèles de drone, les seuls écarts de tondeuse à essayer (pour les deux tondeuses) : `modèle=écart;écart`, modèles séparés par `\|`, par exemple `side-scan-drone=35,85;35;40,70 \| hovering-drone=100` (`35,85` = paires, `35` = lignes régulières) |
 | `SWARM_OPTIMIZER_SUCCESS_THRESHOLD_PERCENT` | `swarm.optimizer.success-threshold-percent` | `80` | La plus petite probabilité de réussite acceptée : les flottes en dessous ne sont pas proposées |

@@ -345,6 +345,7 @@ SWARM_SCORING_SEARCH_AREA_WIDTH=4000 SWARM_SCORING_SEARCH_AREA_LENGTH=4000 SWARM
 | `SWARM_OPTIMIZER_DRONE_COUNTS` | `swarm.optimizer.drone-counts` | `5,10,15,20` | The numbers of drones to try |
 | `SWARM_OPTIMIZER_SUCCESS_THRESHOLD_PERCENT` | `swarm.optimizer.success-threshold-percent` | `80` | The lowest mission success probability accepted: fleets below it are not proposed |
 | `SWARM_OPTIMIZER_SEARCH_PATTERNS` | `swarm.optimizer.search-patterns` | `boids,lawnmower` | The search patterns to try, for example `lawnmower` only, or `lawnmower,lawnmower-spread,ant-colony,ant-colony-boids` to compare them |
+| `SWARM_ANT_COLONY_MARK_HALF_LIFE_HOURS` | `swarm.ant-colony.mark-half-life-hours` | unset | For `ant-colony` and `ant-colony-boids`: the marks "searched" fade by half in this many hours; unset, they never fade (a wreck does not move) |
 | `SWARM_ANT_COLONY_BOIDS_MARK_WEIGHT` | `swarm.ant-colony-boids.mark-weight` | `2` | For `ant-colony-boids`, in the scoring and the optimizer: how much the marks count next to the Boids weights; `0` is Boids alone |
 | `SWARM_OPTIMIZER_LINE_SPACINGS` | `swarm.optimizer.line-spacings` | computed from each sonar | For some drone models, the only lawnmower line spacings to try (both lawnmowers): `model=spacing;spacing`, models separated by `\|`, for example `side-scan-drone=35,85;35;40,70 \| hovering-drone=100` (`35,85` = pairs, `35` = regular lines) |
 

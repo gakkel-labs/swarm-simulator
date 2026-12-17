@@ -3,6 +3,7 @@ package fr.gakkel.swarmsimulator.swarmserver.domain;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * The search pattern chosen in a fleet configuration, with its own settings. It says which
@@ -90,8 +91,11 @@ public sealed interface SearchPatternSettings {
      * @param seenBand         what the sensor sees on each side of the track, where the drones
      *                         mark their maps
      * @param minimumLegMeters the shortest straight leg the sensor needs, 0 for none
+     * @param markHalfLife     how long a mark "searched" takes to fade by half, empty for never
+     *                         (the default: a wreck does not move, ADR-0021)
      */
-    record AntColony(double cellMeters, SeenBand seenBand, double minimumLegMeters)
+    record AntColony(double cellMeters, SeenBand seenBand, double minimumLegMeters,
+                     Optional<Duration> markHalfLife)
             implements SearchPatternSettings {
 
         /**
@@ -111,11 +115,12 @@ public sealed interface SearchPatternSettings {
                 throw new IllegalArgumentException("the minimum leg must be >= 0 m, got "
                         + minimumLegMeters);
             }
+            requireHalfLife(markHalfLife);
         }
 
         /**
          * The ant colony for these drones: the band all their sensors see, cells as wide as that
-         * band and the longest minimum leg of their sensors.
+         * band and the longest minimum leg of their sensors, with marks that never fade.
          */
         public static AntColony fittedTo(List<DroneGroup> droneGroups) {
             SeenBand band = droneGroups.stream()
@@ -127,7 +132,12 @@ public sealed interface SearchPatternSettings {
                     .mapToDouble(group -> minimumLegFor(group.specification().searchSensor()))
                     .max()
                     .orElseThrow();
-            return new AntColony(band.widthMeters(), band, minimumLeg);
+            return new AntColony(band.widthMeters(), band, minimumLeg, Optional.empty());
+        }
+
+        /** The same, with marks that fade by half every {@code markHalfLife}. */
+        public AntColony withMarkHalfLife(Optional<Duration> markHalfLife) {
+            return new AntColony(cellMeters, seenBand, minimumLegMeters, markHalfLife);
         }
 
         private static double minimumLegFor(SearchSensor sensor) {
@@ -151,9 +161,11 @@ public sealed interface SearchPatternSettings {
      *                   their maps
      * @param minimumLegMeters the shortest straight leg the sensor needs, 0 for none: the
      *                         heading of the marks is kept at least that long
+     * @param markHalfLife     how long a mark "searched" takes to fade by half, empty for never
      */
     record AntColonyBoids(BoidsConfig boids, double markWeight, double cellMeters,
-                          SeenBand seenBand, double minimumLegMeters)
+                          SeenBand seenBand, double minimumLegMeters,
+                          Optional<Duration> markHalfLife)
             implements SearchPatternSettings {
 
         /**
@@ -178,6 +190,7 @@ public sealed interface SearchPatternSettings {
                 throw new IllegalArgumentException("the minimum leg must be >= 0 m, got "
                         + minimumLegMeters);
             }
+            requireHalfLife(markHalfLife);
         }
 
         /**
@@ -193,7 +206,23 @@ public sealed interface SearchPatternSettings {
                                               List<DroneGroup> droneGroups) {
             AntColony antColony = AntColony.fittedTo(droneGroups);
             return new AntColonyBoids(boids, markWeight, antColony.cellMeters(),
-                    antColony.seenBand(), antColony.minimumLegMeters());
+                    antColony.seenBand(), antColony.minimumLegMeters(), Optional.empty());
         }
+
+        /** The same, with marks that fade by half every {@code markHalfLife}. */
+        public AntColonyBoids withMarkHalfLife(Optional<Duration> markHalfLife) {
+            return new AntColonyBoids(boids, markWeight, cellMeters, seenBand, minimumLegMeters,
+                    markHalfLife);
+        }
+    }
+
+    private static void requireHalfLife(Optional<Duration> markHalfLife) {
+        Objects.requireNonNull(markHalfLife, "markHalfLife");
+        markHalfLife.ifPresent(halfLife -> {
+            if (halfLife.isNegative() || halfLife.isZero()) {
+                throw new IllegalArgumentException(
+                        "the half-life of a mark must be positive, got " + halfLife);
+            }
+        });
     }
 }

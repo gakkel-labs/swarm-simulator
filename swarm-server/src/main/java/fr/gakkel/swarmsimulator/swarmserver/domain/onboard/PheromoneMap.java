@@ -3,6 +3,9 @@ package fr.gakkel.swarmsimulator.swarmserver.domain.onboard;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SeenBand;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
+import java.time.Duration;
+import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.function.IntConsumer;
 
 /**
@@ -11,11 +14,11 @@ import java.util.function.IntConsumer;
  *
  * <p>Real ants leave their pheromone on the ground. A drone cannot mark the sea, so each drone
  * keeps its own map, filled with its own track and the tracks the others tell it. The mark
- * repels: it means "already searched", and each pass adds one. A map of what is searched lasts
- * the whole mission ({@link #lasting}): a wreck does not move, so a place searched stays
- * searched, and the drones go first where the fewest passes were made (ADR-0021). A map of
- * intentions fades with time, by half every half-life, so the intention of a lost drone is soon
- * gone.
+ * repels: it means "already searched", and each pass adds one. By default a map of what is
+ * searched lasts the whole mission ({@link #lasting}): a wreck does not move, so a place searched
+ * stays searched, and the drones go first where the fewest passes were made (ADR-0021). The
+ * operator may make it fade, by half every half-life, so a place searched long ago becomes worth
+ * a new look. A map of intentions always fades, so the intention of a lost drone is soon gone.
  *
  * <p>A local entity of one drone: it changes over time, and only the drone that owns it reads
  * and writes it, on the simulation thread. Floats, not doubles: a fleet keeps one map per drone,
@@ -31,6 +34,21 @@ final class PheromoneMap {
     private final float[] levels;
     /** When each cell was last marked. */
     private final float[] markedAtSeconds;
+
+    /**
+     * The half-life of {@code markHalfLife} in seconds, empty when the marks never fade.
+     *
+     * @throws IllegalArgumentException when the half-life is not positive
+     */
+    static OptionalDouble halfLifeSeconds(Optional<Duration> markHalfLife) {
+        return markHalfLife.map(halfLife -> {
+            if (halfLife.isNegative() || halfLife.isZero()) {
+                throw new IllegalArgumentException(
+                        "the half-life of a mark must be positive, got " + halfLife);
+            }
+            return OptionalDouble.of(halfLife.toMillis() / 1000.0);
+        }).orElse(OptionalDouble.empty());
+    }
 
     /** A map whose marks never fade: what the drone believes searched (ADR-0021). */
     static PheromoneMap lasting(SearchArea searchArea, double cellMeters) {

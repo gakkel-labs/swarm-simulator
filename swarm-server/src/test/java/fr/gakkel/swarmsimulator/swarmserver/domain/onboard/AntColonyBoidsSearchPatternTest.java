@@ -9,6 +9,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.MovementLimits;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SeenBand;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -31,7 +32,7 @@ class AntColonyBoidsSearchPatternTest {
 
     private static AntColonyBoidsSearchPattern pattern(double markWeight, long seed) {
         return new AntColonyBoidsSearchPattern(BOIDS, markWeight, CELL_METERS, BAND, 0,
-                new Random(seed), new Random(~seed));
+                Optional.empty(), new Random(seed), new Random(~seed));
     }
 
     private static AntColonyBoidsSearchPattern pattern(long seed) {
@@ -173,7 +174,7 @@ class AntColonyBoidsSearchPatternTest {
         void sensorThatNeedsLongStraightLegs_keepsItsHeadingLonger() {
             // A leg of 300 m at 1.5 m/s: 200 s on the same heading, not 60 s.
             AntColonyBoidsSearchPattern pattern = new AntColonyBoidsSearchPattern(BOIDS,
-                    MARK_WEIGHT, CELL_METERS, BAND, 300, new Random(5),
+                    MARK_WEIGHT, CELL_METERS, BAND, 300, Optional.empty(), new Random(5),
                     new Random(6));
             Vector3D first = pattern.steer(knowledge(at(500, 500), 0, List.of()));
 
@@ -275,6 +276,19 @@ class AntColonyBoidsSearchPatternTest {
                     positionOfSecond(0, 600, 0), positionOfSecond(1, 600, 1000))));
 
             assertThat(pattern.markAt(FIRST_OF_TWO, at(610, 500), 0)).isCloseTo(1, within(1e-6));
+        }
+
+        @Test
+        void withAHalfLife_markFadesByHalf() {
+            AntColonyBoidsSearchPattern pattern = new AntColonyBoidsSearchPattern(BOIDS,
+                    MARK_WEIGHT, CELL_METERS, BAND, 0, Optional.of(Duration.ofHours(6)),
+                    new Random(1), new Random(2));
+
+            pattern.steer(knowledge(at(100, 100), 0, List.of(
+                    positionOfSecond(0, 600, 0), positionOfSecond(1, 600, 1000))));
+
+            assertThat(pattern.markAt(FIRST_OF_TWO, at(610, 500), 6 * 3600))
+                    .isCloseTo(0.5, within(1e-6));
         }
 
         @Test

@@ -3,6 +3,7 @@ package fr.gakkel.swarmsimulator.swarmserver.evaluation;
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
 
+import java.time.Duration;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,11 +28,14 @@ import java.util.Set;
  * @param antColony           true to try the ant colony, fitted to the sensor of each model
  * @param antColonyBoids      the settings of the ant colony + Boids (#159), or empty to try
  *                            none
+ * @param markHalfLife        for both ant colonies, how long a mark "searched" takes to fade by
+ *                            half, empty for never (ADR-0021)
  */
 public record SearchPatternsToTry(Optional<BoidsConfig> boids, boolean lawnmower,
                                   Map<String, List<LineSpacing>> lineSpacingsByModel,
                                   boolean spreadLawnmower, boolean antColony,
-                                  Optional<AntColonyBoids> antColonyBoids) {
+                                  Optional<AntColonyBoids> antColonyBoids,
+                                  Optional<Duration> markHalfLife) {
 
     /**
      * What the ant colony + Boids is tried with: its maps are fitted to the sensor of each model.
@@ -55,6 +59,7 @@ public record SearchPatternsToTry(Optional<BoidsConfig> boids, boolean lawnmower
         Objects.requireNonNull(boids, "boids");
         Objects.requireNonNull(lineSpacingsByModel, "lineSpacingsByModel");
         Objects.requireNonNull(antColonyBoids, "antColonyBoids");
+        Objects.requireNonNull(markHalfLife, "markHalfLife");
         if (boids.isEmpty() && !lawnmower && !spreadLawnmower && !antColony
                 && antColonyBoids.isEmpty()) {
             throw new IllegalArgumentException("the optimizer needs at least one search pattern");
@@ -85,7 +90,7 @@ public record SearchPatternsToTry(Optional<BoidsConfig> boids, boolean lawnmower
                                Map<String, List<LineSpacing>> lineSpacingsByModel,
                                boolean spreadLawnmower, boolean antColony) {
         this(boids, lawnmower, lineSpacingsByModel, spreadLawnmower, antColony,
-                Optional.empty());
+                Optional.empty(), Optional.empty());
     }
 
     /** Without the spread lawnmower, as before #233. */

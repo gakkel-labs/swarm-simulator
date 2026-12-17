@@ -21,6 +21,11 @@ public enum SearchPatternName {
         return this == LAWNMOWER || this == LAWNMOWER_SPREAD;
     }
 
+    /** True for the ant colonies, whose drones mark a map of the places searched. */
+    boolean marksTheMap() {
+        return this == ANT_COLONY || this == ANT_COLONY_BOIDS;
+    }
+
     /** @throws IllegalArgumentException when {@code value} is no search pattern, with the list */
     static SearchPatternName fromSetting(String value) {
         return Arrays.stream(values())

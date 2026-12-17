@@ -7,6 +7,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -33,6 +34,8 @@ import java.util.Set;
  *                                to try (#227); empty to try the ones computed from each sonar
  * @param boids                   the Boids settings of the fleets that flock
  * @param markWeight              the weight of the marks of the ant colony + Boids (#159)
+ * @param markHalfLife            how long a mark "searched" of the ant colonies takes to fade by
+ *                                half, empty for never (ADR-0021)
  * @param simulationCount         the number of scenarios each fleet is scored on
  * @param droneCatalogLocation    where the drone catalog is
  * @param seed                    the master seed of the scenario set
@@ -46,6 +49,7 @@ public record OptimizerSettings(
         Map<String, List<LineSpacing>> lineSpacingsByModel,
         BoidsConfig boids,
         double markWeight,
+        Optional<Duration> markHalfLife,
         int simulationCount,
         String droneCatalogLocation,
         long seed) {
@@ -82,6 +86,7 @@ public record OptimizerSettings(
         lineSpacingsByModel = Collections.unmodifiableMap(new LinkedHashMap<>(
                 Objects.requireNonNull(lineSpacingsByModel, "lineSpacingsByModel")));
         Objects.requireNonNull(boids, "boids");
+        Objects.requireNonNull(markHalfLife, "markHalfLife");
         Objects.requireNonNull(droneCatalogLocation, "droneCatalogLocation");
         if (simulationCount < 1) {
             throw new IllegalArgumentException(
@@ -114,6 +119,8 @@ public record OptimizerSettings(
                 searchPatterns.contains(SearchPatternName.ANT_COLONY_BOIDS)
                         ? ScoringSettings.readMarkWeight(env, props)
                         : SearchPatternSettings.AntColonyBoids.DEFAULT_MARK_WEIGHT,
+                searchPatterns.stream().anyMatch(SearchPatternName::marksTheMap)
+                        ? ScoringSettings.readMarkHalfLife(env, props) : Optional.empty(),
                 ScoringSettings.readSimulationCount(env, props),
                 ScoringSettings.readDroneCatalogLocation(env, props),
                 Settings.resolveSeed(env, props));

@@ -36,8 +36,11 @@ close to the separation weight of Boids (1.8). It is set with
 **2. The heading is kept for one leg.** Drawing a heading at each step would cost a lot (16 looks
 at the map) and make the drone zigzag. The drone keeps the same heading for one leg: 60 s at its
 cruise speed, longer when its sensor needs longer straight lines (the minimum leg of ADR-0020:
-300 m for a side-scan sonar, none for a forward-imaging sonar), and at least two cells. At each
-new draw, it marks on its map its track since the draw before.
+300 m for a side-scan sonar, none for a forward-imaging sonar), at least 4 turn radiuses (a
+torpedo turns wide) and at least two cells. At each new draw, it marks on its map its track since
+the draw before. It also draws a new heading when its own would take it out of the search area,
+near a side: with a heavy weight, the mark force would beat the walls of Boids and press the
+drone against the side until the end of the leg.
 
 A first version kept 60 s for every sensor. With 20 side-scan drones, the mission success
 probability fell to 72 % (92 % for Boids): legs of 90 m, too short for the image of a side-scan
@@ -84,10 +87,10 @@ again: the same numbers as in ADR-0020, so the shared code changed nothing.
 
 | Fleet | Lawnmower | Boids (= weight 0) | Ant colony | Ant colony + Boids, 0.5 | Ant colony + Boids, 2 | Ant colony + Boids, 5 |
 |---|---|---|---|---|---|---|
-| 10 side-scan | 88.7 % | 65.0 % | 61.7 % | 61.7 % | 56.3 % | 63.3 % |
-| 20 side-scan | 93.7 % | 92.3 % | 93.0 % | 95.0 % | 94.3 % | 93.3 % |
-| 10 forward sonar (manoeuvring) | 83.3 % | 60.7 % | 56.3 % | 55.0 % | 58.3 % | 59.7 % |
-| 20 forward sonar (manoeuvring) | 92.0 % | 93.0 % | 92.3 % | 93.3 % | 94.0 % | 95.3 % |
+| 10 side-scan | 88.7 % | 65.0 % | 61.7 % | 60.0 % | 61.3 % | 62.7 % |
+| 20 side-scan | 93.7 % | 92.3 % | 93.0 % | 92.7 % | 94.0 % | 92.7 % |
+| 10 forward sonar (manoeuvring) | 83.3 % | 60.7 % | 56.3 % | 57.3 % | 60.0 % | 57.7 % |
+| 20 forward sonar (manoeuvring) | 92.0 % | 93.0 % | 92.3 % | 91.3 % | 93.3 % | 95.7 % |
 
 Mean coverage with no wreck, 20 drones: side-scan 96.7 % (Boids), 96.3 % (ant colony), 96.5 %
 (ant colony + Boids, weight 2); forward sonar 97.2 % (Boids), 99.0 % (ant colony), 99.0 % (ant

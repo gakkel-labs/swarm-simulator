@@ -38,8 +38,11 @@ proche du poids de séparation de Boids (1,8). Il se règle avec
 regards sur la carte) et ferait zigzaguer le drone. Le drone garde le même cap pendant une
 branche : 60 s à sa vitesse de croisière, plus si son capteur a besoin de lignes droites plus
 longues (la branche minimale de l'ADR-0020 : 300 m pour un sonar latéral, rien pour un sonar
-frontal), et au moins deux cases. À chaque nouveau tirage, il marque sur sa carte sa trace depuis
-le tirage d'avant.
+frontal), au moins 4 rayons de virage (un drone torpille tourne large) et au moins deux cases. À
+chaque nouveau tirage, il marque sur sa carte sa trace depuis le tirage d'avant. Il tire aussi un
+nouveau cap quand le sien le ferait sortir de la zone de recherche, près d'un bord : avec un
+poids fort, la force des marques battrait les murs de Boids et collerait le drone au bord jusqu'à
+la fin de la branche.
 
 Une première version gardait 60 s pour tous les capteurs. Avec 20 drones à sonar latéral, la
 probabilité de succès tombait à 72 % (contre 92 % pour Boids) : des branches de 90 m, trop
@@ -88,10 +91,10 @@ code commun n'a rien changé.
 
 | Flotte | Tondeuse | Boids (= poids 0) | Fourmis | Fourmis + Boids, 0,5 | Fourmis + Boids, 2 | Fourmis + Boids, 5 |
 |---|---|---|---|---|---|---|
-| 10 sonar latéral | 88,7 % | 65,0 % | 61,7 % | 61,7 % | 56,3 % | 63,3 % |
-| 20 sonar latéral | 93,7 % | 92,3 % | 93,0 % | 95,0 % | 94,3 % | 93,3 % |
-| 10 sonar frontal (manœuvrants) | 83,3 % | 60,7 % | 56,3 % | 55,0 % | 58,3 % | 59,7 % |
-| 20 sonar frontal (manœuvrants) | 92,0 % | 93,0 % | 92,3 % | 93,3 % | 94,0 % | 95,3 % |
+| 10 sonar latéral | 88,7 % | 65,0 % | 61,7 % | 60,0 % | 61,3 % | 62,7 % |
+| 20 sonar latéral | 93,7 % | 92,3 % | 93,0 % | 92,7 % | 94,0 % | 92,7 % |
+| 10 sonar frontal (manœuvrants) | 83,3 % | 60,7 % | 56,3 % | 57,3 % | 60,0 % | 57,7 % |
+| 20 sonar frontal (manœuvrants) | 92,0 % | 93,0 % | 92,3 % | 91,3 % | 93,3 % | 95,7 % |
 
 Couverture moyenne sans épave, 20 drones : sonar latéral 96,7 % (Boids), 96,3 % (fourmis), 96,5 %
 (fourmis + Boids, poids 2) ; sonar frontal 97,2 % (Boids), 99,0 % (fourmis), 99,0 % (fourmis +

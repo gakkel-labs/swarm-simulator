@@ -431,7 +431,8 @@ Swarm behaviour - 300 simulations | closest neighbour 1254.1 m
   same value as the cohesion spread of the live demo).
 - **Overlap**: the share of the searched seabed that was searched more than once, on the grid of
   the coverage. A cell counts again when another drone sweeps it, or when the same drone comes
-  back to it later.
+  back to it after more than a minute away. A cell that leaves the beam for a moment, when the
+  heading wobbles, is still one pass.
 
 Only the drones that search count: not the ones lost, diving, coming up or at the surface. The
 drones are measured every 2 s of simulation time, so the scoring stays fast, and more often when

@@ -502,7 +502,7 @@ public final class Simulation {
 
     private void sweepSeabed(SeabedCoverage covered, List<Agent> searchingDrones,
                              Map<UUID, Vector3D> positionsBeforeMove) {
-        covered.startStep();
+        covered.startStep(clock.elapsedSeconds());
         for (Agent agent : searchingDrones) {
             Vector3D startPosition = positionsBeforeMove.getOrDefault(agent.id(), agent.position());
             covered.sweep(agent.id(), agent.specification().searchSensor(), startPosition,

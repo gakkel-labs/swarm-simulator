@@ -215,7 +215,7 @@ class SeabedCoverageTest {
         void overlapPercent_oneDroneAlongALineInSmallSteps_isZero() {
             // The beams of two steps in a row touch the same cells: that is one pass, not two.
             for (int step = 0; step < 100; step++) {
-                coverage.startStep();
+                coverage.startStep(step);
                 sweep(SIDE_SCAN, at(step, 100), at(step + 1, 100), EAST);
             }
 
@@ -225,7 +225,7 @@ class SeabedCoverageTest {
 
         @Test
         void overlapPercent_twoDronesOnTheSameLine_isOneHundred() {
-            coverage.startStep();
+            coverage.startStep(0);
             sweep(DRONE, SIDE_SCAN, at(0, 100), at(100, 100), EAST);
             sweep(OTHER_DRONE, SIDE_SCAN, at(0, 100), at(100, 100), EAST);
 
@@ -233,14 +233,27 @@ class SeabedCoverageTest {
         }
 
         @Test
-        void overlapPercent_sameDroneBackAfterABreak_countsTheCellsAgain() {
-            coverage.startStep();
+        void overlapPercent_sameDroneBackLater_countsTheCellsAgain() {
+            coverage.startStep(0);
             sweep(SIDE_SCAN, at(0, 100), at(100, 100), EAST);
-            coverage.startStep();
-            coverage.startStep();
+            coverage.startStep(SeabedCoverage.SAME_DRONE_RETURN_SECONDS + 1);
             sweep(SIDE_SCAN, at(0, 100), at(100, 100), EAST);
 
             assertThat(coverage.overlapPercent()).isCloseTo(100.0, within(1e-9));
+        }
+
+        @Test
+        void overlapPercent_cellOutOfTheBeamForAFewSteps_isStillOnePass() {
+            // A heading that wobbles, as with Boids, can drop a cell at the edge of the beam for
+            // a step or two: the drone has not come back, it never left.
+            coverage.startStep(0);
+            sweep(SIDE_SCAN, at(0, 100), at(100, 100), EAST);
+            coverage.startStep(1);
+            coverage.startStep(2);
+            coverage.startStep(3);
+            sweep(SIDE_SCAN, at(0, 100), at(100, 100), EAST);
+
+            assertThat(coverage.overlapPercent()).isZero();
         }
 
         @Test
@@ -248,7 +261,7 @@ class SeabedCoverageTest {
             // At north = 100 m, the band covers the rows at 55 to 85 and 115 to 145 m; at
             // north = 140 m, the rows at 95 to 125 and 155 to 185 m. Rows 115 and 125 are seen
             // twice: 2 rows out of the 14 searched.
-            coverage.startStep();
+            coverage.startStep(0);
             sweep(DRONE, SIDE_SCAN, at(0, 100), at(100, 100), EAST);
             sweep(OTHER_DRONE, SIDE_SCAN, at(0, 140), at(100, 140), EAST);
 

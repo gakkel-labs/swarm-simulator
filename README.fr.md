@@ -447,7 +447,8 @@ Swarm behaviour - 300 simulations | closest neighbour 1254.1 m
   écart-type, la même valeur que la dispersion de cohésion de la démo en direct).
 - **Recouvrement** (*overlap*) : la part du fond fouillé qui l'a été plus d'une fois, sur la
   grille de la couverture. Une cellule compte à nouveau quand un autre drone la balaie, ou quand
-  le même drone y revient plus tard.
+  le même drone y revient après plus d'une minute d'absence. Une cellule qui sort un instant du
+  faisceau, quand le cap oscille, reste un seul passage.
 
 Seuls comptent les drones qui cherchent : ni les drones perdus, ni ceux qui descendent, remontent
 ou attendent en surface. Les drones sont mesurés toutes les 2 s de temps simulé, pour que le

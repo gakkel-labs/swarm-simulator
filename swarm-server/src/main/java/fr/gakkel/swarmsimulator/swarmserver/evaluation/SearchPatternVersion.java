@@ -149,12 +149,19 @@ public sealed interface SearchPatternVersion {
         public AntColonyBoids {
             checkName(name);
             Objects.requireNonNull(boids, "boids");
-            // "!(x >= 0)" also refuses NaN, which fails every comparison.
-            if (!(markWeight >= 0) || !Double.isFinite(markWeight)) {
-                throw new IllegalArgumentException("the mark weight must be >= 0, got "
-                        + markWeight);
-            }
+            markWeightProblem(markWeight).ifPresent(problem -> {
+                throw new IllegalArgumentException("markWeight " + problem);
+            });
             checkHalfLife(markHalfLife);
+        }
+
+        /** Empty when {@code weight} is a valid weight of the marks, otherwise what is wrong. */
+        public static Optional<String> markWeightProblem(double weight) {
+            // "!(x >= 0)" also rejects NaN, which fails every comparison.
+            if (!(weight >= 0) || Double.isInfinite(weight)) {
+                return Optional.of(weight + " is not valid, expected a weight of at least 0");
+            }
+            return Optional.empty();
         }
 
         @Override

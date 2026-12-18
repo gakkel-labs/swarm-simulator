@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * What an evaluation tries on a mission, and how it scores it (ADR-0022, #239): the drone
@@ -52,15 +53,30 @@ public record EvaluationPlan(List<CarrierFleets> droneCarriers,
         if (searchPatternVersions.isEmpty()) {
             throw new IllegalArgumentException("an evaluation plan needs a search pattern");
         }
-        if (simulationCount < 1) {
-            throw new IllegalArgumentException(
-                    "simulation count must be >= 1, got " + simulationCount);
+        simulationCountProblem(simulationCount).ifPresent(problem -> {
+            throw new IllegalArgumentException("simulationCount " + problem);
+        });
+        successThresholdProblem(successThresholdPercent).ifPresent(problem -> {
+            throw new IllegalArgumentException("successThresholdPercent " + problem);
+        });
+    }
+
+    /** Empty when {@code count} is a valid number of simulations, otherwise what is wrong. */
+    public static Optional<String> simulationCountProblem(long count) {
+        if (count < 1 || count > Integer.MAX_VALUE) {
+            return Optional.of(count + " is not valid, expected a whole number of at least 1");
         }
-        // "!(x > 0)" also refuses NaN, which fails every comparison.
-        if (!(successThresholdPercent > 0) || successThresholdPercent > 100) {
-            throw new IllegalArgumentException("the success threshold must be above 0 and up to"
-                    + " 100 %, got " + successThresholdPercent);
+        return Optional.empty();
+    }
+
+    /** Empty when {@code percent} is a valid success threshold, otherwise what is wrong. */
+    public static Optional<String> successThresholdProblem(double percent) {
+        // "!(x > 0)" also rejects NaN, which fails every comparison.
+        if (!(percent > 0) || percent > 100) {
+            return Optional.of(percent
+                    + " is not valid, expected a percentage above 0 and up to 100");
         }
+        return Optional.empty();
     }
 
     /** The number of candidate fleet configurations: every fleet with every version. */

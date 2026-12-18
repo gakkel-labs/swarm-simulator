@@ -4,6 +4,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.DroneGroup;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropAndRecoveryPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EndConditions;
+import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Scenario;
@@ -34,6 +35,7 @@ public final class Scoring {
     private final Mission mission;
     private final ScenarioSet scenarioSet;
     private final DropAndRecoveryPlan plan;
+    private final double safeDistanceMeters;
 
     /**
      * @param fleet       the fleet scored, with its drone carrier
@@ -44,6 +46,21 @@ public final class Scoring {
      *                                  (ADR-0014): a drop point, a limit time, a drone carrier
      */
     public Scoring(FleetConfiguration fleet, Mission mission, ScenarioSet scenarioSet) {
+        this(fleet, mission, scenarioSet, EvaluationPlan.DEFAULT_SAFE_DISTANCE_METERS);
+    }
+
+    /**
+     * The same, with the safe distance of the evaluation plan: two drones closer than it are a
+     * near-collision (#195). It changes the swarm behaviour of the results, never the score.
+     *
+     * @throws IllegalArgumentException also if the safe distance is not a distance above 0
+     */
+    public Scoring(FleetConfiguration fleet, Mission mission, ScenarioSet scenarioSet,
+                   double safeDistanceMeters) {
+        EvaluationPlan.safeDistanceProblem(safeDistanceMeters).ifPresent(problem -> {
+            throw new IllegalArgumentException("safe distance " + problem);
+        });
+        this.safeDistanceMeters = safeDistanceMeters;
         this.fleet = Objects.requireNonNull(fleet, "fleet");
         this.mission = Objects.requireNonNull(mission, "mission");
         this.scenarioSet = Objects.requireNonNull(scenarioSet, "scenarioSet");
@@ -107,7 +124,7 @@ public final class Scoring {
         }
         Simulation simulation = Simulation.create(fleet, mission, scenario,
                 EndConditions.missionEnd(limitTimeSeconds(), mission.coverageGoals()),
-                DemoOptions.none());
+                DemoOptions.none(), safeDistanceMeters);
         return simulation.runToEnd(PROFILE.stepSeconds());
     }
 }

@@ -90,7 +90,8 @@ class JsonEvaluationPlanFileTest {
                     List.of(new PlannedFleet("swarm-carrier", Map.of("side-scan-drone", 10))),
                     List.of(new SearchPatternVersion.Boids(Optional.empty(), DEFAULT_BOIDS)),
                     EvaluationPlan.DEFAULT_SIMULATION_COUNT, EvaluationPlan.DEFAULT_SEED,
-                    EvaluationPlan.DEFAULT_SUCCESS_THRESHOLD_PERCENT));
+                    EvaluationPlan.DEFAULT_SUCCESS_THRESHOLD_PERCENT,
+                    EvaluationPlan.DEFAULT_SAFE_DISTANCE_METERS));
         }
 
         @Test
@@ -103,6 +104,15 @@ class JsonEvaluationPlanFileTest {
             assertThat(plan.simulationCount()).isEqualTo(50);
             assertThat(plan.seed()).isEqualTo(7);
             assertThat(plan.successThresholdPercent()).isEqualTo(90);
+        }
+
+        @Test
+        void safeDistance_isTheOneOfTheFile() {
+            EvaluationPlan plan = parse("{ " + CARRIERS + """
+                    , "searchPatterns": { "boids": [ {} ] }, "safeDistanceMeters": 25 }
+                    """);
+
+            assertThat(plan.safeDistanceMeters()).isEqualTo(25);
         }
 
         @Test
@@ -308,6 +318,14 @@ class JsonEvaluationPlanFileTest {
                     "seed: 4.2 is not valid, expected a whole number",
                     "successThresholdPercent: 120 is not valid, expected a percentage above 0"
                             + " and up to 100");
+        }
+
+        @Test
+        void safeDistanceNotAbove0_isReported() {
+            assertThat(errorsOf("{ " + CARRIERS + """
+                    , "searchPatterns": { "boids": [ {} ] }, "safeDistanceMeters": 0 }
+                    """)).containsExactly("safeDistanceMeters: 0 is not valid, expected a"
+                    + " distance in metres above 0");
         }
 
         @Test

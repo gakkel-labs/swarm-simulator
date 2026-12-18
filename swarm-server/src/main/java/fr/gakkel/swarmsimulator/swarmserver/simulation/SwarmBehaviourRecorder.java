@@ -25,9 +25,6 @@ final class SwarmBehaviourRecorder {
      */
     static final double SAMPLE_INTERVAL_SECONDS = 2.0;
 
-    /** The safe distance when the evaluation plan sets none (#195). */
-    static final double DEFAULT_SAFE_DISTANCE_METERS = 10.0;
-
     private static final double SECONDS_PER_HOUR = 3600.0;
     // Steps of 1/30 s never add up to a round number of seconds as doubles.
     private static final double TIME_TOLERANCE_SECONDS = 1e-9;

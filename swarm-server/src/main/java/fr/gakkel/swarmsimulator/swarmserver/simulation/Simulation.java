@@ -7,6 +7,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.DronePose;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropAndRecoveryPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EndConditions;
+import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LossRiskLevel;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
@@ -130,18 +131,19 @@ public final class Simulation {
                       EndConditions endConditions) {
         this(world, searchPattern, respawnRandom, lossRisk, lossRandom,
                 new Random(DETECTION_SEED_SALT), respawnEatenDrones, endConditions,
-                new FreeFlightOperations());
+                new FreeFlightOperations(), EvaluationPlan.DEFAULT_SAFE_DISTANCE_METERS);
     }
 
     /**
      * The same, with {@code detectionRandom} drawing whether a sensor detects the wreck when it
-     * has a chance below 1 (#179), and {@code operations} saying how the drones enter, move and
-     * leave the water.
+     * has a chance below 1 (#179), {@code operations} saying how the drones enter, move and
+     * leave the water, and {@code safeDistanceMeters} under which two drones are a
+     * near-collision (#195).
      */
     Simulation(World world, SearchPattern searchPattern, Random respawnRandom,
                LossRiskLevel lossRisk, Random lossRandom, Random detectionRandom,
                boolean respawnEatenDrones, EndConditions endConditions,
-               DroneOperations operations) {
+               DroneOperations operations, double safeDistanceMeters) {
         this.operations = Objects.requireNonNull(operations, "operations");
         this.world = Objects.requireNonNull(world, "world");
         this.onboardSoftware = new OnboardSoftware(searchPattern, new PlannedAscent());
@@ -155,8 +157,7 @@ public final class Simulation {
                 ? Optional.of(new SeabedCoverage(world.searchArea(), world.height()))
                 : Optional.empty();
         this.swarmRecorder = endConditions instanceof EndConditions.MissionEnd
-                ? Optional.of(new SwarmBehaviourRecorder(
-                        SwarmBehaviourRecorder.DEFAULT_SAFE_DISTANCE_METERS))
+                ? Optional.of(new SwarmBehaviourRecorder(safeDistanceMeters))
                 : Optional.empty();
     }
 
@@ -187,6 +188,17 @@ public final class Simulation {
      */
     public static Simulation create(FleetConfiguration fleet, Mission mission, Scenario scenario,
                                     EndConditions endConditions, DemoOptions demo) {
+        return create(fleet, mission, scenario, endConditions, demo,
+                EvaluationPlan.DEFAULT_SAFE_DISTANCE_METERS);
+    }
+
+    /**
+     * The same, with the safe distance of the evaluation plan: two drones closer than it are a
+     * near-collision in the swarm behaviour of the run (#195).
+     */
+    public static Simulation create(FleetConfiguration fleet, Mission mission, Scenario scenario,
+                                    EndConditions endConditions, DemoOptions demo,
+                                    double safeDistanceMeters) {
         if (endConditions instanceof EndConditions.MissionEnd && !demo.equals(DemoOptions.none())) {
             throw new IllegalArgumentException(
                     "a mission run has no demo option (predator, respawn), got " + demo);
@@ -238,7 +250,7 @@ public final class Simulation {
                 new Random(masterSeed ^ RESPAWN_SEED_SALT), lossRisk,
                 new Random(masterSeed ^ LOSS_RISK_SEED_SALT),
                 new Random(masterSeed ^ DETECTION_SEED_SALT), demo.respawnEatenDrones(),
-                endConditions, operations);
+                endConditions, operations, safeDistanceMeters);
         // No random draw here: the same seed gives the same swarm with or without a wreck.
         scenario.wreckPosition().ifPresent(wreckPosition -> {
             if (!world.isInBounds(wreckPosition)) {

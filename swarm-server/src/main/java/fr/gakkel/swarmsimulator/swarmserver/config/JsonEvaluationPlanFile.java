@@ -66,7 +66,7 @@ public final class JsonEvaluationPlanFile {
     private static final String MARK_WEIGHT = "markWeight";
 
     private static final Set<String> ROOT_FIELDS = Set.of(FLEETS, SEARCH_PATTERNS,
-            "simulationCount", "seed", "successThresholdPercent");
+            "simulationCount", "seed", "successThresholdPercent", "safeDistanceMeters");
     private static final Set<String> FLEET_FIELDS = Set.of(GROUPS);
     private static final Set<String> GROUP_FIELDS = Set.of(DRONE_CARRIER, DRONES);
     private static final String NOT_YET = " comes with #243";
@@ -152,12 +152,15 @@ public final class JsonEvaluationPlanFile {
                     EvaluationPlan.DEFAULT_SUCCESS_THRESHOLD_PERCENT)
                     .filter(rule("successThresholdPercent",
                             EvaluationPlan::successThresholdProblem));
+            Optional<Double> safeDistance = optionalNumber("safeDistanceMeters",
+                    EvaluationPlan.DEFAULT_SAFE_DISTANCE_METERS)
+                    .filter(rule("safeDistanceMeters", EvaluationPlan::safeDistanceProblem));
             if (!errors.isEmpty()) {
                 return null;
             }
             return new EvaluationPlan(fleets, versions,
                     Math.toIntExact(simulationCount.orElseThrow()), seed.orElseThrow(),
-                    threshold.orElseThrow());
+                    threshold.orElseThrow(), safeDistance.orElseThrow());
         }
 
         // --- The fleets, each a list of groups: a drone carrier and its drones ---

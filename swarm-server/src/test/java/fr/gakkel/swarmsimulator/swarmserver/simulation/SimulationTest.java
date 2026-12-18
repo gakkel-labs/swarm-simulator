@@ -6,6 +6,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.DroneGroup;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DronePose;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EndConditions;
+import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LossRiskLevel;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
@@ -648,7 +649,8 @@ class SimulationTest {
             private Target runOnePassWithDraw(double drawnValue) {
                 Simulation withDraw = new Simulation(world, STAND_STILL, new Random(1L),
                         LossRiskLevel.NONE, new Random(0L), drawingAlways(drawnValue), true,
-                        EndConditions.never(), new FreeFlightOperations());
+                        EndConditions.never(), new FreeFlightOperations(),
+                        EvaluationPlan.DEFAULT_SAFE_DISTANCE_METERS);
                 Target target = new Target(TARGET_POSITION, withDraw.clock());
                 world.setTarget(target);
                 Vector3D east = new Vector3D(SCORING_DRONE.cruiseSpeedMetersPerSecond(), 0, 0);
@@ -683,7 +685,8 @@ class SimulationTest {
                 };
                 Simulation withCount = new Simulation(world, STAND_STILL, new Random(1L),
                         LossRiskLevel.NONE, new Random(0L), countingMisses, true,
-                        EndConditions.never(), new FreeFlightOperations());
+                        EndConditions.never(), new FreeFlightOperations(),
+                        EvaluationPlan.DEFAULT_SAFE_DISTANCE_METERS);
                 world.setTarget(new Target(TARGET_POSITION, withCount.clock()));
                 double speed = SCORING_DRONE.cruiseSpeedMetersPerSecond();
                 Agent drone = new Agent(UUID.randomUUID(), SCORING_DRONE,
@@ -712,7 +715,8 @@ class SimulationTest {
                 };
                 Simulation withCount = new Simulation(world, STAND_STILL, new Random(1L),
                         LossRiskLevel.NONE, new Random(0L), countingMisses, true,
-                        EndConditions.never(), new FreeFlightOperations());
+                        EndConditions.never(), new FreeFlightOperations(),
+                        EvaluationPlan.DEFAULT_SAFE_DISTANCE_METERS);
                 Target target = new Target(TARGET_POSITION, withCount.clock());
                 world.setTarget(target);
                 DroneSpecification hoveringDrone = TestDrones.scoringHoveringDrone();
@@ -733,7 +737,8 @@ class SimulationTest {
                 // East, sees the wreck 30 m ahead in its fan.
                 Simulation withHit = new Simulation(world, STAND_STILL, new Random(1L),
                         LossRiskLevel.NONE, new Random(0L), drawingAlways(0.0), true,
-                        EndConditions.never(), new FreeFlightOperations());
+                        EndConditions.never(), new FreeFlightOperations(),
+                        EvaluationPlan.DEFAULT_SAFE_DISTANCE_METERS);
                 Target target = new Target(TARGET_POSITION, withHit.clock());
                 world.setTarget(target);
                 world.addAgent(new Agent(UUID.randomUUID(), TestDrones.scoringHoveringDrone(),
@@ -757,7 +762,8 @@ class SimulationTest {
                 };
                 Simulation withCount = new Simulation(world, STAND_STILL, new Random(1L),
                         LossRiskLevel.NONE, new Random(0L), countingMisses, true,
-                        EndConditions.never(), new FreeFlightOperations());
+                        EndConditions.never(), new FreeFlightOperations(),
+                        EvaluationPlan.DEFAULT_SAFE_DISTANCE_METERS);
                 world.setTarget(new Target(TARGET_POSITION, withCount.clock()));
                 world.addAgent(new Agent(UUID.randomUUID(), TestDrones.scoringHoveringDrone(),
                         TARGET_POSITION.add(new Vector3D(-30, 0, 0)), new Vector3D(0.5, 0, 0)));

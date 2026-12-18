@@ -1,6 +1,7 @@
 package fr.gakkel.swarmsimulator.swarmserver.simulation;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.Agent;
+import fr.gakkel.swarmsimulator.swarmserver.domain.AgentType;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DronePose;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropAndRecoveryPlan;
@@ -95,6 +96,8 @@ public final class Simulation {
     private final DroneOperations operations;
     /** The seabed covered by a mission run, or empty for the live demo, which never ends. */
     private final Optional<SeabedCoverage> coverage;
+    /** The swarm behaviour of a mission run (#195), or empty for the live demo. */
+    private final Optional<SwarmBehaviourRecorder> swarmRecorder;
     private final SimulationClock clock = new SimulationClock();
     private final List<PendingRespawn> pendingRespawns = new ArrayList<>();
     private final List<UUID> lostDroneIds = new ArrayList<>();
@@ -150,6 +153,10 @@ public final class Simulation {
         this.endConditions = Objects.requireNonNull(endConditions, "endConditions");
         this.coverage = endConditions instanceof EndConditions.MissionEnd
                 ? Optional.of(new SeabedCoverage(world.searchArea(), world.height()))
+                : Optional.empty();
+        this.swarmRecorder = endConditions instanceof EndConditions.MissionEnd
+                ? Optional.of(new SwarmBehaviourRecorder(
+                        SwarmBehaviourRecorder.DEFAULT_SAFE_DISTANCE_METERS))
                 : Optional.empty();
     }
 
@@ -311,7 +318,7 @@ public final class Simulation {
         }
         return new SimulationResult(runEnd, events, world.target() != null,
                 coveragePercent().orElseThrow(), thresholdReached, estimatedMissionEnd,
-                resourcesUsed);
+                resourcesUsed, swarmBehaviour());
     }
 
     /** True once the run has ended: no more step is allowed. */
@@ -352,12 +359,19 @@ public final class Simulation {
     }
 
     /**
+     * How the swarm behaved so far (#195), or empty for the live demo, which does not compute it.
+     */
+    public Optional<SwarmBehaviour> swarmBehaviour() {
+        return swarmRecorder.map(SwarmBehaviourRecorder::behaviour);
+    }
+
+    /**
      * Moves the world forward by {@code stepSeconds} of simulation time and returns what happened,
      * in order. The order inside a step: the drones that must come back up start their ascent,
      * drones move, the clock advances, drones reach the surface or are launched, some drones may
      * be lost (loss risk), the demo predator hunts, the seabed seen by the sensors is added to
-     * the coverage, the target is checked, the drones whose respawn delay is over come back, then
-     * the end conditions are checked.
+     * the coverage, the swarm behaviour is sampled, the target is checked, the drones whose
+     * respawn delay is over come back, then the end conditions are checked.
      *
      * @throws IllegalStateException if the run is already over
      */
@@ -383,6 +397,8 @@ public final class Simulation {
         List<Agent> searchingDrones =
                 world.agents().stream().filter(operations::canDetect).toList();
         coverage.ifPresent(covered -> sweepSeabed(covered, searchingDrones, positionsBeforeMove));
+        swarmRecorder.ifPresent(recorder -> recorder.observe(clock.elapsedSeconds(),
+                detectionDrones(searchingDrones)));
         checkTargetDetection(target, searchingDrones, positionsBeforeMove, events);
         respawnDronesWhoseDelayIsOver(events);
         checkEndConditions(events);
@@ -461,6 +477,13 @@ public final class Simulation {
             positions.put(agent.id(), agent.position());
         }
         return positions;
+    }
+
+    // The swarm of the step Detect: the detection drones, not the specialised ones (#195).
+    private static List<Agent> detectionDrones(List<Agent> searchingDrones) {
+        return searchingDrones.stream()
+                .filter(agent -> agent.type() == AgentType.EXPLORER)
+                .toList();
     }
 
     private void sweepSeabed(SeabedCoverage covered, List<Agent> searchingDrones,

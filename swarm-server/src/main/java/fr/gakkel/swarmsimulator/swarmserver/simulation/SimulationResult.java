@@ -14,7 +14,8 @@ import java.util.OptionalDouble;
 
 /**
  * What one simulation of a mission gives once it has ended: how and when it ended, every event
- * of the run, in order, the coverage reached, when the mission ends and what the fleet used. The
+ * of the run, in order, the coverage reached, when the mission ends, what the fleet used and how
+ * the swarm behaved. The
  * score (#82) is computed from many of them.
  *
  * <p>A run keeps two times (ADR-0014): when the wreck is detected (the step Detect), and when the
@@ -33,12 +34,15 @@ import java.util.OptionalDouble;
  *                                   carrier
  * @param resourcesUsed              the drones launched and their hours in the water (#133), or
  *                                   empty for a run without drone carrier
+ * @param swarmBehaviour             how the swarm behaved (#195), or empty for a fleet the drone
+ *                                   carrier cannot run
  */
 public record SimulationResult(RunEnded end, List<SimulationEvent> events,
                                boolean wreckPresent, double coveragePercent,
                                Optional<ThresholdReached> thresholdReached,
                                OptionalDouble estimatedMissionEndSeconds,
-                               Optional<ResourcesUsed> resourcesUsed) {
+                               Optional<ResourcesUsed> resourcesUsed,
+                               Optional<SwarmBehaviour> swarmBehaviour) {
 
     public SimulationResult {
         Objects.requireNonNull(end, "end");
@@ -47,6 +51,7 @@ public record SimulationResult(RunEnded end, List<SimulationEvent> events,
         Objects.requireNonNull(thresholdReached, "thresholdReached");
         Objects.requireNonNull(estimatedMissionEndSeconds, "estimatedMissionEndSeconds");
         Objects.requireNonNull(resourcesUsed, "resourcesUsed");
+        Objects.requireNonNull(swarmBehaviour, "swarmBehaviour");
     }
 
     /**
@@ -56,7 +61,7 @@ public record SimulationResult(RunEnded end, List<SimulationEvent> events,
     public static SimulationResult configurationNotPossible(boolean wreckPresent) {
         RunEnded end = new RunEnded(EndReason.CONFIGURATION_NOT_POSSIBLE, 0);
         return new SimulationResult(end, List.of(end), wreckPresent, 0, Optional.empty(),
-                OptionalDouble.empty(), Optional.empty());
+                OptionalDouble.empty(), Optional.empty(), Optional.empty());
     }
 
     // From 0 to 100.

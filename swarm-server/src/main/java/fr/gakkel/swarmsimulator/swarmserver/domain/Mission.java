@@ -46,11 +46,8 @@ public record Mission(SearchArea searchArea, double seabedDepthMeters, LossRiskL
             throw new IllegalArgumentException("seabed depth " + problem);
         });
         Objects.requireNonNull(dropPoint, "dropPoint");
-        dropPoint.ifPresent(point -> {
-            if (!point.isIn(searchArea)) {
-                throw new IllegalArgumentException("drop point " + point
-                        + " is outside the search area " + searchArea);
-            }
+        dropPoint.flatMap(point -> dropPointProblem(point, searchArea)).ifPresent(problem -> {
+            throw new IllegalArgumentException("drop point " + problem);
         });
         Objects.requireNonNull(limitTime, "limitTime");
         limitTime.flatMap(Mission::limitTimeProblem).ifPresent(problem -> {
@@ -64,6 +61,15 @@ public record Mission(SearchArea searchArea, double seabedDepthMeters, LossRiskL
 
     // The rules of each value are public, so the reader of the mission file can name the field in
     // error and report every error at once (#161), with the rule written only here.
+
+    /** Empty when {@code point} is in {@code searchArea}, otherwise what is wrong. */
+    public static Optional<String> dropPointProblem(DropPoint point, SearchArea searchArea) {
+        if (!point.isIn(searchArea)) {
+            return Optional.of(point + " is not valid, expected a point inside the search area "
+                    + searchArea);
+        }
+        return Optional.empty();
+    }
 
     /** Empty when {@code meters} is a valid seabed depth, otherwise what is wrong. */
     public static Optional<String> seabedDepthProblem(double meters) {

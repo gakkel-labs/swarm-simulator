@@ -2,6 +2,7 @@ package fr.gakkel.swarmsimulator.swarmserver.domain;
 
 import java.util.BitSet;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * The coverage of one run (#133): which part of the seabed of the search area went through the
@@ -58,12 +59,23 @@ public final class SeabedCoverage {
      * @throws IllegalArgumentException if the search area is too large for the grid
      */
     public static void requireComputable(SearchArea searchArea) {
+        computableProblem(searchArea).ifPresent(problem -> {
+            throw new IllegalArgumentException("search area " + problem);
+        });
+    }
+
+    /**
+     * Empty when the coverage of {@code searchArea} can be computed, otherwise what is wrong, for
+     * the reader of the mission file (#161).
+     */
+    public static Optional<String> computableProblem(SearchArea searchArea) {
         Objects.requireNonNull(searchArea, "searchArea");
         if (cellCount(searchArea.widthEastMeters()) * cellCount(searchArea.lengthNorthMeters())
                 > MAX_CELL_COUNT) {
-            throw new IllegalArgumentException("search area " + searchArea
-                    + " is too large to compute its coverage: at most 10000 km²");
+            return Optional.of(searchArea + " is not valid, expected a search area small enough"
+                    + " to compute its coverage: at most 10000 km²");
         }
+        return Optional.empty();
     }
 
     // A double: the count of a huge search area does not fit in an int.

@@ -22,10 +22,9 @@ public record CoverageGoals(double thresholdPercent, double stopPercent) {
     public CoverageGoals {
         requirePercent("coverage threshold", thresholdPercent);
         requirePercent("stop coverage", stopPercent);
-        if (stopPercent < thresholdPercent) {
-            throw new IllegalArgumentException("stop coverage " + stopPercent
-                    + " % is lower than the coverage threshold " + thresholdPercent + " %");
-        }
+        stopProblem(thresholdPercent, stopPercent).ifPresent(problem -> {
+            throw new IllegalArgumentException("stop coverage " + problem);
+        });
     }
 
     /**
@@ -37,6 +36,19 @@ public record CoverageGoals(double thresholdPercent, double stopPercent) {
         if (!(percent > 0) || percent > 100) {
             return Optional.of(PlainNumbers.of(percent)
                     + " is not valid, expected a percentage above 0 and up to 100");
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Empty when the search can stop at {@code stopPercent} with this threshold, otherwise what
+     * is wrong: a search that stops below the threshold could never show that the wreck is not
+     * here.
+     */
+    public static Optional<String> stopProblem(double thresholdPercent, double stopPercent) {
+        if (stopPercent < thresholdPercent) {
+            return Optional.of(PlainNumbers.of(stopPercent) + " is not valid, expected at least"
+                    + " the coverage threshold " + PlainNumbers.of(thresholdPercent));
         }
         return Optional.empty();
     }

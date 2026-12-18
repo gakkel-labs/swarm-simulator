@@ -32,7 +32,8 @@ class CoverageGoalsTest {
         // The search would always stop before the success: a mission with no wreck never succeeds.
         assertThatThrownBy(() -> new CoverageGoals(99.5, 99))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("stop coverage 99.0 % is lower than the coverage threshold 99.5 %");
+                .hasMessage("stop coverage 99 is not valid, expected at least the coverage"
+                        + " threshold 99.5");
     }
 
     @ParameterizedTest

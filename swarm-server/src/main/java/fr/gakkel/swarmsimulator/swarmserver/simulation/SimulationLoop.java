@@ -174,10 +174,9 @@ public class SimulationLoop {
                 searchTime, simulationTime);
     }
 
+    // The same computation as the swarm behaviour of a scoring (#195): one spread, not two.
     static Vector3D computeCentroid(List<Agent> agents) {
-        Vector3D sum = Vector3D.ZERO;
-        for (Agent a : agents) sum = sum.add(a.position());
-        return sum.scale(1.0 / agents.size());
+        return SwarmSample.centreOf(positionsOf(agents));
     }
 
     // POSITIVE_INFINITY when there are no obstacles or no agents — caller treats it as "no constraint"
@@ -200,12 +199,11 @@ public class SimulationLoop {
     }
 
     static double computePositionStandardDeviation(List<Agent> agents, Vector3D centroid) {
-        double sumSq = 0;
-        for (Agent a : agents) {
-            double dist = a.position().distanceTo(centroid);
-            sumSq += dist * dist;
-        }
-        return Math.sqrt(sumSq / agents.size());
+        return SwarmSample.spread(positionsOf(agents), centroid);
+    }
+
+    private static List<Vector3D> positionsOf(List<Agent> agents) {
+        return agents.stream().map(Agent::position).toList();
     }
 
     /** A world, the simulation that moves it and the live loop that drives it, from one master seed. */

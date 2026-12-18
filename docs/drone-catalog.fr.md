@@ -47,6 +47,7 @@ démo en direct ont leurs propres noms, qui commencent par `demo-`.
 | `demo-side-scan-drone` | la démo en direct : 5 m/s, une portée de sonar latéral de 10 m (sans nadir, une chance de détection de 1) | la démo en direct par défaut. Depuis #179, un drone de la démo doit passer à côté de l'épave, à moins de 10 m en hauteur, pour la voir |
 | `demo-hovering-drone` | la démo en direct : 5 m/s, une portée de sonar frontal imageur de 10 m | la démo en direct, quand `SWARM_FLEET` le nomme |
 | `swarm-carrier` (porte-drones) | 20 drones, 1 poste de mise à l'eau, 1 poste de récupération | un scoring |
+| `large-swarm-carrier` (porte-drones) | 40 drones, 2 postes de mise à l'eau, 2 postes de récupération | un plan d'évaluation qui compare deux navires (#239) |
 
 Pourquoi ne pas réduire les vrais modèles pour la démo ? La démo montre 20 drones dans une zone de
 recherche de 100 x 50 m. Un vrai drone à 1,5 m/s avec un sonar de 50 m verrait toute la zone d'un
@@ -197,8 +198,9 @@ gardée pour plus tard (#120).
 ### Porte-drones
 
 La liste `droneCarriers` est facultative : un catalogue pour la seule démo en direct n'en a pas
-besoin. Un scoring nomme son porte-drones avec `SWARM_SCORING_DRONE_CARRIER`, et s'arrête si la flotte a
-plus de drones que le porte-drones n'en contient.
+besoin. Un plan d'évaluation nomme le porte-drones de chaque flotte dans
+`fleets[].groups[].droneCarrier` (#239), et il est refusé si une flotte a plus de drones que son
+porte-drones n'en contient.
 
 | Champ | Sens |
 |---|---|
@@ -219,6 +221,7 @@ petit drone se manipule plus vite qu'une torpille de deux tonnes soulevée par u
 | Récupération 20 min | **Hypothèse** : aucune durée publiée ; la récupération est plus longue que la mise à l'eau (approche, accrochage, hissage) |
 | Réserve d'énergie 15 % | **Hypothèse** de l'issue #178 |
 | Porte-drones : 20 drones, 1 poste de lancement, 1 poste de récupération | **Hypothèse** pour l'étape 2 |
+| Grand porte-drones : 40 drones, 2 postes de lancement, 2 postes de récupération | **Hypothèse** de l'issue #239, pour comparer deux navires ; pas de source |
 
 Les valeurs ci-dessus sont celles de la torpille `side-scan-drone`. Le petit drone à 4
 propulseurs `hovering-drone` (#196) s'inspire du **Girona 1000** (CIRS, Université de Gérone),

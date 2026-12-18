@@ -1,0 +1,22 @@
+{
+  "fleets": [
+    { "groups": [ { "droneCarrier": "swarm-carrier", "drones": { "side-scan-drone": 10 } } ] },
+    { "groups": [ { "droneCarrier": "swarm-carrier", "drones": { "side-scan-drone": 20 } } ] },
+    { "groups": [ { "droneCarrier": "large-swarm-carrier", "drones": { "side-scan-drone": 30 } } ] },
+    { "groups": [ { "droneCarrier": "large-swarm-carrier",
+                    "drones": { "side-scan-drone": 36, "hovering-drone": 4 } } ] }
+  ],
+  "searchPatterns": {
+    "boids": [
+      { "name": "default" },
+      { "name": "spread-out", "separationWeight": 3.0, "cohesionWeight": 0.5 }
+    ],
+    "lawnmower": [
+      { "name": "fitted to the sonars" },
+      { "name": "seen twice", "lineSpacingMeters": [35] }
+    ]
+  },
+  "simulationCount": 300,
+  "seed": 42,
+  "successThresholdPercent": 80
+}

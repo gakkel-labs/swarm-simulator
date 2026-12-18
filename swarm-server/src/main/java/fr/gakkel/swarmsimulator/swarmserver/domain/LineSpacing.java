@@ -19,6 +19,9 @@ public record LineSpacing(double withinPairMeters, double betweenPairsMeters) {
 
     private static final double MAX_HALF_FAN_DEGREES = 90.0;
 
+    /** The closest lines an operator can ask for: closer makes no sense and fills the memory. */
+    public static final double MIN_ASKED_METERS = 1.0;
+
     public LineSpacing {
         requirePositive("withinPairMeters", withinPairMeters);
         requirePositive("betweenPairsMeters", betweenPairsMeters);
@@ -27,6 +30,24 @@ public record LineSpacing(double withinPairMeters, double betweenPairsMeters) {
                     + " m) must not be farther apart than two pairs (" + betweenPairsMeters
                     + " m)");
         }
+    }
+
+    /**
+     * The rule of a spacing asked for by the operator (#227, #239): empty when the distances are
+     * valid, otherwise the wrong value and what is expected.
+     */
+    public static Optional<String> askedProblem(double withinPairMeters,
+                                                double betweenPairsMeters) {
+        // "!(x >= 1)" also rejects NaN, which fails every comparison.
+        if (!(withinPairMeters >= MIN_ASKED_METERS) || !(betweenPairsMeters >= MIN_ASKED_METERS)
+                || Double.isInfinite(betweenPairsMeters)
+                || withinPairMeters > betweenPairsMeters) {
+            return Optional.of(PlainNumbers.of(withinPairMeters) + " m / "
+                    + PlainNumbers.of(betweenPairsMeters) + " m is not valid, expected one"
+                    + " distance, or two with the shortest first, each of at least "
+                    + PlainNumbers.of(MIN_ASKED_METERS) + " m");
+        }
+        return Optional.empty();
     }
 
     /** Lines that are all at the same distance. */

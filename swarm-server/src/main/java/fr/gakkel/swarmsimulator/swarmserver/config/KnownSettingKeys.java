@@ -39,7 +39,7 @@ final class KnownSettingKeys {
             "swarm.boids.threat-flee-weight",
             "swarm.ant-colony.mark-half-life-hours", "swarm.ant-colony-boids.mark-weight",
             // The scoring and the optimizer.
-            "swarm.mission-file",
+            "swarm.mission-file", "swarm.evaluation-plan-file",
             "swarm.scoring.drone-carrier", "swarm.scoring.fleet", "swarm.scoring.search-pattern",
             "swarm.scoring.lawnmower.line-spacing", "swarm.scoring.simulation-count",
             "swarm.optimizer.drone-counts", "swarm.optimizer.search-patterns",

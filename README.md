@@ -281,11 +281,11 @@ Each simulation has a **profile**: `demo` for the live demo (1/30 s steps, real 
 ([ADR-0011](docs/adr/0011-model-assumptions-and-scale.md)).
 
 ```bash
-SWARM_MISSION_FILE=examples/mission.json SWARM_SCORING_DRONE_CARRIER=swarm-carrier SWARM_SCORING_FLEET=side-scan-drone:10 mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.ScoringCommand"
+SWARM_MISSION_FILE=examples/mission.json SWARM_EVALUATION_PLAN_FILE=examples/scoring-plan.json mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.ScoringCommand"
 ```
 
-**The mission file.** The mission (the problem to solve) is in a JSON file, apart from the fleet
-to score and from the settings of the server
+**The mission file.** The mission (the problem to solve) is in a JSON file, apart from what is
+tried (the evaluation plan, below) and from the settings of the server
 ([ADR-0022](docs/adr/0022-mission-file-and-evaluation-plan.md)). The same file serves the scoring
 and the optimizer. Copy [`examples/mission.json`](examples/mission.json) and change its values:
 
@@ -328,21 +328,68 @@ Nothing was simulated: examples/mission.json has 2 errors:
 An unknown field (a typo) is refused too. The old mission keys (`SWARM_SCORING_SEARCH_AREA_WIDTH`,
 `swarm.scoring.limit-time-hours`…) are refused with the field that replaces them.
 
-**The fleet and the scoring.** These keys stay environment variables or properties until the
-evaluation plan file (#239). The drone carrier and the fleet have no default value either.
+**The evaluation plan.** What is tried and how it is scored are in a second JSON file, given
+with `SWARM_EVALUATION_PLAN_FILE` ([ADR-0022](docs/adr/0022-mission-file-and-evaluation-plan.md)).
+The scoring and the optimizer read the same kind of file. A scoring needs a plan of **one** fleet
+configuration: one drone carrier, one fleet, one version of a search pattern. The optimizer tries
+every configuration of the plan. An example for a scoring,
+[`examples/scoring-plan.json`](examples/scoring-plan.json):
 
-| Variable | Property | Default | Meaning |
-|----------|----------|---------|---------|
-| `SWARM_MISSION_FILE` | `swarm.mission-file` | **required** | The path of the mission file |
-| `SWARM_SCORING_DRONE_CARRIER` | `swarm.scoring.drone-carrier` | **required** | The drone carrier of the fleet, by its name in the drone catalog, for example `swarm-carrier` |
-| `SWARM_SCORING_FLEET` | `swarm.scoring.fleet` | **required** | Drone models and counts, for example `side-scan-drone:10`; the drone carrier must hold them all |
-| `SWARM_SCORING_SEARCH_PATTERN` | `swarm.scoring.search-pattern` | `boids` | How the drones search: `boids`, `lawnmower` (parallel lines, [ADR-0017](docs/adr/0017-lawnmower-lines-in-pairs.md)), `lawnmower-spread` (the same lines, strips that spread out when a drone is gone, [ADR-0019](docs/adr/0019-spread-lawnmower-and-drone-messages.md)) `ant-colony` (each drone avoids the places it believes searched, [ADR-0020](docs/adr/0020-ant-colony-one-map-per-drone.md)) or `ant-colony-boids` (the drones flock with Boids and the marks of the ant colony push them towards the places not searched, [ADR-0021](docs/adr/0021-ant-colony-boids-marks-as-a-force.md)) |
-| `SWARM_SCORING_LAWNMOWER_LINE_SPACING` | `swarm.scoring.lawnmower.line-spacing` | from the search sensors | Both lawnmowers only: the distances between the lines (m), `within a pair,between two pairs`, for example `35,85`; one distance gives regular lines |
-| `SWARM_SCORING_SIMULATION_COUNT` | `swarm.scoring.simulation-count` | `300` | Number of simulations, one for each scenario; more simulations give a narrower margin of error |
+```json
+{
+  "fleets": [
+    { "groups": [ { "droneCarrier": "swarm-carrier", "drones": { "side-scan-drone": 10 } } ] }
+  ],
+  "searchPatterns": {
+    "boids": [ { "name": "default" } ]
+  },
+  "simulationCount": 300,
+  "seed": 42
+}
+```
 
-The seed and the Boids weights are the same keys as for the live demo; the loss risk of the
-live demo (`SWARM_LOSS_RISK_LEVEL`) is not read, it is in the mission file. In each
-simulation the drone carrier launches the drones one by one at the drop point; they dive, search,
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `fleets` | **required** | The fleets to try. Each fleet is written in full, with its `groups` |
+| `fleets[].groups` | **required** | The groups of the fleet: today **one** group, a drone carrier and its drones. A fleet of several drone carriers, or of drones launched from the ship, will keep this format (#243) |
+| `fleets[].groups[].droneCarrier` | **required** | The drone carrier, by its name in the drone catalog, for example `swarm-carrier` |
+| `fleets[].groups[].drones` | **required** | For each drone model, the number of drones, for example `{ "side-scan-drone": 8, "hovering-drone": 2 }`. The drone carrier must carry them all |
+| `searchPatterns` | **required** | The search patterns to try, each with the list of its versions (next table). Only the patterns written are tried |
+| `simulationCount` | `300` | Number of simulations of each configuration, one for each scenario; more simulations give a narrower margin of error |
+| `seed` | `42` | The seed of the scenarios: the same seed gives the same scenarios again |
+| `successThresholdPercent` | `80` | For the optimizer: the lowest mission success probability accepted, fleets below it are not proposed |
+
+Each search pattern is a list of **versions**, and each version is tried as it is, with no
+crossing: three versions of Boids give three configurations for each fleet. A version can have a
+`name`, shown in the results. A setting left out keeps its default value.
+
+| Pattern | Fields of a version | Meaning |
+|---------|---------------------|---------|
+| `boids` | `separationWeight`, `alignmentWeight`, `cohesionWeight`, `wanderWeight`, `boundaryRepulsionWeight`, `obstacleAvoidanceWeight` (weights, at least 0); `perceptionRadiusMeters`, `boundaryRepulsionRadiusMeters`, `obstacleAvoidanceRadiusMeters` (m, above 0) | Boids; the defaults are the ones of the live demo (`application.properties`) |
+| `lawnmower` | `lineSpacingMeters` | The lawnmower, in parallel lines ([ADR-0017](docs/adr/0017-lawnmower-lines-in-pairs.md)): `[35, 85]` gives pairs (35 m within a pair, 85 m between two pairs), `[46]` regular lines; without this field, the spacings that fit the sonars of each fleet |
+| `lawnmowerSpread` | `lineSpacingMeters` | The same lines, in strips that spread out when a drone is gone ([ADR-0019](docs/adr/0019-spread-lawnmower-and-drone-messages.md)) |
+| `antColony` | `markHalfLifeHours` | Ant colony: each drone avoids the places it believes searched ([ADR-0020](docs/adr/0020-ant-colony-one-map-per-drone.md)). The marks "searched" fade by half in this many hours; without this field, they never fade (a wreck does not move) |
+| `antColonyBoids` | the fields of `boids`, `markWeight` (default `2`, at least 0), `markHalfLifeHours` | Ant colony + Boids: the drones flock with Boids and the marks push them towards the places not searched ([ADR-0021](docs/adr/0021-ant-colony-boids-marks-as-a-force.md)); a `markWeight` of `0` is Boids alone |
+
+The plan is fully checked with the mission file, **before any simulation**: the errors of both
+files are listed together, with exit code 2. The drone carriers and the drone models are looked
+up in the catalog in the same list. A demo model (`demo-…`), a fleet too big for its drone
+carrier, a fleet or a version written twice are refused:
+
+```
+Nothing was simulated: examples/evaluation-plan.json has 2 errors:
+  - fleets[1].groups[0]: has 25 drones, but swarm-carrier carries 20
+  - searchPatterns.boids[0].cohesionWeigth: is not a field of the evaluation plan file, did you mean cohesionWeight?
+```
+
+A plan of several configurations given to the scoring is refused, with each list to shorten. The
+old keys of the scoring and of the optimizer (`SWARM_SCORING_FLEET`,
+`swarm.optimizer.drone-counts`…) are refused with the field of the plan that replaces them. The
+seed (`SWARM_SEED`), the Boids weights (`SWARM_BOIDS_*`) and the loss risk
+(`SWARM_LOSS_RISK_LEVEL`) stay settings of the live demo: an evaluation does not read them, and
+says so in a warning.
+
+In each simulation the drone carrier launches the drones one by one at the drop point; they dive, search,
 come back up in time to keep their energy reserve and to be recovered before the limit time
 ([ADR-0014](docs/adr/0014-drop-dive-ascent-and-recovery.md)). A simulation ends when the wreck is
 detected, when the stop coverage is reached
@@ -369,27 +416,25 @@ mission success probability 34.3 % (103/300 scenarios, margin of error: 29.2 to 
 
 ### Finding the best fleet (optimizer)
 
-The **optimizer** tries many fleets on the same mission and proposes three of them
-([ADR-0018](docs/adr/0018-fleet-optimizer-first-version.md)). It reads the same mission file and
-the keys of a scoring, without `SWARM_SCORING_FLEET`: it builds the fleets itself from the drone
-catalog. Each fleet has
-one drone model (the demo-only models are left out), one of the drone counts below (never more
-than the drone carrier takes) and one search pattern: Boids, the lawnmower with lines in pairs,
-and, for a side-scan sonar, the lawnmower with regular lines that see the seabed twice (35 m).
-The search patterns and the line spacings to try can be chosen (table below).
+The **optimizer** tries many fleet configurations on the same mission and proposes three of them
+([ADR-0018](docs/adr/0018-fleet-optimizer-first-version.md)). It reads the same mission file and an
+evaluation plan (see above): it tries every fleet, on its drone carrier, with every version of
+every search pattern. The example [`examples/evaluation-plan.json`](examples/evaluation-plan.json)
+compares two drone carriers (`swarm-carrier`, 20 drones, and `large-swarm-carrier`, 40 drones),
+two fleets each, two versions of Boids and two lawnmowers: 4 fleets × 4 versions = 16
+configurations. Only the spacings written are tried: a lawnmower with no `lineSpacingMeters` takes
+the spacings that fit the sonars of each fleet, nothing else. To also try the regular lines that
+see the seabed twice (35 m for the side-scan sonar, #227), write them in another version, like
+"seen twice" in the example.
 
 ```bash
-SWARM_MISSION_FILE=examples/mission.json SWARM_SCORING_DRONE_CARRIER=swarm-carrier mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.OptimizerCommand"
+SWARM_MISSION_FILE=examples/mission.json SWARM_EVALUATION_PLAN_FILE=examples/evaluation-plan.json mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.OptimizerCommand"
 ```
 
-| Variable | Property | Default | Meaning |
-|----------|----------|---------|---------|
-| `SWARM_OPTIMIZER_DRONE_COUNTS` | `swarm.optimizer.drone-counts` | `5,10,15,20` | The numbers of drones to try |
-| `SWARM_OPTIMIZER_SUCCESS_THRESHOLD_PERCENT` | `swarm.optimizer.success-threshold-percent` | `80` | The lowest mission success probability accepted: fleets below it are not proposed |
-| `SWARM_OPTIMIZER_SEARCH_PATTERNS` | `swarm.optimizer.search-patterns` | `boids,lawnmower` | The search patterns to try, for example `lawnmower` only, or `lawnmower,lawnmower-spread,ant-colony,ant-colony-boids` to compare them |
-| `SWARM_ANT_COLONY_MARK_HALF_LIFE_HOURS` | `swarm.ant-colony.mark-half-life-hours` | unset | For `ant-colony` and `ant-colony-boids`: the marks "searched" fade by half in this many hours; unset, they never fade (a wreck does not move) |
-| `SWARM_ANT_COLONY_BOIDS_MARK_WEIGHT` | `swarm.ant-colony-boids.mark-weight` | `2` | For `ant-colony-boids`, in the scoring and the optimizer: how much the marks count next to the Boids weights; `0` is Boids alone |
-| `SWARM_OPTIMIZER_LINE_SPACINGS` | `swarm.optimizer.line-spacings` | computed from each sonar | For some drone models, the only lawnmower line spacings to try (both lawnmowers): `model=spacing;spacing`, models separated by `\|`, for example `side-scan-drone=35,85;35;40,70 \| hovering-drone=100` (`35,85` = pairs, `35` = regular lines) |
+Before the first simulation, the command logs the number of configurations and of simulations
+(`16 fleet configurations x 300 simulations = 4800 simulations`). Above 30,000 simulations, it adds
+a warning: the computation will take long. It starts anyway; the operator can stop it and shorten
+the plan.
 
 Every fleet is scored on the same scenarios, and the command logs one line per fleet. In a terminal, a progress bar
 below counts the simulations of all the fleets and shows the fleet being scored. Among the
@@ -401,10 +446,10 @@ be luck. When no fleet reaches the threshold, the command says so and shows the 
 tried. For the mission above (20 fleets, 300 scenarios each, about 2 minutes on 12 cores):
 
 ```
-Safest fleet - 20 x side-scan-drone, Boids - mission success probability 94.7 % ... estimated time 12.0 h ... 81.9 h in the water
-Fastest fleet - 20 x hovering-drone, lawnmower, lines every 109 m - mission success probability 90.0 % ... estimated time 5.2 h ...
+Safest fleet - 20 x side-scan-drone on swarm-carrier, Boids "default" - mission success probability 94.7 % ... estimated time 12.0 h ... 81.9 h in the water
+Fastest fleet - 20 x hovering-drone on swarm-carrier, lawnmower, lines every 109 m - mission success probability 90.0 % ... estimated time 5.2 h ...
   | against the safest fleet: better on 14 scenarios, worse on 28: a real difference
-Most economical fleet - 10 x hovering-drone, lawnmower, lines every 109 m - mission success probability 86.7 % ... 35.8 h in the water
+Most economical fleet - 10 x hovering-drone on swarm-carrier, lawnmower, lines every 109 m - mission success probability 86.7 % ... 35.8 h in the water
 ```
 
 About the seed: the same seed gives the same starting positions and the same random

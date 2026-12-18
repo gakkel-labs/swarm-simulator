@@ -70,11 +70,13 @@ JUnit **5.10.2**, Mockito **5.23.0**, SLF4J **2.0.13**, Logback **1.5.32**.
 
 ```
 fr.gakkel.swarmsimulator.swarmserver
-├── config         # Settings (serveur), ScoringSettings et OptimizerSettings (lus à leur lancement) : variables d'env →
-│                  # application.properties → défauts
+├── config         # Settings (serveur) : variables d'env → application.properties → défauts ;
+│                  # EvaluationSettings (lu au lancement d'un scoring ou de l'optimiseur), JsonMissionFile
+│                  # et JsonEvaluationPlanFile (les deux fichiers JSON de l'ADR-0022)
 ├── domain         # Agent, AgentType, World, Vector3D, LossRiskLevel, Predator (démo seulement), PredatorConfig,
 │                  # Motion (position + vitesse), Target, Obstacle, TriggerSource, BoidsConfig,
 │                  # Scenario, EndConditions, SimulationEvent (événements de domaine), SearchArea, Mission,
+│                  # EvaluationPlan et SearchPatternVersion (ce qu'une évaluation essaie),
 │                  # SeabedCoverage (grille du fond couvert), ResourcesUsed
 │   └── onboard    # ce qui tourne dans le drone : OnboardSoftware, DroneKnowledge, SensorMeasure,
 │                  # DroneIdentity, SearchPattern, BoidsSearchPattern, BoidsRules,
@@ -86,7 +88,7 @@ fr.gakkel.swarmsimulator.swarmserver
 │                  # DiagnosticsConfig, CohesionMetric (dispersion sur fenêtre glissante), CohesionCsvExporter
 ├── evaluation     # ScenarioSet (les scénarios communs), Scoring (une flotte sur ces scénarios),
 │                  # Score (probabilité de réussite, marge d'erreur, temps estimé),
-│                  # FleetsToTry et CatalogFleets (les flottes essayées par l'optimiseur), RatedFleet,
+│                  # FleetsToTry et PlanFleets (les configurations de flotte du plan), RatedFleet,
 │                  # ScenarioSuccesses, FleetComparison (écart réel ou chance), ProposedFleets
 ├── scoring        # ParallelScoring (simulations côte à côte, sur leurs propres threads), ScoringCommand (main),
 │                  # FleetOptimizer (toutes les flottes sur les mêmes scénarios), OptimizerCommand (main)

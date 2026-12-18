@@ -70,11 +70,13 @@ JUnit **5.10.2**, Mockito **5.23.0**, SLF4J **2.0.13**, Logback **1.5.32**.
 
 ```
 fr.gakkel.swarmsimulator.swarmserver
-├── config         # Settings (server), ScoringSettings and OptimizerSettings (read when they start): env vars →
-│                  # application.properties → defaults
+├── config         # Settings (server): env vars → application.properties → defaults;
+│                  # EvaluationSettings (read when a scoring or the optimizer starts), JsonMissionFile
+│                  # and JsonEvaluationPlanFile (the two JSON files of ADR-0022)
 ├── domain         # Agent, AgentType, World, Vector3D, LossRiskLevel, Predator (demo only), PredatorConfig,
 │                  # Motion (position + velocity), Target, Obstacle, TriggerSource, BoidsConfig,
 │                  # Scenario, EndConditions, SimulationEvent (domain events), SearchArea, Mission,
+│                  # EvaluationPlan and SearchPatternVersion (what an evaluation tries),
 │                  # SeabedCoverage (grid of the covered seabed), ResourcesUsed
 │   └── onboard    # what runs in the drone: OnboardSoftware, DroneKnowledge, SensorMeasure,
 │                  # DroneIdentity, SearchPattern, BoidsSearchPattern, BoidsRules,
@@ -86,7 +88,7 @@ fr.gakkel.swarmsimulator.swarmserver
 │                  # DiagnosticsConfig, CohesionMetric (sliding-window spread), CohesionCsvExporter
 ├── evaluation     # ScenarioSet (the common scenarios), Scoring (one fleet on these scenarios),
 │                  # Score (mission success probability, margin of error, estimated time),
-│                  # FleetsToTry and CatalogFleets (the fleets the optimizer tries), RatedFleet,
+│                  # FleetsToTry and PlanFleets (the fleet configurations of the plan), RatedFleet,
 │                  # ScenarioSuccesses, FleetComparison (real difference or luck), ProposedFleets
 ├── scoring        # ParallelScoring (simulations side by side, on their own threads), ScoringCommand (main),
 │                  # FleetOptimizer (every fleet on the same scenarios), OptimizerCommand (main)

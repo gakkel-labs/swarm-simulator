@@ -44,4 +44,27 @@ class InvalidInputExceptionTest {
         assertThatThrownBy(() -> new InvalidInputException("mission.json", List.of()))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void combine_keepsTheErrorsOfEachInputUnderItsName() {
+        InvalidInputException mission = new InvalidInputException("mission.json",
+                List.of(new InputError("limitTimeHours", "is missing")));
+        InvalidInputException plan = new InvalidInputException("evaluation-plan.json",
+                List.of(new InputError("searchPatterns", "is missing")));
+
+        InvalidInputException both = InvalidInputException.combine(List.of(mission, plan));
+
+        assertThat(both.errors()).containsExactlyElementsOf(
+                List.of(mission.errors().getFirst(), plan.errors().getFirst()));
+        assertThat(both.getMessage()).isEqualTo(mission.getMessage() + System.lineSeparator()
+                + plan.getMessage());
+    }
+
+    @Test
+    void combine_oneInput_isThatInput() {
+        InvalidInputException mission = new InvalidInputException("mission.json",
+                List.of(new InputError("limitTimeHours", "is missing")));
+
+        assertThat(InvalidInputException.combine(List.of(mission))).isSameAs(mission);
+    }
 }

@@ -141,6 +141,12 @@
       "capacity": 20,
       "launchStations": 1,
       "recoveryStations": 1
+    },
+    {
+      "model": "large-swarm-carrier",
+      "capacity": 40,
+      "launchStations": 2,
+      "recoveryStations": 2
     }
   ]
 }

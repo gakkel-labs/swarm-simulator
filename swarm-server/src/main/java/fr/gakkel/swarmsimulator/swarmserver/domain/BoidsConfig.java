@@ -1,5 +1,7 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain;
 
+import java.util.Optional;
+
 /**
  * The weights and radii of the Boids rules. The top speed of a drone is not here: it is the
  * cruise speed of its {@link DroneSpecification} (#176).
@@ -42,6 +44,29 @@ public record BoidsConfig(
         if (threatFleeWeight < 0) {
             throw new IllegalArgumentException("threatFleeWeight must be >= 0");
         }
+    }
+
+    /**
+     * The rule of a radius (perception, boundary, obstacle): empty when {@code meters} is valid,
+     * otherwise the wrong value and what is expected (#239).
+     */
+    public static Optional<String> radiusProblem(double meters) {
+        // "!(x > 0)" also rejects NaN, which fails every comparison.
+        if (!(meters > 0) || Double.isInfinite(meters)) {
+            return Optional.of(PlainNumbers.of(meters)
+                    + " is not valid, expected a radius in metres above 0");
+        }
+        return Optional.empty();
+    }
+
+    /** The rule of a weight: empty when {@code weight} is valid, otherwise what is wrong. */
+    public static Optional<String> weightProblem(double weight) {
+        // "!(x >= 0)" also rejects NaN, which fails every comparison.
+        if (!(weight >= 0) || Double.isInfinite(weight)) {
+            return Optional.of(PlainNumbers.of(weight)
+                    + " is not valid, expected a weight of at least 0");
+        }
+        return Optional.empty();
     }
 
     public static Builder builder() {

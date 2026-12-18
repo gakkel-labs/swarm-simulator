@@ -515,6 +515,17 @@ class JsonDroneCatalogRepositoryTest {
         }
 
         @Test
+        void load_holdsALargerDroneCarrier_toCompareTwoShips() {
+            DroneCatalog catalog = JsonDroneCatalogRepository.fromLocation(ONE_CATALOG).load();
+
+            // An evaluation plan can try both ships, each with its own fleets (#239).
+            assertThat(catalog.droneCarrierModels())
+                    .containsExactly("swarm-carrier", "large-swarm-carrier");
+            assertThat(catalog.droneCarrier("large-swarm-carrier"))
+                    .isEqualTo(new DroneCarrierSpecification("large-swarm-carrier", 40, 2, 2));
+        }
+
+        @Test
         void load_holdsTheDemoModelsUnderTheirOwnNames() {
             DroneCatalog catalog = JsonDroneCatalogRepository.fromLocation(ONE_CATALOG).load();
 

@@ -141,6 +141,8 @@ public record Settings(
      * environment. Precedence is env → props → default for every field.
      */
     static Settings load(Map<String, String> env, Properties props) {
+        // Only a warning for the live demo: it shows the swarm, it computes no score (#161).
+        KnownSettingKeys.unknownKeys(env, props).forEach(LOG::warn);
         int port = intValue(env, props, "SWARM_PORT", "swarm.port", DEFAULT_PORT);
         int agentCount = intValue(env, props, "SWARM_AGENT_COUNT", "swarm.agent-count", SimulationConstants.DEFAULT_AGENT_COUNT);
         refuseRenamedWorldKeys(env, props);

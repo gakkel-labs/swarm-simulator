@@ -19,7 +19,6 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -52,9 +51,6 @@ public final class JsonMissionFile {
                     "noWreckSharePercent"),
             SEARCH_AREA, Set.of("widthMeters", "lengthMeters"),
             DROP_POINT, Set.of("eastMeters", "northMeters"));
-
-    // A field this close to a known one is surely a typing mistake: "limitTimeHour".
-    private static final int MAX_TYPO_DISTANCE = 2;
 
     private static final double MILLIS_PER_HOUR = 3_600_000.0;
 
@@ -283,7 +279,7 @@ public final class JsonMissionFile {
                 if (!known.contains(name)) {
                     String fullName = path.isEmpty() ? name : path + "." + name;
                     errors.add(new InputError(fullName, "is not a field of the mission file"
-                            + closest(name, known).map(field -> ", did you mean " + field + "?")
+                            + ClosestName.among(name, known).map(field -> ", did you mean " + field + "?")
                                     .orElse("")));
                 }
             }
@@ -301,40 +297,5 @@ public final class JsonMissionFile {
     /** "8784 h is not valid, ..." with the value as written in the file: "366 is not valid...". */
     private static String withWrittenValue(String problem, JsonNode written) {
         return written + problem.substring(problem.indexOf(" is not valid"));
-    }
-
-    /** The known field closest to {@code name}, when it is close enough to be a typo. */
-    static Optional<String> closest(String name, Set<String> known) {
-        String best = null;
-        int bestDistance = MAX_TYPO_DISTANCE + 1;
-        for (String field : known.stream().sorted().toList()) {
-            int distance = editDistance(name.toLowerCase(Locale.ROOT), field.toLowerCase(Locale.ROOT));
-            if (distance < bestDistance) {
-                best = field;
-                bestDistance = distance;
-            }
-        }
-        return Optional.ofNullable(best);
-    }
-
-    // Levenshtein: the fewest letters to add, remove or change to go from one word to the other.
-    private static int editDistance(String from, String to) {
-        int[] previous = new int[to.length() + 1];
-        int[] current = new int[to.length() + 1];
-        for (int column = 0; column <= to.length(); column++) {
-            previous[column] = column;
-        }
-        for (int row = 1; row <= from.length(); row++) {
-            current[0] = row;
-            for (int column = 1; column <= to.length(); column++) {
-                int change = from.charAt(row - 1) == to.charAt(column - 1) ? 0 : 1;
-                current[column] = Math.min(Math.min(current[column - 1] + 1,
-                        previous[column] + 1), previous[column - 1] + change);
-            }
-            int[] swap = previous;
-            previous = current;
-            current = swap;
-        }
-        return previous[to.length()];
     }
 }

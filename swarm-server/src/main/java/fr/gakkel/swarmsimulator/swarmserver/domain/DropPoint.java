@@ -1,7 +1,5 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain;
 
-import java.math.BigDecimal;
-
 /**
  * Where the drone carrier drops the swarm, at the surface: the first step of a fleet, "Drop"
  * (glossary). In metres from the south-west corner of the search area, like the search area
@@ -33,7 +31,7 @@ public record DropPoint(double eastMeters, double northMeters) {
     }
 
     private static String meters(double value) {
-        return BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
+        return PlainNumbers.of(value);
     }
 
     private static void requireFinite(double meters, String name) {

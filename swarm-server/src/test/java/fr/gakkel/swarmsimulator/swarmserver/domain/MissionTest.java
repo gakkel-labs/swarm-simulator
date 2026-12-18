@@ -152,4 +152,51 @@ class MissionTest {
                     .hasMessageContaining("share of no-wreck scenarios");
         }
     }
+
+    /** The rules of each value, also used to name the field of the mission file (#161). */
+    @Nested
+    class Problems {
+
+        @Test
+        void seabedDepth_negative_givesTheValueAndWhatIsExpected() {
+            assertThat(Mission.seabedDepthProblem(-5))
+                    .contains("-5 is not valid, expected a depth in metres above 0");
+        }
+
+        @Test
+        void seabedDepth_positive_hasNoProblem() {
+            assertThat(Mission.seabedDepthProblem(3900)).isEmpty();
+        }
+
+        @Test
+        void limitTime_underOneSecond_isNotValid() {
+            assertThat(Mission.limitTimeProblem(Duration.ofMillis(500)))
+                    .contains("0.5 s is not valid, expected from 1 s to one year");
+        }
+
+        @Test
+        void limitTime_overOneYear_isNotValid() {
+            assertThat(Mission.limitTimeProblem(Duration.ofDays(366)))
+                    .contains("8784 h is not valid, expected from 1 s to one year");
+        }
+
+        @Test
+        void limitTime_twelveHours_hasNoProblem() {
+            assertThat(Mission.limitTimeProblem(Duration.ofHours(12))).isEmpty();
+        }
+
+        @Test
+        void constructor_limitTimeOverOneYear_throwsIllegalArgumentException() {
+            assertThatThrownBy(() -> new Mission(SEARCH_AREA, 1000, LossRiskLevel.NONE,
+                    Optional.of(new DropPoint(3500, 3500)), Optional.of(Duration.ofDays(400))))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("limit time");
+        }
+
+        @Test
+        void noWreckShare_hundredPercent_givesTheValueAndWhatIsExpected() {
+            assertThat(Mission.noWreckShareProblem(100))
+                    .contains("100 is not valid, expected a percentage from 0 to less than 100");
+        }
+    }
 }

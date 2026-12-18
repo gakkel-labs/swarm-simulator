@@ -1,5 +1,7 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain;
 
+import java.util.Optional;
+
 /**
  * The two coverages the operator sets for a mission, in percent of the search area (#133, #217).
  * From the threshold on, a mission with no wreck is a success. The drones then go on searching
@@ -26,11 +28,22 @@ public record CoverageGoals(double thresholdPercent, double stopPercent) {
         }
     }
 
-    private static void requirePercent(String name, double percent) {
+    /**
+     * The rule of the threshold and of the stop coverage: empty when {@code percent} is valid,
+     * otherwise the wrong value and what is expected (#161).
+     */
+    public static Optional<String> percentProblem(double percent) {
         // "!(x > 0)" also rejects NaN, which fails every comparison.
         if (!(percent > 0) || percent > 100) {
-            throw new IllegalArgumentException(
-                    name + " must be above 0 and up to 100 %, got " + percent);
+            return Optional.of(PlainNumbers.of(percent)
+                    + " is not valid, expected a percentage above 0 and up to 100");
         }
+        return Optional.empty();
+    }
+
+    private static void requirePercent(String name, double percent) {
+        percentProblem(percent).ifPresent(problem -> {
+            throw new IllegalArgumentException(name + " " + problem);
+        });
     }
 }

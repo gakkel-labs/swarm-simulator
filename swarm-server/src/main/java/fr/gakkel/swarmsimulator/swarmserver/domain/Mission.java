@@ -36,14 +36,15 @@ public record Mission(SearchArea searchArea, double seabedDepthMeters, LossRiskL
     /** The share of no-wreck scenarios when the operator sets none (problem sheet, section 5). */
     public static final double DEFAULT_NO_WRECK_SHARE_PERCENT = 20.0;
 
+    private static final Duration MIN_LIMIT_TIME = Duration.ofSeconds(1);
+    private static final Duration MAX_LIMIT_TIME = Duration.ofDays(365);
+
     public Mission {
         Objects.requireNonNull(searchArea, "searchArea");
         Objects.requireNonNull(lossRisk, "lossRisk");
-        // "!(x > 0)" also rejects NaN, which fails every comparison.
-        if (!(seabedDepthMeters > 0) || Double.isInfinite(seabedDepthMeters)) {
-            throw new IllegalArgumentException(
-                    "seabed depth must be positive and finite, got " + seabedDepthMeters);
-        }
+        seabedDepthProblem(seabedDepthMeters).ifPresent(problem -> {
+            throw new IllegalArgumentException("seabed depth " + problem);
+        });
         Objects.requireNonNull(dropPoint, "dropPoint");
         dropPoint.ifPresent(point -> {
             if (!point.isIn(searchArea)) {
@@ -52,17 +53,51 @@ public record Mission(SearchArea searchArea, double seabedDepthMeters, LossRiskL
             }
         });
         Objects.requireNonNull(limitTime, "limitTime");
-        limitTime.ifPresent(limit -> {
-            if (limit.isZero() || limit.isNegative()) {
-                throw new IllegalArgumentException("limit time must be positive, got " + limit);
-            }
+        limitTime.flatMap(Mission::limitTimeProblem).ifPresent(problem -> {
+            throw new IllegalArgumentException("limit time " + problem);
         });
         Objects.requireNonNull(coverageGoals, "coverageGoals");
-        // "!(x >= 0)" also rejects NaN. At 100 % no scenario would have a wreck to find.
-        if (!(noWreckSharePercent >= 0) || noWreckSharePercent >= 100) {
-            throw new IllegalArgumentException("share of no-wreck scenarios must be from 0 to less"
-                    + " than 100 %, got " + noWreckSharePercent);
+        noWreckShareProblem(noWreckSharePercent).ifPresent(problem -> {
+            throw new IllegalArgumentException("share of no-wreck scenarios " + problem);
+        });
+    }
+
+    // The rules of each value are public, so the reader of the mission file can name the field in
+    // error and report every error at once (#161), with the rule written only here.
+
+    /** Empty when {@code meters} is a valid seabed depth, otherwise what is wrong. */
+    public static Optional<String> seabedDepthProblem(double meters) {
+        // "!(x > 0)" also rejects NaN, which fails every comparison.
+        if (!(meters > 0) || Double.isInfinite(meters)) {
+            return Optional.of(PlainNumbers.of(meters)
+                    + " is not valid, expected a depth in metres above 0");
         }
+        return Optional.empty();
+    }
+
+    /**
+     * Empty when {@code limit} is a valid limit time, otherwise what is wrong. From 1 s to one
+     * year: under 1 s nothing can happen, a larger value is surely a typing mistake and could
+     * overflow the durations.
+     */
+    public static Optional<String> limitTimeProblem(Duration limit) {
+        if (limit.compareTo(MIN_LIMIT_TIME) < 0 || limit.compareTo(MAX_LIMIT_TIME) > 0) {
+            String value = limit.compareTo(Duration.ofSeconds(1)) < 0
+                    ? PlainNumbers.of(limit.toMillis() / 1000.0) + " s"
+                    : PlainNumbers.of(limit.toMillis() / 3_600_000.0) + " h";
+            return Optional.of(value + " is not valid, expected from 1 s to one year");
+        }
+        return Optional.empty();
+    }
+
+    /** Empty when {@code percent} is a valid share of no-wreck scenarios, otherwise what is wrong. */
+    public static Optional<String> noWreckShareProblem(double percent) {
+        // "!(x >= 0)" also rejects NaN. At 100 % no scenario would have a wreck to find.
+        if (!(percent >= 0) || percent >= 100) {
+            return Optional.of(PlainNumbers.of(percent)
+                    + " is not valid, expected a percentage from 0 to less than 100");
+        }
+        return Optional.empty();
     }
 
     /** A mission with the default share of no-wreck scenarios. */

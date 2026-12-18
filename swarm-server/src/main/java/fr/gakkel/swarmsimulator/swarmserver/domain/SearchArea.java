@@ -1,6 +1,8 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain;
 
-import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 
 /**
  * The search area of a mission, seen from above: a rectangle facing North, from its south-west
@@ -17,8 +19,26 @@ public record SearchArea(double widthEastMeters, double lengthNorthMeters) {
     private static final double SQUARE_METERS_PER_SQUARE_KILOMETER = 1_000_000.0;
 
     public SearchArea {
-        requirePositiveAndFinite(widthEastMeters, "width");
-        requirePositiveAndFinite(lengthNorthMeters, "length");
+        List<String> problems = new ArrayList<>();
+        sizeProblem(widthEastMeters).ifPresent(problem -> problems.add("width " + problem));
+        sizeProblem(lengthNorthMeters).ifPresent(problem -> problems.add("length " + problem));
+        if (!problems.isEmpty()) {
+            throw new IllegalArgumentException("search area " + String.join(", ", problems));
+        }
+    }
+
+    /**
+     * The rule of one size of a search area: empty when {@code meters} is a valid size, otherwise
+     * the wrong value and what is expected. The reader of the mission file uses it to name the
+     * field in error (#161).
+     */
+    public static Optional<String> sizeProblem(double meters) {
+        // "!(x > 0)" also rejects NaN, which fails every comparison.
+        if (!(meters > 0) || Double.isInfinite(meters)) {
+            return Optional.of(PlainNumbers.of(meters)
+                    + " is not valid, expected a length in metres above 0");
+        }
+        return Optional.empty();
     }
 
     public double areaSquareKilometers() {
@@ -31,16 +51,8 @@ public record SearchArea(double widthEastMeters, double lengthNorthMeters) {
         return meters(widthEastMeters) + " x " + meters(lengthNorthMeters) + " m";
     }
 
-    // 7000.0 is written 7000, 100.5 stays 100.5, and a large size never becomes 1.2E7.
     private static String meters(double value) {
-        return BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
+        return PlainNumbers.of(value);
     }
 
-    // "!(x > 0)" also rejects NaN, which fails every comparison.
-    private static void requirePositiveAndFinite(double meters, String name) {
-        if (!(meters > 0) || Double.isInfinite(meters)) {
-            throw new IllegalArgumentException(
-                    "search area " + name + " must be positive and finite, got " + meters);
-        }
-    }
 }

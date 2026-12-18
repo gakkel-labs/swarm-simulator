@@ -78,10 +78,14 @@ final class SwarmBehaviourRecorder {
         }
     }
 
-    /** The swarm behaviour measured so far. */
-    SwarmBehaviour behaviour() {
+    /**
+     * The swarm behaviour measured so far, with the overlap of the coverage grid (#133), which
+     * the coverage knows, not the samples.
+     */
+    SwarmBehaviour behaviour(double overlapPercent) {
         return new SwarmBehaviour(meanOfSamples(neighbourDistanceSum), nearCollisions.count(),
-                droneSeconds / SECONDS_PER_HOUR, meanOfSamples(spreadSum));
+                droneSeconds / SECONDS_PER_HOUR, meanOfSamples(spreadSum),
+                overlapPercent);
     }
 
     private OptionalDouble meanOfSamples(double sum) {

@@ -7,6 +7,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -31,6 +32,9 @@ class SeabedCoverageTest {
     /** A fan of 130 degrees, up to 120 m in front of the drone. */
     private static final SearchSensor FORWARD = TestDrones.scoringHoveringDrone().searchSensor();
 
+    private static final UUID DRONE = new UUID(0, 1);
+    private static final UUID OTHER_DRONE = new UUID(0, 2);
+
     private final SeabedCoverage coverage = new SeabedCoverage(SEARCH_AREA, SEABED_DEPTH);
 
     private static Vector3D at(double east, double north) {
@@ -38,7 +42,12 @@ class SeabedCoverageTest {
     }
 
     private void sweep(SearchSensor sensor, Vector3D start, Vector3D end, double heading) {
-        coverage.sweep(sensor, start, new DronePose(end, heading));
+        sweep(DRONE, sensor, start, end, heading);
+    }
+
+    private void sweep(UUID droneId, SearchSensor sensor, Vector3D start, Vector3D end,
+                       double heading) {
+        coverage.sweep(droneId, sensor, start, new DronePose(end, heading));
     }
 
     @Test
@@ -146,7 +155,7 @@ class SeabedCoverageTest {
             DronePose end = new DronePose(start.add(new Vector3D(
                     30 * Math.cos(heading), 0, 30 * Math.sin(heading))), heading);
 
-            swept.sweep(sensor, start, end);
+            swept.sweep(DRONE, sensor, start, end);
 
             int expectedCells = 0;
             for (double east = 5; east < 100; east += 10) {
@@ -169,8 +178,8 @@ class SeabedCoverageTest {
         void percent_sizesNotAMultipleOfTheCell_canStillReachOneHundred() {
             SeabedCoverage odd = new SeabedCoverage(new SearchArea(33, 47), SEABED_DEPTH);
 
-            odd.sweep(FORWARD, at(16, 0), new DronePose(at(16, 0), Math.PI / 2));
-            odd.sweep(FORWARD, at(16, 47), new DronePose(at(16, 47), -Math.PI / 2));
+            odd.sweep(DRONE, FORWARD, at(16, 0), new DronePose(at(16, 0), Math.PI / 2));
+            odd.sweep(DRONE, FORWARD, at(16, 47), new DronePose(at(16, 47), -Math.PI / 2));
 
             assertThat(odd.percent()).isEqualTo(100.0);
         }
@@ -191,5 +200,60 @@ class SeabedCoverageTest {
         sweep(SIDE_SCAN, at(0, 100), at(100, 100), EAST);
 
         assertThat(coverage.hasReached(thresholdPercent)).isEqualTo(reached);
+    }
+
+    /** The share of the searched seabed that was searched more than once (#195). */
+    @Nested
+    class Overlap {
+
+        @Test
+        void overlapPercent_nothingSweptYet_isZero() {
+            assertThat(coverage.overlapPercent()).isZero();
+        }
+
+        @Test
+        void overlapPercent_oneDroneAlongALineInSmallSteps_isZero() {
+            // The beams of two steps in a row touch the same cells: that is one pass, not two.
+            for (int step = 0; step < 100; step++) {
+                coverage.startStep();
+                sweep(SIDE_SCAN, at(step, 100), at(step + 1, 100), EAST);
+            }
+
+            assertThat(coverage.percent()).isCloseTo(40.0, within(1e-9));
+            assertThat(coverage.overlapPercent()).isZero();
+        }
+
+        @Test
+        void overlapPercent_twoDronesOnTheSameLine_isOneHundred() {
+            coverage.startStep();
+            sweep(DRONE, SIDE_SCAN, at(0, 100), at(100, 100), EAST);
+            sweep(OTHER_DRONE, SIDE_SCAN, at(0, 100), at(100, 100), EAST);
+
+            assertThat(coverage.overlapPercent()).isCloseTo(100.0, within(1e-9));
+        }
+
+        @Test
+        void overlapPercent_sameDroneBackAfterABreak_countsTheCellsAgain() {
+            coverage.startStep();
+            sweep(SIDE_SCAN, at(0, 100), at(100, 100), EAST);
+            coverage.startStep();
+            coverage.startStep();
+            sweep(SIDE_SCAN, at(0, 100), at(100, 100), EAST);
+
+            assertThat(coverage.overlapPercent()).isCloseTo(100.0, within(1e-9));
+        }
+
+        @Test
+        void overlapPercent_twoLinesThatShareTwoRows_isTheirShareOfTheSearchedSeabed() {
+            // At north = 100 m, the band covers the rows at 55 to 85 and 115 to 145 m; at
+            // north = 140 m, the rows at 95 to 125 and 155 to 185 m. Rows 115 and 125 are seen
+            // twice: 2 rows out of the 14 searched.
+            coverage.startStep();
+            sweep(DRONE, SIDE_SCAN, at(0, 100), at(100, 100), EAST);
+            sweep(OTHER_DRONE, SIDE_SCAN, at(0, 140), at(100, 140), EAST);
+
+            assertThat(coverage.percent()).isCloseTo(70.0, within(1e-9));
+            assertThat(coverage.overlapPercent()).isCloseTo(100.0 * 2 / 14, within(1e-9));
+        }
     }
 }

@@ -1,8 +1,11 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain;
 
 import java.util.BitSet;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * The coverage of one run (#133): which part of the seabed of the search area went through the
@@ -11,6 +14,11 @@ import java.util.Optional;
  * <p>The search area is cut into cells of about 10 m. A cell is covered when a wreck lying at its
  * center would have had a chance to be detected. The rule is the one of {@link SensorDetection},
  * so the coverage and the detection can never disagree on what a sensor sees.
+ *
+ * <p>It also knows the overlap (#195): the cells searched more than once. A cell is searched
+ * again when another drone sweeps it, or when the same drone comes back after at least one step
+ * without sweeping it. The beams of two steps in a row of one drone touch the same cells: that
+ * is one pass, not two. Two ints a cell: 8 MB for a search area of 100 km².
  *
  * <p>It changes during the run and belongs to one simulation: never share it between two runs.
  */
@@ -34,6 +42,14 @@ public final class SeabedCoverage {
     private final double cellLengthMeters;
     private final BitSet coveredCells;
     private int coveredCount;
+    private final BitSet searchedAgainCells;
+    private int searchedAgainCount;
+    // For each cell, the drone that swept it last (its number from 1, 0 for none) and in which
+    // step. A number instead of the id: an int a cell, not an object.
+    private final int[] lastDroneNumbers;
+    private final int[] lastSteps;
+    private final Map<UUID, Integer> droneNumbers = new HashMap<>();
+    private int step;
 
     /**
      * @param searchArea        the area to cover
@@ -50,6 +66,9 @@ public final class SeabedCoverage {
         this.cellWidthMeters = searchArea.widthEastMeters() / columnCount;
         this.cellLengthMeters = searchArea.lengthNorthMeters() / rowCount;
         this.coveredCells = new BitSet(columnCount * rowCount);
+        this.searchedAgainCells = new BitSet(columnCount * rowCount);
+        this.lastDroneNumbers = new int[columnCount * rowCount];
+        this.lastSteps = new int[columnCount * rowCount];
     }
 
     /**
@@ -83,11 +102,19 @@ public final class SeabedCoverage {
         return Math.ceil(sideMeters / MAX_CELL_SIZE_METERS);
     }
 
+    /** Starts a new step of the run: the sweeps after it are a new moment of the search. */
+    public void startStep() {
+        step++;
+    }
+
     /**
-     * Adds the seabed that {@code sensor} saw while its drone moved from {@code startPosition} to
-     * {@code end} in one step.
+     * Adds the seabed that {@code sensor} of drone {@code droneId} saw while the drone moved from
+     * {@code startPosition} to {@code end} in the current step.
      */
-    public void sweep(SearchSensor sensor, Vector3D startPosition, DronePose end) {
+    public void sweep(UUID droneId, SearchSensor sensor, Vector3D startPosition,
+                      DronePose end) {
+        int droneNumber = droneNumbers.computeIfAbsent(
+                Objects.requireNonNull(droneId, "droneId"), id -> droneNumbers.size() + 1);
         SensorSweep sweep = new SensorSweep(sensor, startPosition, end);
         double reachEast = sweep.reachEastMeters();
         double reachNorth = sweep.reachNorthMeters();
@@ -100,12 +127,33 @@ public final class SeabedCoverage {
         for (int row = firstRow; row <= lastRow; row++) {
             for (int column = firstColumn; column <= lastColumn; column++) {
                 int cell = row * columnCount + column;
-                if (!coveredCells.get(cell) && sweep.chanceAt(centerOf(column, row)) > 0) {
-                    coveredCells.set(cell);
-                    coveredCount++;
+                // A cell searched twice has nothing more to tell.
+                if (!searchedAgainCells.get(cell)
+                        && sweep.chanceAt(centerOf(column, row)) > 0) {
+                    noteSwept(cell, droneNumber);
                 }
             }
         }
+    }
+
+    private void noteSwept(int cell, int droneNumber) {
+        if (!coveredCells.get(cell)) {
+            coveredCells.set(cell);
+            coveredCount++;
+        } else if (lastDroneNumbers[cell] != droneNumber || lastSteps[cell] < step - 1) {
+            searchedAgainCells.set(cell);
+            searchedAgainCount++;
+        }
+        lastDroneNumbers[cell] = droneNumber;
+        lastSteps[cell] = step;
+    }
+
+    /**
+     * The share of the searched seabed that was searched more than once so far, from 0 to 100,
+     * and 0 when nothing is searched yet (#195).
+     */
+    public double overlapPercent() {
+        return coveredCount == 0 ? 0 : 100.0 * searchedAgainCount / coveredCount;
     }
 
     /** The share of the search area covered so far, from 0 to 100. */

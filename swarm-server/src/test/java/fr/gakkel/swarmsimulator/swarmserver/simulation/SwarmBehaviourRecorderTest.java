@@ -28,7 +28,7 @@ class SwarmBehaviourRecorderTest {
         recorder.observe(SwarmBehaviourRecorder.SAMPLE_INTERVAL_SECONDS / 2, twoDronesApart(5));
 
         // Assert
-        SwarmBehaviour behaviour = recorder.behaviour();
+        SwarmBehaviour behaviour = recorder.behaviour(0);
         assertThat(behaviour.droneHours()).isZero();
         assertThat(behaviour.nearCollisions()).isZero();
         assertThat(behaviour.meanNeighbourDistanceMeters()).isEmpty();
@@ -46,7 +46,7 @@ class SwarmBehaviourRecorderTest {
         }
 
         // Assert
-        SwarmBehaviour behaviour = recorder.behaviour();
+        SwarmBehaviour behaviour = recorder.behaviour(0);
         assertThat(behaviour.droneHours()).isCloseTo(2.0, within(1e-9));
         assertThat(behaviour.nearCollisions()).isEqualTo(1);
         assertThat(behaviour.nearCollisionsPerDroneHour().getAsDouble())
@@ -63,7 +63,7 @@ class SwarmBehaviourRecorderTest {
         recorder.observe(2 * SwarmBehaviourRecorder.SAMPLE_INTERVAL_SECONDS, twoDronesApart(30));
 
         // Assert
-        SwarmBehaviour behaviour = recorder.behaviour();
+        SwarmBehaviour behaviour = recorder.behaviour(0);
         assertThat(behaviour.meanNeighbourDistanceMeters().getAsDouble())
                 .isCloseTo(20.0, within(1e-9));
         assertThat(behaviour.meanSpreadMeters().getAsDouble()).isCloseTo(10.0, within(1e-9));
@@ -79,7 +79,7 @@ class SwarmBehaviourRecorderTest {
                 List.of(TestDrones.droneAt(new Vector3D(0, -50, 0))));
 
         // Assert: its hours count, but one drone has no neighbour and no spread.
-        SwarmBehaviour behaviour = recorder.behaviour();
+        SwarmBehaviour behaviour = recorder.behaviour(0);
         assertThat(behaviour.droneHours()).isPositive();
         assertThat(behaviour.meanNeighbourDistanceMeters()).isEmpty();
         assertThat(behaviour.meanSpreadMeters()).isEmpty();
@@ -94,6 +94,6 @@ class SwarmBehaviourRecorderTest {
         recorder.observe(SwarmBehaviourRecorder.SAMPLE_INTERVAL_SECONDS, List.of());
 
         // Assert
-        assertThat(recorder.behaviour().nearCollisionsPerDroneHour()).isEmpty();
+        assertThat(recorder.behaviour(0).nearCollisionsPerDroneHour()).isEmpty();
     }
 }

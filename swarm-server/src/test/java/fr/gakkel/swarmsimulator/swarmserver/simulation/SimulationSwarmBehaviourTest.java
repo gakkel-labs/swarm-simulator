@@ -122,6 +122,19 @@ class SimulationSwarmBehaviourTest {
     }
 
     @Test
+    void runToEnd_dronesFlyingTogether_searchTheSameSeabedTwice() {
+        // Arrange: Boids keeps the three drones close, so their sonars look at the same seabed.
+        Simulation simulation = withDroneCarrier(3);
+
+        // Act
+        SimulationResult result = simulation.runToEnd(STEP);
+
+        // Assert
+        assertThat(result.swarmBehaviour().orElseThrow().overlapPercent())
+                .isPositive().isLessThanOrEqualTo(100);
+    }
+
+    @Test
     void swarmBehaviour_liveDemo_isEmpty() {
         // The live demo never ends: it does not pay for values nobody reads.
         Simulation liveDemo = new Simulation(new World(100, 100, 50),

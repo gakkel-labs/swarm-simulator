@@ -362,7 +362,9 @@ public final class Simulation {
      * How the swarm behaved so far (#195), or empty for the live demo, which does not compute it.
      */
     public Optional<SwarmBehaviour> swarmBehaviour() {
-        return swarmRecorder.map(SwarmBehaviourRecorder::behaviour);
+        // Both are present in a mission run, both empty in the live demo.
+        return swarmRecorder.map(recorder ->
+                recorder.behaviour(coverage.orElseThrow().overlapPercent()));
     }
 
     /**
@@ -488,9 +490,10 @@ public final class Simulation {
 
     private void sweepSeabed(SeabedCoverage covered, List<Agent> searchingDrones,
                              Map<UUID, Vector3D> positionsBeforeMove) {
+        covered.startStep();
         for (Agent agent : searchingDrones) {
             Vector3D startPosition = positionsBeforeMove.getOrDefault(agent.id(), agent.position());
-            covered.sweep(agent.specification().searchSensor(), startPosition,
+            covered.sweep(agent.id(), agent.specification().searchSensor(), startPosition,
                     new DronePose(agent.position(), operations.headingOf(agent)));
         }
     }

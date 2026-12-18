@@ -3,7 +3,6 @@ package fr.gakkel.swarmsimulator.swarmserver.evaluation;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneGroup;
-import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.CarrierFleets;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.PlannedFleet;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
@@ -41,18 +40,15 @@ public final class PlanFleets implements FleetsToTry {
         Objects.requireNonNull(plan, "plan");
         Objects.requireNonNull(catalog, "catalog");
         versionsByFleet = new LinkedHashMap<>();
-        for (CarrierFleets carrierFleets : plan.droneCarriers()) {
+        for (PlannedFleet plannedFleet : plan.fleets()) {
             DroneCarrierSpecification carrier =
-                    catalog.droneCarrier(carrierFleets.droneCarrierModel());
-            for (PlannedFleet plannedFleet : carrierFleets.fleets()) {
-                List<DroneGroup> groups = groups(plannedFleet, catalog);
-                for (SearchPatternVersion version : plan.searchPatternVersions()) {
-                    FleetConfiguration fleet =
-                            new FleetConfiguration(groups, version.fittedTo(groups))
-                                    .withDroneCarrier(carrier);
-                    // Two versions that give the same settings for this fleet: scored once.
-                    versionsByFleet.putIfAbsent(fleet, version);
-                }
+                    catalog.droneCarrier(plannedFleet.droneCarrierModel());
+            List<DroneGroup> groups = groups(plannedFleet, catalog);
+            for (SearchPatternVersion version : plan.searchPatternVersions()) {
+                FleetConfiguration fleet = new FleetConfiguration(groups, version.fittedTo(groups))
+                        .withDroneCarrier(carrier);
+                // Two versions that give the same settings for this fleet: scored once.
+                versionsByFleet.putIfAbsent(fleet, version);
             }
         }
     }

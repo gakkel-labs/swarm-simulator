@@ -1,13 +1,10 @@
 {
-  "droneCarriers": [
-    {
-      "model": "swarm-carrier",
-      "fleets": [ { "side-scan-drone": 10 }, { "side-scan-drone": 20 } ]
-    },
-    {
-      "model": "large-swarm-carrier",
-      "fleets": [ { "side-scan-drone": 30 }, { "side-scan-drone": 36, "hovering-drone": 4 } ]
-    }
+  "fleets": [
+    { "groups": [ { "droneCarrier": "swarm-carrier", "drones": { "side-scan-drone": 10 } } ] },
+    { "groups": [ { "droneCarrier": "swarm-carrier", "drones": { "side-scan-drone": 20 } } ] },
+    { "groups": [ { "droneCarrier": "large-swarm-carrier", "drones": { "side-scan-drone": 30 } } ] },
+    { "groups": [ { "droneCarrier": "large-swarm-carrier",
+                    "drones": { "side-scan-drone": 36, "hovering-drone": 4 } } ] }
   ],
   "searchPatterns": {
     "boids": [

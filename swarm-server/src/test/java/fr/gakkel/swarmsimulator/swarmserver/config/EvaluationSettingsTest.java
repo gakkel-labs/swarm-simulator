@@ -1,6 +1,5 @@
 package fr.gakkel.swarmsimulator.swarmserver.config;
 
-import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.CarrierFleets;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -29,8 +28,9 @@ class EvaluationSettingsTest {
 
     /** A plan of one fleet configuration, as for a scoring. */
     private static final String ONE_CONFIGURATION = """
-            { "droneCarriers": [
-                { "model": "swarm-carrier", "fleets": [ { "side-scan-drone": 10 } ] } ],
+            { "fleets": [
+                { "groups": [ { "droneCarrier": "swarm-carrier",
+                                "drones": { "side-scan-drone": 10 } } ] } ],
               "searchPatterns": { "lawnmower": [ {} ] } }
             """;
 
@@ -65,7 +65,7 @@ class EvaluationSettingsTest {
                     bothFiles(EXAMPLE_MISSION, EXAMPLE_PLAN), new Properties());
 
             assertThat(settings.mission().searchArea()).isEqualTo(new SearchArea(7000, 7000));
-            assertThat(settings.plan().droneCarriers()).extracting(CarrierFleets::droneCarrierModel)
+            assertThat(settings.plan().droneCarrierModels())
                     .containsExactly("swarm-carrier", "large-swarm-carrier");
             assertThat(settings.catalog().droneCarrierModels()).contains("large-swarm-carrier");
         }
@@ -96,7 +96,7 @@ class EvaluationSettingsTest {
         @Test
         void errorsOfBothFiles_areReportedTogether() throws IOException {
             Path mission = file("mission.json", "{ \"seabedDepthMeters\": -5 }");
-            Path plan = file("plan.json", "{ \"droneCarriers\": [] }");
+            Path plan = file("plan.json", "{ \"fleets\": [] }");
 
             Throwable thrown = catchThrowable(() -> EvaluationSettings.load(
                     bothFiles(mission.toString(), plan.toString()), new Properties()));
@@ -105,7 +105,7 @@ class EvaluationSettingsTest {
                     .hasMessageContaining(mission.toString())
                     .hasMessageContaining(plan.toString());
             assertThat(((InvalidInputException) thrown).errors()).extracting(InputError::field)
-                    .contains("seabedDepthMeters", "droneCarriers", "searchPatterns");
+                    .contains("seabedDepthMeters", "fleets", "searchPatterns");
         }
 
         @Test
@@ -144,12 +144,8 @@ class EvaluationSettingsTest {
             assertThat(errorsOf(() -> EvaluationSettings.loadOneConfiguration(
                     bothFiles(EXAMPLE_MISSION, EXAMPLE_PLAN), new Properties())))
                     .containsExactly(
-                            "droneCarriers: has 2 drone carriers: a scoring scores one fleet"
-                                    + " configuration, use the optimizer to compare them",
-                            "droneCarriers[0].fleets: has 2 fleets: a scoring scores one fleet"
-                                    + " configuration, use the optimizer to compare them",
-                            "droneCarriers[1].fleets: has 2 fleets: a scoring scores one fleet"
-                                    + " configuration, use the optimizer to compare them",
+                            "fleets: has 4 fleets: a scoring scores one fleet configuration,"
+                                    + " use the optimizer to compare them",
                             "searchPatterns: has 4 versions: a scoring scores one fleet"
                                     + " configuration, use the optimizer to compare them");
         }
@@ -162,12 +158,12 @@ class EvaluationSettingsTest {
         // operator would think the evaluation used it (ADR-0022).
         @ParameterizedTest
         @CsvSource({
-            "SWARM_SCORING_DRONE_CARRIER, droneCarriers[].model",
-            "SWARM_SCORING_FLEET, droneCarriers[].fleets",
+            "SWARM_SCORING_DRONE_CARRIER, fleets[].groups[].droneCarrier",
+            "SWARM_SCORING_FLEET, fleets",
             "SWARM_SCORING_SEARCH_PATTERN, searchPatterns",
             "SWARM_SCORING_LAWNMOWER_LINE_SPACING, searchPatterns.lawnmower[].lineSpacingMeters",
             "SWARM_SCORING_SIMULATION_COUNT, simulationCount",
-            "SWARM_OPTIMIZER_DRONE_COUNTS, droneCarriers[].fleets",
+            "SWARM_OPTIMIZER_DRONE_COUNTS, fleets",
             "SWARM_OPTIMIZER_SEARCH_PATTERNS, searchPatterns",
             "SWARM_OPTIMIZER_LINE_SPACINGS, searchPatterns.lawnmower[].lineSpacingMeters",
             "SWARM_OPTIMIZER_SUCCESS_THRESHOLD_PERCENT, successThresholdPercent",
@@ -199,7 +195,7 @@ class EvaluationSettingsTest {
                                     + " SWARM_MISSION_FILE",
                             "SWARM_OPTIMIZER_DRONE_COUNTS / swarm.optimizer.drone-counts: was"
                                     + " moved to the evaluation plan file (ADR-0022): remove it"
-                                    + " and set the field 'droneCarriers[].fleets' of the file"
+                                    + " and set the field 'fleets' of the file"
                                     + " given with SWARM_EVALUATION_PLAN_FILE");
         }
 

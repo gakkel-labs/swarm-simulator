@@ -5,7 +5,6 @@ import fr.gakkel.swarmsimulator.swarmserver.config.JsonMissionFile;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneGroup;
-import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.CarrierFleets;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.PlannedFleet;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
@@ -31,8 +30,7 @@ class ScoringCommandTest {
                 List.of(carrier));
         String model = TestDrones.scoringDetectionDrone().model();
         EvaluationPlan plan = new EvaluationPlan(
-                List.of(new CarrierFleets(carrier.model(),
-                        List.of(new PlannedFleet(Map.of(model, 10))))),
+                List.of(new PlannedFleet(carrier.model(), Map.of(model, 10))),
                 List.of(new SearchPatternVersion.Lawnmower(Optional.empty(), Optional.empty())),
                 300, 42, 80);
         EvaluationSettings settings = new EvaluationSettings(

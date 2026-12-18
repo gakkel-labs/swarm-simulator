@@ -4,7 +4,6 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
-import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.CarrierFleets;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.PlannedFleet;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
@@ -42,9 +41,10 @@ class FleetOptimizerTest {
 
     /** 2 and 3 side-scan drones, each with Boids and two lawnmowers: 6 fleets. */
     private static final FleetsToTry FLEETS = new PlanFleets(new EvaluationPlan(
-            List.of(new CarrierFleets(CARRIER.model(), List.of(
-                    new PlannedFleet(Map.of(TestDrones.scoringDetectionDrone().model(), 2)),
-                    new PlannedFleet(Map.of(TestDrones.scoringDetectionDrone().model(), 3))))),
+            List.of(new PlannedFleet(CARRIER.model(),
+                            Map.of(TestDrones.scoringDetectionDrone().model(), 2)),
+                    new PlannedFleet(CARRIER.model(),
+                            Map.of(TestDrones.scoringDetectionDrone().model(), 3))),
             List.of(new SearchPatternVersion.Boids(Optional.empty(), BoidsConfig.builder().build()),
                     new SearchPatternVersion.Lawnmower(Optional.empty(), Optional.empty()),
                     new SearchPatternVersion.Lawnmower(Optional.empty(), Optional.of(

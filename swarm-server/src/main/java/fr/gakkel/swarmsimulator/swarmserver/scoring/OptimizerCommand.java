@@ -63,8 +63,7 @@ public final class OptimizerCommand {
                         + " | limit time {} h | success threshold {} % | {} threads | seed {}",
                 fleetCount, scenarioSet.size(), (long) fleetCount * scenarioSet.size(),
                 scenarioSet.noWreckCount(),
-                plan.droneCarriers().stream().map(EvaluationPlan.CarrierFleets::droneCarrierModel)
-                        .toList(),
+                plan.droneCarrierModels(),
                 settings.mission().searchArea(), settings.mission().seabedDepthMeters(),
                 String.format(Locale.ROOT, "%.1f",
                         settings.mission().limitTime().orElseThrow().toMillis() / 3_600_000.0),

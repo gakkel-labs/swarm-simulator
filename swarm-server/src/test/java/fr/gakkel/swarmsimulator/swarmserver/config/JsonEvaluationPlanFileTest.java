@@ -2,7 +2,6 @@ package fr.gakkel.swarmsimulator.swarmserver.config;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
-import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.CarrierFleets;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.PlannedFleet;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
@@ -27,9 +26,22 @@ class JsonEvaluationPlanFileTest {
     private static final Path EXAMPLE = Path.of("..", "examples", "evaluation-plan.json");
 
     private static final String CARRIERS = """
-            "droneCarriers": [
-              { "model": "swarm-carrier", "fleets": [ { "side-scan-drone": 10 } ] }
+            "fleets": [
+              { "groups": [ { "droneCarrier": "swarm-carrier",
+                              "drones": { "side-scan-drone": 10 } } ] }
             ]""";
+
+    /** A fleet of one group, as the file writes it. */
+    private static String fleet(String droneCarrier, String drones) {
+        return "{ \"groups\": [ { \"droneCarrier\": \"" + droneCarrier + "\", \"drones\": "
+                + drones + " } ] }";
+    }
+
+    /** A plan with these fleets and one Boids version. */
+    private static String withFleets(String... fleets) {
+        return "{ \"fleets\": [ " + String.join(", ", fleets)
+                + " ], \"searchPatterns\": { \"boids\": [ {} ] } }";
+    }
 
     private static final BoidsConfig DEFAULT_BOIDS = BoidsConfig.builder().build();
 
@@ -65,7 +77,7 @@ class JsonEvaluationPlanFileTest {
         void exampleOfTheRepository_isAValidPlan() {
             EvaluationPlan plan = JsonEvaluationPlanFile.read(EXAMPLE, CATALOG);
 
-            assertThat(plan.droneCarriers()).extracting(CarrierFleets::droneCarrierModel)
+            assertThat(plan.droneCarrierModels())
                     .containsExactly("swarm-carrier", "large-swarm-carrier");
             assertThat(plan.configurationCount()).isPositive();
         }
@@ -75,8 +87,7 @@ class JsonEvaluationPlanFileTest {
             EvaluationPlan plan = parse(withPatterns("{ \"boids\": [ {} ] }"));
 
             assertThat(plan).isEqualTo(new EvaluationPlan(
-                    List.of(new CarrierFleets("swarm-carrier",
-                            List.of(new PlannedFleet(Map.of("side-scan-drone", 10))))),
+                    List.of(new PlannedFleet("swarm-carrier", Map.of("side-scan-drone", 10))),
                     List.of(new SearchPatternVersion.Boids(Optional.empty(), DEFAULT_BOIDS)),
                     EvaluationPlan.DEFAULT_SIMULATION_COUNT, EvaluationPlan.DEFAULT_SEED,
                     EvaluationPlan.DEFAULT_SUCCESS_THRESHOLD_PERCENT));
@@ -95,23 +106,23 @@ class JsonEvaluationPlanFileTest {
         }
 
         @Test
-        void eachCarrier_hasItsOwnFleets_mixedOnesInTheOrderWritten() {
+        void eachFleet_namesItsDroneCarrier_mixedOnesInTheOrderWritten() {
             EvaluationPlan plan = parse("""
-                    { "droneCarriers": [
-                        { "model": "swarm-carrier", "fleets": [ { "side-scan-drone": 10 } ] },
-                        { "model": "large-swarm-carrier",
-                          "fleets": [ { "side-scan-drone": 28, "hovering-drone": 2 } ] } ],
+                    { "fleets": [
+                        { "groups": [ { "droneCarrier": "swarm-carrier",
+                                        "drones": { "side-scan-drone": 10 } } ] },
+                        { "groups": [ { "droneCarrier": "large-swarm-carrier",
+                                        "drones": { "side-scan-drone": 28, "hovering-drone": 2 } } ] } ],
                       "searchPatterns": { "boids": [ {} ] } }
                     """);
 
             Map<String, Integer> mixed = new LinkedHashMap<>();
             mixed.put("side-scan-drone", 28);
             mixed.put("hovering-drone", 2);
-            assertThat(plan.droneCarriers()).containsExactly(
-                    new CarrierFleets("swarm-carrier",
-                            List.of(new PlannedFleet(Map.of("side-scan-drone", 10)))),
-                    new CarrierFleets("large-swarm-carrier", List.of(new PlannedFleet(mixed))));
-            assertThat(plan.droneCarriers().get(1).fleets().getFirst().dronesByModel().keySet())
+            assertThat(plan.fleets()).containsExactly(
+                    new PlannedFleet("swarm-carrier", Map.of("side-scan-drone", 10)),
+                    new PlannedFleet("large-swarm-carrier", mixed));
+            assertThat(plan.fleets().get(1).dronesByModel().keySet())
                     .containsExactly("side-scan-drone", "hovering-drone");
         }
 
@@ -172,7 +183,7 @@ class JsonEvaluationPlanFileTest {
         @Test
         void missingRequiredFields_areAllReported() {
             assertThat(errorsOf("{ \"seed\": 7 }")).containsExactly(
-                    "droneCarriers: is missing",
+                    "fleets: is missing",
                     "searchPatterns: is missing");
         }
 
@@ -192,9 +203,9 @@ class JsonEvaluationPlanFileTest {
 
         @Test
         void emptyLists_areRefused() {
-            assertThat(errorsOf("{ \"droneCarriers\": [], \"searchPatterns\": {} }"))
+            assertThat(errorsOf("{ \"fleets\": [], \"searchPatterns\": {} }"))
                     .containsExactly(
-                            "droneCarriers: is empty, expected at least one drone carrier",
+                            "fleets: is empty, expected at least one fleet",
                             "searchPatterns: is empty, expected at least one of: boids,"
                                     + " lawnmower, lawnmowerSpread, antColony, antColonyBoids");
             assertThat(errorsOf(withPatterns("{ \"boids\": [] }"))).containsExactly(
@@ -203,35 +214,47 @@ class JsonEvaluationPlanFileTest {
 
         @Test
         void wrongFleets_areAllReported() {
-            assertThat(errorsOf("""
-                    { "droneCarriers": [ { "fleets": [] },
-                        { "model": "swarm-carrier",
-                          "fleets": [ { "side-scan-drone": 0 }, {}, { "side-scan-drone": 2.5 } ] } ],
-                      "searchPatterns": { "boids": [ {} ] } }
-                    """)).containsExactly(
-                    "droneCarriers[0].model: is missing",
-                    "droneCarriers[0].fleets: is empty, expected at least one fleet",
-                    "droneCarriers[1].fleets[0].side-scan-drone: 0 is not valid, expected a"
+            assertThat(errorsOf(withFleets(
+                    "{ \"group\": [] }",
+                    "{ \"groups\": [] }",
+                    "{ \"groups\": [ { \"droneCarrier\": \"swarm-carrier\" } ] }",
+                    fleet("swarm-carrier", "{ \"side-scan-drone\": 0 }"),
+                    fleet("swarm-carrier", "{}"),
+                    fleet("swarm-carrier", "{ \"side-scan-drone\": 2.5 }")))).containsExactly(
+                    "fleets[0].group: is not a field of the evaluation plan file, did you mean"
+                            + " groups?",
+                    "fleets[0].groups: is missing",
+                    "fleets[1].groups: is empty, expected at least one group",
+                    "fleets[2].groups[0].drones: is missing",
+                    "fleets[3].groups[0].drones.side-scan-drone: 0 is not valid, expected a"
                             + " whole number of drones of at least 1",
-                    "droneCarriers[1].fleets[1]: is empty, expected at least one drone model"
+                    "fleets[4].groups[0].drones: is empty, expected at least one drone model"
                             + " and its number of drones",
-                    "droneCarriers[1].fleets[2].side-scan-drone: 2.5 is not valid, expected a"
+                    "fleets[5].groups[0].drones.side-scan-drone: 2.5 is not valid, expected a"
                             + " whole number of drones of at least 1");
         }
 
         @Test
-        void sameCarrierOrSameFleetTwice_isRefused() {
-            assertThat(errorsOf("""
-                    { "droneCarriers": [
-                        { "model": "swarm-carrier",
-                          "fleets": [ { "side-scan-drone": 10 }, { "side-scan-drone": 10 } ] },
-                        { "model": "swarm-carrier", "fleets": [ { "side-scan-drone": 5 } ] } ],
-                      "searchPatterns": { "boids": [ {} ] } }
-                    """)).containsExactly(
-                    "droneCarriers[0].fleets[1]: is the same fleet as droneCarriers[0].fleets[0],"
-                            + " it would be scored twice",
-                    "droneCarriers[1].model: swarm-carrier is already droneCarriers[0]: give it"
-                            + " one entry with all its fleets");
+        void sameFleetTwice_isRefused() {
+            assertThat(errorsOf(withFleets(
+                    fleet("swarm-carrier", "{ \"side-scan-drone\": 10 }"),
+                    fleet("large-swarm-carrier", "{ \"side-scan-drone\": 10 }"),
+                    fleet("swarm-carrier", "{ \"side-scan-drone\": 10 }")))).containsExactly(
+                    "fleets[2]: is the same fleet as fleets[0], it would be scored twice");
+        }
+
+        @Test
+        void fleetOfSeveralGroupsOrOfDronesFromTheShip_isRefusedUntilItIsHandled() {
+            assertThat(errorsOf(withFleets("""
+                    { "groups": [
+                        { "droneCarrier": "swarm-carrier", "drones": { "side-scan-drone": 10 } },
+                        { "droneCarrier": "large-swarm-carrier", "drones": { "side-scan-drone": 30 } } ] }
+                    """, "{ \"groups\": [ { \"drones\": { \"hovering-drone\": 2 } } ] }")))
+                    .containsExactly(
+                            "fleets[0].groups: has 2 groups, expected one: a fleet of several"
+                                    + " drone carriers comes with #243",
+                            "fleets[1].groups[0].droneCarrier: is missing: drones launched from"
+                                    + " the ship come with #243");
         }
 
         @Test
@@ -289,7 +312,7 @@ class JsonEvaluationPlanFileTest {
 
         @Test
         void notJson_isReported() {
-            assertThat(errorsOf("{ \"droneCarriers\": [ ")).singleElement().asString()
+            assertThat(errorsOf("{ \"fleets\": [ ")).singleElement().asString()
                     .startsWith("file: is not valid JSON");
         }
 
@@ -306,19 +329,18 @@ class JsonEvaluationPlanFileTest {
 
         @Test
         void unknownDroneCarrierAndDroneModels_areInTheSameList() {
-            assertThat(errorsOf("""
-                    { "droneCarriers": [
-                        { "model": "swarm-carier", "fleets": [ { "side-scan-drne": 10 } ] },
-                        { "model": "tanker", "fleets": [ { "submarine": 1 } ] } ],
-                      "searchPatterns": { "boids": [ { "separationWeight": -1 } ] } }
-                    """)).containsExactly(
-                    "droneCarriers[0].model: swarm-carier is not a drone carrier of the catalog,"
-                            + " did you mean swarm-carrier?",
-                    "droneCarriers[0].fleets[0].side-scan-drne: is not a drone model of the"
+            assertThat(errorsOf("{ \"fleets\": [ "
+                    + fleet("swarm-carier", "{ \"side-scan-drne\": 10 }") + ", "
+                    + fleet("tanker", "{ \"submarine\": 1 }") + " ], "
+                    + "\"searchPatterns\": { \"boids\": [ { \"separationWeight\": -1 } ] } }"))
+                    .containsExactly(
+                    "fleets[0].groups[0].droneCarrier: swarm-carier is not a drone carrier of the"
+                            + " catalog, did you mean swarm-carrier?",
+                    "fleets[0].groups[0].drones.side-scan-drne: is not a drone model of the"
                             + " catalog, did you mean side-scan-drone?",
-                    "droneCarriers[1].model: tanker is not a drone carrier of the catalog,"
-                            + " expected one of: swarm-carrier, large-swarm-carrier",
-                    "droneCarriers[1].fleets[0].submarine: is not a drone model of the catalog,"
+                    "fleets[1].groups[0].droneCarrier: tanker is not a drone carrier of the"
+                            + " catalog, expected one of: swarm-carrier, large-swarm-carrier",
+                    "fleets[1].groups[0].drones.submarine: is not a drone model of the catalog,"
                             + " expected one of: side-scan-drone, hovering-drone",
                     "searchPatterns.boids[0].separationWeight: -1 is not valid, expected a"
                             + " weight of at least 0");
@@ -326,38 +348,28 @@ class JsonEvaluationPlanFileTest {
 
         @Test
         void demoModel_isRefused() {
-            assertThat(errorsOf("""
-                    { "droneCarriers": [
-                        { "model": "swarm-carrier", "fleets": [ { "demo-side-scan-drone": 10 } ] } ],
-                      "searchPatterns": { "boids": [ {} ] } }
-                    """)).containsExactly(
-                    "droneCarriers[0].fleets[0].demo-side-scan-drone: is for the live demo only,"
+            assertThat(errorsOf(withFleets(
+                    fleet("swarm-carrier", "{ \"demo-side-scan-drone\": 10 }")))).containsExactly(
+                    "fleets[0].groups[0].drones.demo-side-scan-drone: is for the live demo only,"
                             + " expected one of: side-scan-drone, hovering-drone");
         }
 
         @Test
         void fleetOfMoreDronesThanAnIntHolds_isAnErrorNotACrash() {
-            assertThat(errorsOf("""
-                    { "droneCarriers": [
-                        { "model": "swarm-carrier",
-                          "fleets": [ { "side-scan-drone": 2147483647, "hovering-drone": 1 } ] } ],
-                      "searchPatterns": { "boids": [ {} ] } }
-                    """)).containsExactly(
-                    "droneCarriers[0].fleets[0]: has 2147483648 drones, but swarm-carrier"
-                            + " carries 20");
+            assertThat(errorsOf(withFleets(fleet("swarm-carrier",
+                    "{ \"side-scan-drone\": 2147483647, \"hovering-drone\": 1 }"))))
+                    .containsExactly("fleets[0].groups[0]: has 2147483648 drones, but"
+                            + " swarm-carrier carries 20");
         }
 
         @Test
         void fleetTooBigForItsDroneCarrier_isRefused() {
-            assertThat(errorsOf("""
-                    { "droneCarriers": [
-                        { "model": "swarm-carrier",
-                          "fleets": [ { "side-scan-drone": 20 },
-                                      { "side-scan-drone": 20, "hovering-drone": 5 } ] },
-                        { "model": "large-swarm-carrier", "fleets": [ { "side-scan-drone": 25 } ] } ],
-                      "searchPatterns": { "boids": [ {} ] } }
-                    """)).containsExactly(
-                    "droneCarriers[0].fleets[1]: has 25 drones, but swarm-carrier carries 20");
+            assertThat(errorsOf(withFleets(
+                    fleet("swarm-carrier", "{ \"side-scan-drone\": 20 }"),
+                    fleet("swarm-carrier", "{ \"side-scan-drone\": 20, \"hovering-drone\": 5 }"),
+                    fleet("large-swarm-carrier", "{ \"side-scan-drone\": 25 }"))))
+                    .containsExactly(
+                            "fleets[1].groups[0]: has 25 drones, but swarm-carrier carries 20");
         }
     }
 }

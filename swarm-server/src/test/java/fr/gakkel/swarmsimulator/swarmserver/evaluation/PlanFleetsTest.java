@@ -5,7 +5,6 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneGroup;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
-import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.CarrierFleets;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.PlannedFleet;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
@@ -37,13 +36,13 @@ class PlanFleetsTest {
     private static final DroneCatalog CATALOG =
             new DroneCatalog(List.of(SIDE_SCAN, HOVERING), List.of(CARRIER, LARGE_CARRIER));
 
-    private static PlannedFleet fleet(String model, int count) {
-        return new PlannedFleet(Map.of(model, count));
+    private static PlannedFleet fleet(DroneCarrierSpecification carrier, String model, int count) {
+        return new PlannedFleet(carrier.model(), Map.of(model, count));
     }
 
-    private static EvaluationPlan plan(List<CarrierFleets> carriers,
+    private static EvaluationPlan plan(List<PlannedFleet> fleets,
                                        SearchPatternVersion... versions) {
-        return new EvaluationPlan(carriers, List.of(versions), 300, 42, 80);
+        return new EvaluationPlan(fleets, List.of(versions), 300, 42, 80);
     }
 
     private static List<DroneGroup> groups(DroneSpecification model, int count) {
@@ -51,16 +50,15 @@ class PlanFleetsTest {
     }
 
     @Test
-    void fleets_eachFleetOfEachCarrierWithEachVersion_inTheOrderOfThePlan() {
+    void fleets_eachFleetOnItsCarrierWithEachVersion_inTheOrderOfThePlan() {
         // Arrange
         SearchPatternVersion spreadOut =
                 new SearchPatternVersion.Boids(Optional.of("spread-out"), SPREAD_OUT_BOIDS);
         SearchPatternVersion fittedLawnmower =
                 new SearchPatternVersion.Lawnmower(Optional.empty(), Optional.empty());
         EvaluationPlan plan = plan(List.of(
-                        new CarrierFleets(CARRIER.model(), List.of(fleet(SIDE_SCAN.model(), 10))),
-                        new CarrierFleets(LARGE_CARRIER.model(),
-                                List.of(fleet(SIDE_SCAN.model(), 30)))),
+                        fleet(CARRIER, SIDE_SCAN.model(), 10),
+                        fleet(LARGE_CARRIER, SIDE_SCAN.model(), 30)),
                 spreadOut, fittedLawnmower);
 
         // Act
@@ -86,8 +84,7 @@ class PlanFleetsTest {
         Map<String, Integer> drones = new LinkedHashMap<>();
         drones.put(SIDE_SCAN.model(), 8);
         drones.put(HOVERING.model(), 2);
-        EvaluationPlan plan = plan(List.of(new CarrierFleets(CARRIER.model(),
-                        List.of(new PlannedFleet(drones)))),
+        EvaluationPlan plan = plan(List.of(new PlannedFleet(CARRIER.model(), drones)),
                 new SearchPatternVersion.Boids(Optional.empty(), BOIDS));
 
         FleetConfiguration fleet = new PlanFleets(plan, CATALOG).fleets().getFirst();
@@ -101,8 +98,7 @@ class PlanFleetsTest {
         // Not the spacing fitted to the sonar: the fitted spread lawnmower stays a fleet of its own.
         LineSpacing pairs = new LineSpacing(30, 70);
         Optional<Duration> sixHours = Optional.of(Duration.ofHours(6));
-        EvaluationPlan plan = plan(List.of(new CarrierFleets(CARRIER.model(),
-                        List.of(fleet(SIDE_SCAN.model(), 10)))),
+        EvaluationPlan plan = plan(List.of(fleet(CARRIER, SIDE_SCAN.model(), 10)),
                 new SearchPatternVersion.Lawnmower(Optional.empty(), Optional.of(pairs)),
                 new SearchPatternVersion.SpreadLawnmower(Optional.empty(), Optional.of(pairs)),
                 new SearchPatternVersion.SpreadLawnmower(Optional.empty(), Optional.empty()),
@@ -125,8 +121,7 @@ class PlanFleetsTest {
 
     @Test
     void versionName_givesTheNameOfTheVersionOfAFleet() {
-        EvaluationPlan plan = plan(List.of(new CarrierFleets(CARRIER.model(),
-                        List.of(fleet(SIDE_SCAN.model(), 10)))),
+        EvaluationPlan plan = plan(List.of(fleet(CARRIER, SIDE_SCAN.model(), 10)),
                 new SearchPatternVersion.Boids(Optional.of("spread-out"), SPREAD_OUT_BOIDS),
                 new SearchPatternVersion.Boids(Optional.empty(), BOIDS));
         PlanFleets planFleets = new PlanFleets(plan, CATALOG);
@@ -141,8 +136,7 @@ class PlanFleetsTest {
         // The spacing fitted to the sonar, written by hand: the same lawnmower twice.
         LineSpacing fitted = SearchPatternSettings.Lawnmower.fittedTo(groups(SIDE_SCAN, 10))
                 .lineSpacing();
-        EvaluationPlan plan = plan(List.of(new CarrierFleets(CARRIER.model(),
-                        List.of(fleet(SIDE_SCAN.model(), 10)))),
+        EvaluationPlan plan = plan(List.of(fleet(CARRIER, SIDE_SCAN.model(), 10)),
                 new SearchPatternVersion.Lawnmower(Optional.of("fitted"), Optional.empty()),
                 new SearchPatternVersion.Lawnmower(Optional.of("by hand"), Optional.of(fitted)));
 

@@ -3,7 +3,6 @@ package fr.gakkel.swarmsimulator.swarmserver.config;
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
-import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.CarrierFleets;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.PlannedFleet;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
@@ -43,6 +42,10 @@ import java.util.function.Predicate;
  * optional field of the scoring method takes its default value, written in the logs. The drone
  * carriers and the drone models are checked against the drone catalog in the same list: a model
  * missing from the catalog, a model for the live demo only, a fleet too big for its carrier.
+ *
+ * <p>A fleet is written as a list of groups, each a drone carrier and its drones, so that a fleet
+ * of several drone carriers (#243) will not change the file. Until then a fleet has one group,
+ * with a drone carrier.
  */
 public final class JsonEvaluationPlanFile {
 
@@ -52,16 +55,21 @@ public final class JsonEvaluationPlanFile {
     private static final ObjectMapper MAPPER = JsonMapper.builder()
             .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build();
 
-    private static final String DRONE_CARRIERS = "droneCarriers";
+    private static final String FLEETS = "fleets";
+    private static final String GROUPS = "groups";
+    private static final String DRONE_CARRIER = "droneCarrier";
+    private static final String DRONES = "drones";
     private static final String SEARCH_PATTERNS = "searchPatterns";
     private static final String NAME = "name";
     private static final String LINE_SPACING = "lineSpacingMeters";
     private static final String MARK_HALF_LIFE = "markHalfLifeHours";
     private static final String MARK_WEIGHT = "markWeight";
 
-    private static final Set<String> ROOT_FIELDS = Set.of(DRONE_CARRIERS, SEARCH_PATTERNS,
+    private static final Set<String> ROOT_FIELDS = Set.of(FLEETS, SEARCH_PATTERNS,
             "simulationCount", "seed", "successThresholdPercent");
-    private static final Set<String> CARRIER_FIELDS = Set.of("model", "fleets");
+    private static final Set<String> FLEET_FIELDS = Set.of(GROUPS);
+    private static final Set<String> GROUP_FIELDS = Set.of(DRONE_CARRIER, DRONES);
+    private static final String NOT_YET = " comes with #243";
 
     /** The Boids fields of a version, each with how it sets the weights or radii. */
     private static final Map<String, BoidsField> BOIDS_FIELDS = boidsFields();
@@ -133,7 +141,7 @@ public final class JsonEvaluationPlanFile {
         /** The plan, or null when the file has an error. */
         EvaluationPlan plan() {
             refuseUnknownFields(root, "", ROOT_FIELDS);
-            List<CarrierFleets> carriers = droneCarriers();
+            List<PlannedFleet> fleets = fleets();
             List<SearchPatternVersion> versions = searchPatterns();
             Optional<Long> simulationCount = optionalWholeNumber("simulationCount",
                     EvaluationPlan.DEFAULT_SIMULATION_COUNT)
@@ -147,44 +155,86 @@ public final class JsonEvaluationPlanFile {
             if (!errors.isEmpty()) {
                 return null;
             }
-            return new EvaluationPlan(carriers, versions,
+            return new EvaluationPlan(fleets, versions,
                     Math.toIntExact(simulationCount.orElseThrow()), seed.orElseThrow(),
                     threshold.orElseThrow());
         }
 
-        // --- The drone carriers and their fleets ---
+        // --- The fleets, each a list of groups: a drone carrier and its drones ---
 
-        private List<CarrierFleets> droneCarriers() {
-            List<CarrierFleets> carriers = new ArrayList<>();
-            Optional<JsonNode> array = requiredArray(root, DRONE_CARRIERS, "drone carrier");
+        private List<PlannedFleet> fleets() {
+            List<PlannedFleet> fleets = new ArrayList<>();
+            Optional<JsonNode> array = requiredArray(root, FLEETS, "fleet");
             if (array.isEmpty()) {
-                return carriers;
+                return fleets;
             }
-            Map<String, String> pathsByModel = new LinkedHashMap<>();
             for (int index = 0; index < array.get().size(); index++) {
-                String path = DRONE_CARRIERS + "[" + index + "]";
-                JsonNode carrier = array.get().get(index);
-                if (!carrier.isObject()) {
-                    errors.add(new InputError(path, carrier + " is not valid, expected an object"));
+                String path = FLEETS + "[" + index + "]";
+                Optional<PlannedFleet> fleet = fleet(array.get().get(index), path);
+                if (fleet.isEmpty()) {
                     continue;
                 }
-                refuseUnknownFields(carrier, path, CARRIER_FIELDS);
-                Optional<String> model = requiredString(carrier, path + ".model");
-                model.ifPresent(name -> {
-                    String first = pathsByModel.putIfAbsent(name, path);
-                    if (first != null) {
-                        errors.add(new InputError(path + ".model", name + " is already " + first
-                                + ": give it one entry with all its fleets"));
-                    }
-                });
-                Optional<DroneCarrierSpecification> specification =
-                        model.flatMap(name -> droneCarrier(name, path + ".model"));
-                List<PlannedFleet> fleets = fleets(carrier, path, specification);
-                if (model.isPresent() && !fleets.isEmpty()) {
-                    carriers.add(new CarrierFleets(model.get(), fleets));
+                int first = fleets.indexOf(fleet.get());
+                if (first >= 0) {
+                    errors.add(new InputError(path, "is the same fleet as " + FLEETS + "["
+                            + first + "], it would be scored twice"));
+                    continue;
                 }
+                fleets.add(fleet.get());
             }
-            return carriers;
+            return fleets;
+        }
+
+        private Optional<PlannedFleet> fleet(JsonNode fleet, String path) {
+            if (!fleet.isObject()) {
+                errors.add(new InputError(path, fleet + " is not valid, expected an object with"
+                        + " its groups"));
+                return Optional.empty();
+            }
+            refuseUnknownFields(fleet, path, FLEET_FIELDS);
+            String groupsPath = path + "." + GROUPS;
+            Optional<JsonNode> groups = requiredArray(fleet, groupsPath, "group");
+            if (groups.isEmpty()) {
+                return Optional.empty();
+            }
+            if (groups.get().size() > 1) {
+                errors.add(new InputError(groupsPath, "has " + groups.get().size()
+                        + " groups, expected one: a fleet of several drone carriers" + NOT_YET));
+                return Optional.empty();
+            }
+            return group(groups.get().get(0), groupsPath + "[0]");
+        }
+
+        // { "droneCarrier": "swarm-carrier", "drones": { "side-scan-drone": 10 } }
+        private Optional<PlannedFleet> group(JsonNode group, String path) {
+            if (!group.isObject()) {
+                errors.add(new InputError(path, group + " is not valid, expected an object such"
+                        + " as { \"droneCarrier\": \"swarm-carrier\", \"drones\":"
+                        + " { \"side-scan-drone\": 10 } }"));
+                return Optional.empty();
+            }
+            refuseUnknownFields(group, path, GROUP_FIELDS);
+            String carrierPath = path + "." + DRONE_CARRIER;
+            Optional<String> carrierModel;
+            if (group.get(DRONE_CARRIER) == null) {
+                errors.add(new InputError(carrierPath, "is missing: drones launched from the ship"
+                        + " come with #243"));
+                carrierModel = Optional.empty();
+            } else {
+                carrierModel = requiredString(group, carrierPath);
+            }
+            Optional<DroneCarrierSpecification> carrier =
+                    carrierModel.flatMap(model -> droneCarrier(model, carrierPath));
+            Optional<Map<String, Integer>> drones = drones(group, path + "." + DRONES);
+            if (carrierModel.isEmpty() || drones.isEmpty()) {
+                return Optional.empty();
+            }
+            // Added as longs: two big counts could wrap around an int and pass.
+            long droneCount = drones.get().values().stream().mapToLong(Integer::longValue).sum();
+            carrier.filter(ship -> droneCount > ship.capacity())
+                    .ifPresent(ship -> errors.add(new InputError(path, "has " + droneCount
+                            + " drones, but " + ship.model() + " carries " + ship.capacity())));
+            return Optional.of(new PlannedFleet(carrierModel.get(), drones.get()));
         }
 
         private Optional<DroneCarrierSpecification> droneCarrier(String model, String path) {
@@ -219,42 +269,13 @@ public final class JsonEvaluationPlanFile {
             return false;
         }
 
-        private List<PlannedFleet> fleets(JsonNode carrier, String carrierPath,
-                                          Optional<DroneCarrierSpecification> droneCarrier) {
-            String path = carrierPath + ".fleets";
-            List<PlannedFleet> fleets = new ArrayList<>();
-            Optional<JsonNode> array = requiredArray(carrier, path, "fleet");
-            if (array.isEmpty()) {
-                return fleets;
-            }
-            List<PlannedFleet> fleetsSoFar = new ArrayList<>();
-            for (int index = 0; index < array.get().size(); index++) {
-                String fleetPath = path + "[" + index + "]";
-                Optional<PlannedFleet> fleet = fleet(array.get().get(index), fleetPath);
-                if (fleet.isEmpty()) {
-                    continue;
-                }
-                int first = fleetsSoFar.indexOf(fleet.get());
-                if (first >= 0) {
-                    errors.add(new InputError(fleetPath, "is the same fleet as " + path + "["
-                            + first + "], it would be scored twice"));
-                    continue;
-                }
-                fleetsSoFar.add(fleet.get());
-                fleets.add(fleet.get());
-                // Added as longs: two big counts could wrap around an int and pass.
-                long droneCount = fleet.get().dronesByModel().values().stream()
-                        .mapToLong(Integer::longValue).sum();
-                droneCarrier.filter(ship -> droneCount > ship.capacity())
-                        .ifPresent(ship -> errors.add(new InputError(fleetPath, "has "
-                                + droneCount + " drones, but " + ship.model() + " carries "
-                                + ship.capacity())));
-            }
-            return fleets;
-        }
-
         // { "side-scan-drone": 8, "hovering-drone": 2 }: each model with its number of drones.
-        private Optional<PlannedFleet> fleet(JsonNode fleet, String path) {
+        private Optional<Map<String, Integer>> drones(JsonNode group, String path) {
+            JsonNode fleet = group.get(DRONES);
+            if (fleet == null) {
+                errors.add(new InputError(path, "is missing"));
+                return Optional.empty();
+            }
             if (!fleet.isObject()) {
                 errors.add(new InputError(path, fleet + " is not valid, expected an object such"
                         + " as { \"side-scan-drone\": 10 }"));
@@ -279,7 +300,7 @@ public final class JsonEvaluationPlanFile {
                     dronesByModel.put(drones.getKey(), count.intValue());
                 }
             }
-            return valid ? Optional.of(new PlannedFleet(dronesByModel)) : Optional.empty();
+            return valid ? Optional.of(dronesByModel) : Optional.empty();
         }
 
         // --- The search patterns and their versions ---

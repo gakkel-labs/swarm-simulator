@@ -2,7 +2,6 @@ package fr.gakkel.swarmsimulator.swarmserver.scoring;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
-import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.CarrierFleets;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.PlannedFleet;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
@@ -70,9 +69,10 @@ class OptimizerCommandTest {
     /** A plan of {@code fleetCount} fleets on one drone carrier, with one version. */
     private static EvaluationPlan planOf(int fleetCount, int simulationCount) {
         List<PlannedFleet> fleets = IntStream.rangeClosed(1, fleetCount)
-                .mapToObj(count -> new PlannedFleet(Map.of("side-scan-drone", count)))
+                .mapToObj(count -> new PlannedFleet("large-swarm-carrier",
+                        Map.of("side-scan-drone", count)))
                 .toList();
-        return new EvaluationPlan(List.of(new CarrierFleets("large-swarm-carrier", fleets)),
+        return new EvaluationPlan(fleets,
                 List.of(new SearchPatternVersion.Boids(Optional.empty(),
                         BoidsConfig.builder().build())),
                 simulationCount, 42, 80);

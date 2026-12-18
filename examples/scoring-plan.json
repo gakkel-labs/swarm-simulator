@@ -1,0 +1,10 @@
+{
+  "droneCarriers": [
+    { "model": "swarm-carrier", "fleets": [ { "side-scan-drone": 10 } ] }
+  ],
+  "searchPatterns": {
+    "boids": [ { "name": "default" } ]
+  },
+  "simulationCount": 300,
+  "seed": 42
+}

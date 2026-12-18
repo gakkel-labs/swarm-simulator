@@ -45,6 +45,7 @@ have names of their own, which start with `demo-`.
 | `demo-side-scan-drone` | the live demo: 5 m/s, a side-scan sonar range of 10 m (no nadir, a detection chance of 1) | the live demo by default. Since #179 a demo drone must pass beside the wreck, within 10 m in height, to see it |
 | `demo-hovering-drone` | the live demo: 5 m/s, a forward imaging sonar range of 10 m | the live demo, when `SWARM_FLEET` names it |
 | `swarm-carrier` (drone carrier) | 20 drones, 1 launch station, 1 recovery station | a scoring |
+| `large-swarm-carrier` (drone carrier) | 40 drones, 2 launch stations, 2 recovery stations | an evaluation plan that compares two ships (#239) |
 
 Why not scale the real models down for the demo? The live demo shows 20 drones in a search area of
 100 x 50 m. A real drone at 1.5 m/s with a 50 m sonar would see the whole area at once. Scaling
@@ -192,8 +193,8 @@ turn rate is enough to turn on the spot. The idea is kept for later (#120).
 ### Drone carriers
 
 The list `droneCarriers` is optional: a catalog for the live demo alone needs none. A scoring
-names its drone carrier with `SWARM_SCORING_DRONE_CARRIER`, and stops if the fleet has more drones than the
-drone carrier holds.
+evaluation plan names its drone carriers in `droneCarriers[].model` (#239), each with its own
+fleets, and is refused if a fleet has more drones than its drone carrier holds.
 
 | Field | Meaning |
 |---|---|
@@ -214,6 +215,7 @@ quicker to handle than a two-tonne torpedo lifted by a crane.
 | Recovery 20 min | **Hypothesis**: no published recovery time; recovery takes longer than launch (approach, catch, lift) |
 | Energy reserve 15 % | **Hypothesis** of issue #178 |
 | Drone carrier: 20 drones, 1 launch station, 1 recovery station | **Hypothesis** for Step 2 |
+| Larger drone carrier: 40 drones, 2 launch stations, 2 recovery stations | **Hypothesis** of issue #239, to compare two ships; no source |
 
 The values above are those of the torpedo `side-scan-drone`. The small 4-thruster
 `hovering-drone` (#196) is based on the **Girona 1000** (CIRS, University of Girona), a hovering

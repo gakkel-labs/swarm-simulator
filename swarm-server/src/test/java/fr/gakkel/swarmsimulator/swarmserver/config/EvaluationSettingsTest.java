@@ -122,6 +122,14 @@ class EvaluationSettingsTest {
     class ForTheScoring {
 
         @Test
+        void scoringPlanOfTheRepository_isOneConfiguration() {
+            EvaluationSettings settings = EvaluationSettings.loadOneConfiguration(
+                    bothFiles(EXAMPLE_MISSION, "../examples/scoring-plan.json"), new Properties());
+
+            assertThat(settings.plan().configurationCount()).isOne();
+        }
+
+        @Test
         void planOfOneConfiguration_isAccepted() throws IOException {
             Path plan = file("plan.json", ONE_CONFIGURATION);
 

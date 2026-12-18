@@ -1,6 +1,8 @@
 package fr.gakkel.swarmsimulator.swarmserver.config;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
 import fr.gakkel.swarmsimulator.swarmserver.evaluation.EvaluationPlan;
@@ -38,7 +40,9 @@ import java.util.function.Predicate;
  * class translates the file and names the field of each error. The whole file is checked before
  * anything is built, and every error is reported at once: a missing or unknown field, a value of
  * the wrong type, a value the domain refuses, a fleet or a version written twice. A missing
- * optional field of the scoring method takes its default value, written in the logs.
+ * optional field of the scoring method takes its default value, written in the logs. The drone
+ * carriers and the drone models are checked against the drone catalog in the same list: a model
+ * missing from the catalog, a model for the live demo only, a fleet too big for its carrier.
  */
 public final class JsonEvaluationPlanFile {
 
@@ -70,12 +74,13 @@ public final class JsonEvaluationPlanFile {
     private JsonEvaluationPlanFile() {}
 
     /**
-     * Reads the evaluation plan file at {@code path}.
+     * Reads the evaluation plan file at {@code path}, with the drone carriers and the drone models
+     * of {@code catalog}.
      *
      * @throws InvalidInputException with every error of the file, when it cannot be read or is
      *         not a valid plan
      */
-    public static EvaluationPlan read(Path path) {
+    public static EvaluationPlan read(Path path, DroneCatalog catalog) {
         String json;
         try {
             json = Files.readString(path);
@@ -83,16 +88,17 @@ public final class JsonEvaluationPlanFile {
             throw new InvalidInputException(path.toString(), List.of(
                     new InputError("file", "cannot be read: " + exception)));
         }
-        return parse(json, path.toString());
+        return parse(json, path.toString(), catalog);
     }
 
     /**
      * Reads an evaluation plan from {@code json}.
      *
-     * @param source what the text comes from, for the messages
+     * @param source  what the text comes from, for the messages
+     * @param catalog the drone carriers and the drone models the plan can name
      * @throws InvalidInputException with every error of the text
      */
-    static EvaluationPlan parse(String json, String source) {
+    static EvaluationPlan parse(String json, String source, DroneCatalog catalog) {
         JsonNode root;
         try {
             root = MAPPER.readTree(json);
@@ -104,7 +110,7 @@ public final class JsonEvaluationPlanFile {
             throw new InvalidInputException(source, List.of(new InputError("file",
                     root + " is not valid, expected a JSON object")));
         }
-        Reading reading = new Reading(root);
+        Reading reading = new Reading(root, catalog);
         EvaluationPlan plan = reading.plan();
         if (!reading.errors.isEmpty()) {
             throw new InvalidInputException(source, reading.errors);
@@ -116,10 +122,12 @@ public final class JsonEvaluationPlanFile {
     private static final class Reading {
 
         private final JsonNode root;
+        private final DroneCatalog catalog;
         private final List<InputError> errors = new ArrayList<>();
 
-        Reading(JsonNode root) {
+        Reading(JsonNode root, DroneCatalog catalog) {
             this.root = root;
+            this.catalog = catalog;
         }
 
         /** The plan, or null when the file has an error. */
@@ -169,7 +177,9 @@ public final class JsonEvaluationPlanFile {
                                 + ": give it one entry with all its fleets"));
                     }
                 });
-                List<PlannedFleet> fleets = fleets(carrier, path);
+                Optional<DroneCarrierSpecification> specification =
+                        model.flatMap(name -> droneCarrier(name, path + ".model"));
+                List<PlannedFleet> fleets = fleets(carrier, path, specification);
                 if (model.isPresent() && !fleets.isEmpty()) {
                     carriers.add(new CarrierFleets(model.get(), fleets));
                 }
@@ -177,7 +187,40 @@ public final class JsonEvaluationPlanFile {
             return carriers;
         }
 
-        private List<PlannedFleet> fleets(JsonNode carrier, String carrierPath) {
+        private Optional<DroneCarrierSpecification> droneCarrier(String model, String path) {
+            List<String> known = catalog.droneCarrierModels();
+            if (!known.contains(model)) {
+                errors.add(new InputError(path, model + " is not a drone carrier of the catalog"
+                        + closestOrAll(model, known)));
+                return Optional.empty();
+            }
+            return Optional.of(catalog.droneCarrier(model));
+        }
+
+        // The models an evaluation can use: the demo models are left out (#204).
+        private List<String> missionModels() {
+            return catalog.models().stream()
+                    .filter(model -> !catalog.specification(model).demoOnly())
+                    .toList();
+        }
+
+        private boolean knownMissionModel(String model, String path) {
+            List<String> missionModels = missionModels();
+            if (missionModels.contains(model)) {
+                return true;
+            }
+            if (catalog.models().contains(model)) {
+                errors.add(new InputError(path, "is for the live demo only, expected one of: "
+                        + String.join(", ", missionModels)));
+            } else {
+                errors.add(new InputError(path, "is not a drone model of the catalog"
+                        + closestOrAll(model, missionModels)));
+            }
+            return false;
+        }
+
+        private List<PlannedFleet> fleets(JsonNode carrier, String carrierPath,
+                                          Optional<DroneCarrierSpecification> droneCarrier) {
             String path = carrierPath + ".fleets";
             List<PlannedFleet> fleets = new ArrayList<>();
             Optional<JsonNode> array = requiredArray(carrier, path, "fleet");
@@ -199,6 +242,10 @@ public final class JsonEvaluationPlanFile {
                 }
                 fleetsSoFar.add(fleet.get());
                 fleets.add(fleet.get());
+                droneCarrier.filter(ship -> fleet.get().droneCount() > ship.capacity())
+                        .ifPresent(ship -> errors.add(new InputError(fleetPath, "has "
+                                + fleet.get().droneCount() + " drones, but " + ship.model()
+                                + " carries " + ship.capacity())));
             }
             return fleets;
         }
@@ -219,7 +266,9 @@ public final class JsonEvaluationPlanFile {
             boolean valid = true;
             for (Map.Entry<String, JsonNode> drones : fleet.properties()) {
                 JsonNode count = drones.getValue();
-                if (!count.isIntegralNumber() || !count.canConvertToInt() || count.intValue() < 1) {
+                if (!knownMissionModel(drones.getKey(), path + "." + drones.getKey())) {
+                    valid = false;
+                } else if (!count.isIntegralNumber() || !count.canConvertToInt() || count.intValue() < 1) {
                     errors.add(new InputError(path + "." + drones.getKey(), count
                             + " is not valid, expected a whole number of drones of at least 1"));
                     valid = false;
@@ -588,6 +637,13 @@ public final class JsonEvaluationPlanFile {
         fields.put("antColony", Set.of(NAME, MARK_HALF_LIFE));
         fields.put("antColonyBoids", antColonyBoids);
         return fields;
+    }
+
+    /** ", did you mean x?" for a typo, otherwise the whole list. */
+    private static String closestOrAll(String name, List<String> known) {
+        return ClosestName.among(name, Set.copyOf(known))
+                .map(closest -> ", did you mean " + closest + "?")
+                .orElse(", expected one of: " + String.join(", ", known));
     }
 
     private static void logDefault(String field, Object defaultValue) {

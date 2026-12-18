@@ -69,6 +69,30 @@ class FleetOptimizerTest {
     }
 
     @Test
+    void optimize_givesTheSwarmBehaviourOfEveryFleet() {
+        OptimizerResult result = optimize(42L);
+
+        // Every search pattern, not only Boids: the lawnmower is the baseline (#195).
+        assertThat(result.ratedFleets()).allSatisfy(rated ->
+                assertThat(rated.swarmBehaviour().runCount()).isEqualTo(6));
+    }
+
+    @Test
+    void optimize_safeDistanceOfThePlan_measuresTheNearCollisions() {
+        FleetsToTry boidsOnly = () -> List.of(FLEETS.fleets().getFirst());
+        ScenarioSet scenarios = ScenarioSet.draw(MISSION, 2, 42L);
+
+        RatedFleet strict = new FleetOptimizer(new ParallelScoring(2), 100)
+                .optimize(boidsOnly, MISSION, scenarios, 50).ratedFleets().getFirst();
+        RatedFleet lenient = new FleetOptimizer(new ParallelScoring(2), 1)
+                .optimize(boidsOnly, MISSION, scenarios, 50).ratedFleets().getFirst();
+
+        assertThat(strict.swarmBehaviour().meanNearCollisions().orElseThrow())
+                .isGreaterThan(lenient.swarmBehaviour().meanNearCollisions().orElseThrow());
+        assertThat(strict.score()).isEqualTo(lenient.score());
+    }
+
+    @Test
     void optimize_sameMasterSeedTwice_givesTheSameProposedFleetsAndScores() {
         // The whole run of the optimizer can be replayed (ADR-0010).
         assertThat(optimize(42L)).isEqualTo(optimize(42L));

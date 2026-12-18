@@ -60,14 +60,17 @@ public final class OptimizerCommand {
         int threadCount = ParallelScoring.defaultThreadCount();
         LOG.info("Optimizer - {} fleet configurations x {} simulations = {} simulations, {} with"
                         + " no wreck each | drone carriers {} | search area {} | seabed {} m"
-                        + " | limit time {} h | success threshold {} % | {} threads | seed {}",
+                        + " | limit time {} h | success threshold {} % | safe distance {} m"
+                        + " | {} threads | seed {}",
                 fleetCount, scenarioSet.size(), (long) fleetCount * scenarioSet.size(),
                 scenarioSet.noWreckCount(),
                 plan.droneCarrierModels(),
                 settings.mission().searchArea(), settings.mission().seabedDepthMeters(),
                 String.format(Locale.ROOT, "%.1f",
                         settings.mission().limitTime().orElseThrow().toMillis() / 3_600_000.0),
-                plan.successThresholdPercent(), threadCount, plan.seed());
+                plan.successThresholdPercent(),
+                String.format(Locale.ROOT, "%.1f", plan.safeDistanceMeters()), threadCount,
+                plan.seed());
         // Two versions that give the same fleet are scored once: the count is the real one.
         longRunWarning((long) fleetCount * scenarioSet.size(), fleetCount, scenarioSet.size())
                 .ifPresent(LOG::warn);
@@ -83,7 +86,8 @@ public final class OptimizerCommand {
         }
         OptimizerResult result;
         try {
-            result = new FleetOptimizer(new ParallelScoring(threadCount)).optimize(fleetsToTry,
+            result = new FleetOptimizer(new ParallelScoring(threadCount),
+                    plan.safeDistanceMeters()).optimize(fleetsToTry,
                     settings.mission(), scenarioSet, plan.successThresholdPercent(),
                     new OptimizerProgress() {
                         @Override
@@ -114,10 +118,15 @@ public final class OptimizerCommand {
 
                         @Override
                         public void fleetRated(int fleetNumber, RatedFleet rated) {
-                            progress.printAbove(() -> LOG.info("Fleet {}/{} - {} - {}",
-                                    fleetNumber, fleetCount, describe(rated.fleet(),
-                                            fleetsToTry.versionName(rated.fleet())),
-                                    rated.score().describe()));
+                            progress.printAbove(() -> {
+                                LOG.info("Fleet {}/{} - {} - {}", fleetNumber, fleetCount,
+                                        describe(rated.fleet(),
+                                                fleetsToTry.versionName(rated.fleet())),
+                                        rated.score().describe());
+                                // Its own line: it explains the score, it is not part of it.
+                                LOG.info("Fleet {}/{} - swarm behaviour - {}", fleetNumber,
+                                        fleetCount, rated.swarmBehaviour().describe());
+                            });
                         }
                     });
         } finally {

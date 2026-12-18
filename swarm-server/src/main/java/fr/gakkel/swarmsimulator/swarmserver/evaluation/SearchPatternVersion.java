@@ -1,9 +1,12 @@
 package fr.gakkel.swarmsimulator.swarmserver.evaluation;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneGroup;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -23,6 +26,9 @@ public sealed interface SearchPatternVersion {
 
     /** The same version with no name, to compare the settings alone. */
     SearchPatternVersion withoutName();
+
+    /** The settings of this version for a fleet of {@code groups}. */
+    SearchPatternSettings fittedTo(List<DroneGroup> groups);
 
     /** True when both versions try the same settings, whatever their names. */
     default boolean sameSettings(SearchPatternVersion other) {
@@ -45,6 +51,11 @@ public sealed interface SearchPatternVersion {
         public SearchPatternVersion withoutName() {
             return new Boids(Optional.empty(), boids);
         }
+
+        @Override
+        public SearchPatternSettings fittedTo(List<DroneGroup> groups) {
+            return new SearchPatternSettings.Boids(boids);
+        }
     }
 
     /**
@@ -64,6 +75,12 @@ public sealed interface SearchPatternVersion {
         @Override
         public SearchPatternVersion withoutName() {
             return new Lawnmower(Optional.empty(), lineSpacing);
+        }
+
+        @Override
+        public SearchPatternSettings fittedTo(List<DroneGroup> groups) {
+            return lineSpacing.map(SearchPatternSettings.Lawnmower::new)
+                    .orElseGet(() -> SearchPatternSettings.Lawnmower.fittedTo(groups));
         }
     }
 
@@ -85,6 +102,14 @@ public sealed interface SearchPatternVersion {
         public SearchPatternVersion withoutName() {
             return new SpreadLawnmower(Optional.empty(), lineSpacing);
         }
+
+        @Override
+        public SearchPatternSettings fittedTo(List<DroneGroup> groups) {
+            return lineSpacing
+                    .map(spacing -> new SearchPatternSettings.SpreadLawnmower(spacing,
+                            SearchPatternSettings.SpreadLawnmower.DEFAULT_SILENCE))
+                    .orElseGet(() -> SearchPatternSettings.SpreadLawnmower.fittedTo(groups));
+        }
     }
 
     /**
@@ -103,6 +128,11 @@ public sealed interface SearchPatternVersion {
         @Override
         public SearchPatternVersion withoutName() {
             return new AntColony(Optional.empty(), markHalfLife);
+        }
+
+        @Override
+        public SearchPatternSettings fittedTo(List<DroneGroup> groups) {
+            return SearchPatternSettings.AntColony.fittedTo(groups).withMarkHalfLife(markHalfLife);
         }
     }
 
@@ -130,6 +160,12 @@ public sealed interface SearchPatternVersion {
         @Override
         public SearchPatternVersion withoutName() {
             return new AntColonyBoids(Optional.empty(), boids, markWeight, markHalfLife);
+        }
+
+        @Override
+        public SearchPatternSettings fittedTo(List<DroneGroup> groups) {
+            return SearchPatternSettings.AntColonyBoids.fittedTo(boids, markWeight, groups)
+                    .withMarkHalfLife(markHalfLife);
         }
     }
 

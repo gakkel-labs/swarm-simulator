@@ -2,17 +2,17 @@ package fr.gakkel.swarmsimulator.swarmserver.config;
 
 import fr.gakkel.swarmsimulator.swarmserver.config.Settings.RequestedDrones;
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
-import fr.gakkel.swarmsimulator.swarmserver.domain.CoverageGoals;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneGroup;
-import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
-import fr.gakkel.swarmsimulator.swarmserver.domain.SeabedCoverage;
-import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,13 +25,11 @@ import java.util.Properties;
  * The settings of a scoring: the mission, the fleet configuration scored and how many
  * simulations to run. Read only when a scoring is launched, never at the start of the server.
  *
- * <p>The search area, the seabed depth, the drop point, the limit time, the drone carrier and
- * the fleet have <strong>no default</strong>: a score computed on values nobody chose would
- * mislead the operator (#177, ADR-0014). A missing key stops the scoring with a message that
- * names it. The seed, the loss risk and the Boids weights use the same keys as the server. The
- * coverage threshold has the default value of the problem sheet, 95 % (#133), and the stop
- * coverage the one of ADR-0015, 99 % (#217). The share of no-wreck scenarios is 20 % by default
- * (#82), and the search pattern is Boids (#156).
+ * <p>The mission comes only from the mission file given with {@code SWARM_MISSION_FILE}
+ * (ADR-0022, {@link JsonMissionFile}). The mission file, the drone carrier and the fleet have
+ * <strong>no default</strong>: a score computed on values nobody chose would mislead the operator
+ * (#177, ADR-0014). A missing key stops the scoring with a message that names it. The seed and the
+ * Boids weights use the same keys as the server. The search pattern is Boids by default (#156).
  *
  * @param droneCarrierModel    the drone carrier of the fleet, by its name in the drone catalog
  * @param boids                the weights and radii of Boids, read even for another pattern
@@ -58,9 +56,27 @@ public record ScoringSettings(
     /** How many simulations a scoring runs when none is set (the milestone of Step 2). */
     public static final int DEFAULT_SIMULATION_COUNT = 300;
 
-    private static final double SECONDS_PER_HOUR = 3600.0;
-    private static final double MAX_LIMIT_TIME_HOURS = 365 * 24.0;
     private static final double MIN_LINE_SPACING_METERS = 1.0;
+
+    // The keys of the mission before ADR-0022, and the field of the mission file for each.
+    private static final List<String[]> OLD_MISSION_KEYS = List.of(
+            new String[] {"SWARM_SCORING_SEARCH_AREA_WIDTH", "swarm.scoring.search-area.width",
+                "searchArea.widthMeters"},
+            new String[] {"SWARM_SCORING_SEARCH_AREA_LENGTH", "swarm.scoring.search-area.length",
+                "searchArea.lengthMeters"},
+            new String[] {"SWARM_SCORING_SEABED_DEPTH", "swarm.scoring.seabed.depth",
+                "seabedDepthMeters"},
+            new String[] {"SWARM_SCORING_DROP_POINT", "swarm.scoring.drop-point", "dropPoint"},
+            new String[] {"SWARM_SCORING_LIMIT_TIME_HOURS", "swarm.scoring.limit-time-hours",
+                "limitTimeHours"},
+            new String[] {"SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT",
+                "swarm.scoring.coverage-threshold-percent", "coverageThresholdPercent"},
+            new String[] {"SWARM_SCORING_STOP_COVERAGE_PERCENT",
+                "swarm.scoring.stop-coverage-percent", "stopCoveragePercent"},
+            new String[] {"SWARM_SCORING_NO_WRECK_SHARE_PERCENT",
+                "swarm.scoring.no-wreck-share-percent", "noWreckSharePercent"});
+
+    private static final Logger LOG = LoggerFactory.getLogger(ScoringSettings.class);
 
     public ScoringSettings {
         Objects.requireNonNull(mission, "mission");
@@ -86,6 +102,8 @@ public record ScoringSettings(
     }
 
     static ScoringSettings load(Map<String, String> env, Properties props) {
+        // A typo in a key would give a score on a value nobody chose: said before any simulation.
+        KnownSettingKeys.unknownKeys(env, props).forEach(LOG::warn);
         Mission mission = readMission(env, props);
         String droneCarrier = readDroneCarrierModel(env, props);
         List<RequestedDrones> fleet = Settings.parseFleet(
@@ -104,22 +122,38 @@ public record ScoringSettings(
                 Settings.resolveSeed(env, props));
     }
 
-    /** The mission of a scoring, also the mission of the optimizer (#83). */
+    /**
+     * The mission of a scoring, also the mission of the optimizer (#83): read only from the mission
+     * file (ADR-0022), fully checked before any simulation (#161).
+     *
+     * @throws InvalidInputException with every error of the mission file
+     * @throws IllegalArgumentException when no mission file is given, or a key of the mission is
+     *         still set in the environment or in {@code application.properties}
+     */
     static Mission readMission(Map<String, String> env, Properties props) {
-        SearchArea searchArea = new SearchArea(
-                requiredDouble(env, props, "SWARM_SCORING_SEARCH_AREA_WIDTH",
-                        "swarm.scoring.search-area.width"),
-                requiredDouble(env, props, "SWARM_SCORING_SEARCH_AREA_LENGTH",
-                        "swarm.scoring.search-area.length"));
-        requireComputableCoverage(searchArea);
-        double seabedDepth = requiredDouble(env, props, "SWARM_SCORING_SEABED_DEPTH",
-                "swarm.scoring.seabed.depth");
-        return new Mission(searchArea, seabedDepth,
-                Settings.resolveLossRisk(env, props),
-                Optional.of(readDropPoint(env, props, searchArea)),
-                Optional.of(readLimitTime(env, props)),
-                readCoverageGoals(env, props),
-                readNoWreckShare(env, props));
+        refuseOldMissionKeys(env, props);
+        Settings.raw(env, props, "SWARM_LOSS_RISK_LEVEL", "swarm.loss-risk.level").ifPresent(
+                level -> LOG.warn("SWARM_LOSS_RISK_LEVEL / swarm.loss-risk.level is for the live"
+                        + " demo only: the loss risk of a scoring is the field 'lossRisk' of the"
+                        + " mission file"));
+        String path = Settings.raw(env, props, "SWARM_MISSION_FILE", "swarm.mission-file")
+                .orElseThrow(() -> new IllegalArgumentException("a scoring needs a mission file:"
+                        + " set SWARM_MISSION_FILE (or swarm.mission-file in"
+                        + " application.properties) to its path, for example"
+                        + " examples/mission.json"));
+        return JsonMissionFile.read(Path.of(path.trim()));
+    }
+
+    // A key of the mission left in the environment must not be ignored without a word: the
+    // operator would think the scoring used it.
+    private static void refuseOldMissionKeys(Map<String, String> env, Properties props) {
+        for (String[] keys : OLD_MISSION_KEYS) {
+            if (Settings.raw(env, props, keys[0], keys[1]).isPresent()) {
+                throw new IllegalArgumentException(keys[0] + " / " + keys[1] + " was moved to"
+                        + " the mission file (ADR-0022): remove it and set the field '" + keys[2]
+                        + "' of the file given with SWARM_MISSION_FILE");
+            }
+        }
     }
 
     static String readDroneCarrierModel(Map<String, String> env, Properties props) {
@@ -230,12 +264,6 @@ public record ScoringSettings(
                         + " in application.properties): there is no default value"));
     }
 
-    private static double requiredDouble(Map<String, String> env, Properties props, String envKey,
-                                         String propKey) {
-        required(env, props, envKey, propKey);
-        return Settings.doubleValue(env, props, envKey, propKey, Double.NaN);
-    }
-
     private static SearchPatternName readSearchPattern(Map<String, String> env,
                                                        Properties props) {
         String envKey = "SWARM_SCORING_SEARCH_PATTERN";
@@ -301,108 +329,4 @@ public record ScoringSettings(
         }
     }
 
-    // Checked here, not only in the mission, so the message names the key to fix.
-    private static DropPoint readDropPoint(Map<String, String> env, Properties props,
-                                           SearchArea searchArea) {
-        String key = "SWARM_SCORING_DROP_POINT / swarm.scoring.drop-point";
-        String value = required(env, props, "SWARM_SCORING_DROP_POINT",
-                "swarm.scoring.drop-point");
-        double[] eastNorth = parseEastNorth(value, key);
-        DropPoint dropPoint = new DropPoint(eastNorth[0], eastNorth[1]);
-        if (!dropPoint.isIn(searchArea)) {
-            throw new IllegalArgumentException(key + "='" + value + "': drop point " + dropPoint
-                    + " is outside the search area " + searchArea);
-        }
-        return dropPoint;
-    }
-
-    // From 1 s to one year: under 1 s it would round to 0, a larger value is surely a typing
-    // mistake and could overflow the durations. Whole seconds are enough for a limit of hours.
-    private static Duration readLimitTime(Map<String, String> env, Properties props) {
-        String envKey = "SWARM_SCORING_LIMIT_TIME_HOURS";
-        String propKey = "swarm.scoring.limit-time-hours";
-        String value = required(env, props, envKey, propKey);
-        double hours = Settings.doubleValue(env, props, envKey, propKey, Double.NaN);
-        // "!(x >= 1)" also refuses NaN, which fails every comparison.
-        if (!(hours * SECONDS_PER_HOUR >= 1) || hours > MAX_LIMIT_TIME_HOURS) {
-            throw new IllegalArgumentException(envKey + " / " + propKey + "='" + value.trim()
-                    + "' must be from 1 s to " + (int) MAX_LIMIT_TIME_HOURS + " h (one year)");
-        }
-        return Duration.ofSeconds(Math.round(hours * SECONDS_PER_HOUR));
-    }
-
-    // Checked here, not only when a simulation starts, so the message names the keys to fix.
-    private static void requireComputableCoverage(SearchArea searchArea) {
-        try {
-            SeabedCoverage.requireComputable(searchArea);
-        } catch (IllegalArgumentException exception) {
-            throw new IllegalArgumentException("SWARM_SCORING_SEARCH_AREA_WIDTH / "
-                    + "SWARM_SCORING_SEARCH_AREA_LENGTH: " + exception.getMessage(), exception);
-        }
-    }
-
-    // Checked here, not only in the mission, so the message names the keys to fix.
-    private static CoverageGoals readCoverageGoals(Map<String, String> env, Properties props) {
-        double thresholdPercent = readPercent(env, props,
-                "SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT",
-                "swarm.scoring.coverage-threshold-percent",
-                CoverageGoals.DEFAULT.thresholdPercent());
-        double stopPercent = readPercent(env, props, "SWARM_SCORING_STOP_COVERAGE_PERCENT",
-                "swarm.scoring.stop-coverage-percent", CoverageGoals.DEFAULT.stopPercent());
-        try {
-            return new CoverageGoals(thresholdPercent, stopPercent);
-        } catch (IllegalArgumentException exception) {
-            throw new IllegalArgumentException("SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT / "
-                    + "swarm.scoring.coverage-threshold-percent and "
-                    + "SWARM_SCORING_STOP_COVERAGE_PERCENT / swarm.scoring.stop-coverage-percent: "
-                    + exception.getMessage(), exception);
-        }
-    }
-
-    // Not read with readPercent: 0 is allowed (no doubt at all), 100 is not (no wreck to find).
-    private static double readNoWreckShare(Map<String, String> env, Properties props) {
-        String envKey = "SWARM_SCORING_NO_WRECK_SHARE_PERCENT";
-        String propKey = "swarm.scoring.no-wreck-share-percent";
-        double percent = Settings.doubleValue(env, props, envKey, propKey,
-                Mission.DEFAULT_NO_WRECK_SHARE_PERCENT);
-        // "!(x >= 0)" also refuses NaN, which fails every comparison.
-        if (!(percent >= 0) || percent >= 100) {
-            throw new IllegalArgumentException(envKey + " / " + propKey + "='"
-                    + Settings.raw(env, props, envKey, propKey).orElse("")
-                    + "' must be from 0 to less than 100");
-        }
-        return percent;
-    }
-
-    private static double readPercent(Map<String, String> env, Properties props, String envKey,
-                                      String propKey, double defaultPercent) {
-        double percent = Settings.doubleValue(env, props, envKey, propKey, defaultPercent);
-        // "!(x > 0)" also refuses NaN, which fails every comparison.
-        if (!(percent > 0) || percent > 100) {
-            throw new IllegalArgumentException(envKey + " / " + propKey + "='"
-                    + Settings.raw(env, props, envKey, propKey).orElse("")
-                    + "' must be above 0 and up to 100");
-        }
-        return percent;
-    }
-
-    /**
-     * Reads {@code east,north} in metres from the south-west corner; {@code key} names the
-     * setting in the error.
-     */
-    private static double[] parseEastNorth(String value, String key) {
-        String[] eastAndNorth = value.split(",");
-        String format = key + "='" + value + "' must be east,north in metres";
-        if (eastAndNorth.length != 2) {
-            throw new IllegalArgumentException(format);
-        }
-        try {
-            return new double[] {
-                Double.parseDouble(eastAndNorth[0].trim()),
-                Double.parseDouble(eastAndNorth[1].trim())
-            };
-        } catch (NumberFormatException exception) {
-            throw new IllegalArgumentException(format, exception);
-        }
-    }
 }

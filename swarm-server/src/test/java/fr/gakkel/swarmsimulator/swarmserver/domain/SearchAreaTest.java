@@ -61,4 +61,28 @@ class SearchAreaTest {
                     .hasMessageContaining("length");
         }
     }
+
+    /** The rule of one size, also used to name the field of the mission file in error (#161). */
+    @Nested
+    class SizeProblem {
+
+        @Test
+        void positiveSize_hasNoProblem() {
+            assertThat(SearchArea.sizeProblem(7000)).isEmpty();
+        }
+
+        @Test
+        void negativeSize_givesTheValueAndWhatIsExpected() {
+            assertThat(SearchArea.sizeProblem(-7000))
+                    .contains("-7000 is not valid, expected a length in metres above 0");
+        }
+
+        @Test
+        void constructor_twoBadSizes_namesBothInOneError() {
+            assertThatThrownBy(() -> new SearchArea(0, -5))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("width 0 is not valid")
+                    .hasMessageContaining("length -5 is not valid");
+        }
+    }
 }

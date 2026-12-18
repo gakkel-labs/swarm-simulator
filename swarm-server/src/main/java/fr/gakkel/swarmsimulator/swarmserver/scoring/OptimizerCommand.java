@@ -1,6 +1,5 @@
 package fr.gakkel.swarmsimulator.swarmserver.scoring;
 
-import fr.gakkel.swarmsimulator.swarmserver.config.JsonDroneCatalogRepository;
 import fr.gakkel.swarmsimulator.swarmserver.config.OptimizerSettings;
 import fr.gakkel.swarmsimulator.swarmserver.config.SearchPatternName;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
@@ -36,14 +35,26 @@ public final class OptimizerCommand {
 
     private OptimizerCommand() {}
 
+    /** What the optimizer checks and builds before its first simulation. */
+    private record Prepared(OptimizerSettings settings, FleetsToTry fleetsToTry, int fleetCount) {}
+
     public static void main(String[] args) {
-        OptimizerSettings settings = OptimizerSettings.load();
-        DroneCatalog catalog =
-                JsonDroneCatalogRepository.fromLocation(settings.droneCatalogLocation()).load();
-        FleetsToTry fleetsToTry = new CatalogFleets(catalog,
-                catalog.droneCarrier(settings.droneCarrierModel()), settings.droneCounts(),
-                searchPatternsToTry(settings));
-        int fleetCount = fleetsToTry.fleets().size();
+        // Every input is checked before the first simulation: a wrong one stops here (#161).
+        Optional<Prepared> prepared = CommandStart.prepare(() -> {
+            OptimizerSettings settings = OptimizerSettings.load();
+            DroneCatalog catalog = CommandStart.loadCatalog(settings.droneCatalogLocation());
+            FleetsToTry fleets = new CatalogFleets(catalog,
+                    catalog.droneCarrier(settings.droneCarrierModel()), settings.droneCounts(),
+                    searchPatternsToTry(settings));
+            return new Prepared(settings, fleets, fleets.fleets().size());
+        }, System.err);
+        if (prepared.isEmpty()) {
+            System.exit(CommandStart.INVALID_INPUT_EXIT_CODE);
+            return;
+        }
+        OptimizerSettings settings = prepared.get().settings();
+        FleetsToTry fleetsToTry = prepared.get().fleetsToTry();
+        int fleetCount = prepared.get().fleetCount();
         ScenarioSet scenarioSet = ScenarioSet.draw(settings.mission(),
                 settings.simulationCount(), settings.seed());
         int threadCount = ParallelScoring.defaultThreadCount();

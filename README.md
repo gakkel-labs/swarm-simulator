@@ -231,6 +231,9 @@ message catalogue).
 - [ADR-0019](docs/adr/0019-spread-lawnmower-and-drone-messages.md) — **Spread the lawnmower strips
   from short messages between drones**: each drone tells the middle of its strip, and keeps away
   from its neighbours still there; a silent drone is forgotten after 30 min (proposed).
+- [ADR-0022](docs/adr/0022-mission-file-and-evaluation-plan.md) — **Split the mission, the
+  evaluation plan and the server settings**: the mission in a JSON file fully checked before any
+  simulation, the fleets to try in an evaluation plan (#239), one source for each value (proposed).
 
 ### Configuration
 
@@ -256,7 +259,7 @@ SWARM_SEED=12345 SWARM_AGENT_COUNT=40 mvn -pl swarm-server exec:java -Dexec.main
 | `SWARM_PREDATOR_SPEED` | `swarm.predator.speed` | `3.0` | Predator speed (m/s), slower than the drones |
 | `SWARM_PREDATOR_EAT_RADIUS` | `swarm.predator.eat-radius` | `1.5` | Distance at which the predator catches a drone (m) |
 | `SWARM_PREDATOR_ENABLED` | `swarm.predator.enabled` | `true` | Shows the predator of the live demo (`false` to hide it) |
-| `SWARM_LOSS_RISK_LEVEL` | `swarm.loss-risk.level` | `none` | [Loss risk](docs/loss-risk-research.md): `none`, `low`, `medium`, `high`, `extreme` (0%, 0.2%, 2%, 5%, 15% per 24 h of diving). A lost drone does not come back |
+| `SWARM_LOSS_RISK_LEVEL` | `swarm.loss-risk.level` | `none` | [Loss risk](docs/loss-risk-research.md): `none`, `low`, `medium`, `high`, `extreme` (0%, 0.2%, 2%, 5%, 15% per 24 h of diving). A lost drone does not come back. Live demo only: a scoring reads `lossRisk` in the mission file |
 | `SWARM_BOIDS_*` | `swarm.boids.*` | (per rule) | Boids weights and radii |
 | `SWARM_DIAG_*` | `swarm.diag.*` | (per threshold) | Diagnostics thresholds |
 
@@ -264,7 +267,8 @@ The full list, with defaults, is commented in
 [`swarm-server/src/main/resources/application.properties`](swarm-server/src/main/resources/application.properties).
 
 The old `SWARM_WORLD_*` / `swarm.world.*` keys were renamed: using one stops the start and gives
-the new name.
+the new name. An unknown `swarm.*` key or `SWARM_*` variable gives a warning at the start of the
+live demo, the scoring and the optimizer, with the closest known key when it looks like a typo.
 
 ### Scoring a fleet configuration
 
@@ -277,30 +281,67 @@ Each simulation has a **profile**: `demo` for the live demo (1/30 s steps, real 
 ([ADR-0011](docs/adr/0011-model-assumptions-and-scale.md)).
 
 ```bash
-SWARM_SCORING_SEARCH_AREA_WIDTH=7000 SWARM_SCORING_SEARCH_AREA_LENGTH=7000 SWARM_SCORING_SEABED_DEPTH=1000 SWARM_SCORING_DROP_POINT=3500,3500 SWARM_SCORING_LIMIT_TIME_HOURS=12 SWARM_SCORING_DRONE_CARRIER=swarm-carrier SWARM_SCORING_FLEET=side-scan-drone:10 mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.ScoringCommand"
+SWARM_MISSION_FILE=examples/mission.json SWARM_SCORING_DRONE_CARRIER=swarm-carrier SWARM_SCORING_FLEET=side-scan-drone:10 mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.ScoringCommand"
 ```
 
-The search area, the seabed depth, the drop point, the limit time, the drone carrier and the fleet
-have **no default value**: a score computed on values nobody chose would mislead. A missing one
-stops the scoring and names the key.
+**The mission file.** The mission (the problem to solve) is in a JSON file, apart from the fleet
+to score and from the settings of the server
+([ADR-0022](docs/adr/0022-mission-file-and-evaluation-plan.md)). The same file serves the scoring
+and the optimizer. Copy [`examples/mission.json`](examples/mission.json) and change its values:
+
+```json
+{
+  "searchArea": { "widthMeters": 7000, "lengthMeters": 7000 },
+  "seabedDepthMeters": 1000,
+  "dropPoint": { "eastMeters": 3500, "northMeters": 3500 },
+  "limitTimeHours": 12,
+  "lossRisk": "none",
+  "coverageThresholdPercent": 95,
+  "stopCoveragePercent": 99,
+  "noWreckSharePercent": 20
+}
+```
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `searchArea.widthMeters` | **required** | Size of the search area towards the East (m), above 0 |
+| `searchArea.lengthMeters` | **required** | Size of the search area towards the North (m), above 0; at most 10,000 km² in all |
+| `seabedDepthMeters` | **required** | Depth of the flat seabed (m), above 0 |
+| `dropPoint.eastMeters`, `dropPoint.northMeters` | **required** | Where the drone carrier drops the swarm, in metres from the south-west corner, inside the search area |
+| `limitTimeHours` | **required** | How long the whole mission may last, from the first launch to the last recovery (h), from 1 s to one year |
+| `lossRisk` | `none` | The risk of losing a drone: `none`, `low`, `medium`, `high` or `extreme` ([ADR-0012](docs/adr/0012-loss-risk-replaces-the-predator.md)) |
+| `coverageThresholdPercent` | `95` | The share of the search area to cover before saying that the wreck is not there (above 0, up to 100; above 99, also set the stop coverage) |
+| `stopCoveragePercent` | `99` | The coverage where the search stops, from the coverage threshold up to 100 |
+| `noWreckSharePercent` | `20` | The share of the scenarios with no wreck in the search area, from 0 to less than 100: how much you doubt that the wreck is there |
+
+The required fields have **no default value**: a score computed on values nobody chose would
+mislead. A missing optional field takes its default, written in the logs. The whole file is
+checked **before any simulation**: if it is wrong, nothing runs, the command ends with exit code 2
+and lists **every** error at once, each with the field, the wrong value and what is expected:
+
+```
+Nothing was simulated: examples/mission.json has 2 errors:
+  - coverageThresholdPercent: 950 is not valid, expected a percentage above 0 and up to 100
+  - limitTimeHour: is not a field of the mission file, did you mean limitTimeHours?
+```
+
+An unknown field (a typo) is refused too. The old mission keys (`SWARM_SCORING_SEARCH_AREA_WIDTH`,
+`swarm.scoring.limit-time-hours`…) are refused with the field that replaces them.
+
+**The fleet and the scoring.** These keys stay environment variables or properties until the
+evaluation plan file (#239). The drone carrier and the fleet have no default value either.
 
 | Variable | Property | Default | Meaning |
 |----------|----------|---------|---------|
-| `SWARM_SCORING_SEARCH_AREA_WIDTH` | `swarm.scoring.search-area.width` | **required** | Size of the search area towards the East (m) |
-| `SWARM_SCORING_SEARCH_AREA_LENGTH` | `swarm.scoring.search-area.length` | **required** | Size of the search area towards the North (m) |
-| `SWARM_SCORING_SEABED_DEPTH` | `swarm.scoring.seabed.depth` | **required** | Depth of the flat seabed (m) |
-| `SWARM_SCORING_DROP_POINT` | `swarm.scoring.drop-point` | **required** | Where the drone carrier drops the swarm: `east,north` in metres from the south-west corner, inside the search area |
-| `SWARM_SCORING_LIMIT_TIME_HOURS` | `swarm.scoring.limit-time-hours` | **required** | How long the whole mission may last, from the first launch to the last recovery (h) |
+| `SWARM_MISSION_FILE` | `swarm.mission-file` | **required** | The path of the mission file |
 | `SWARM_SCORING_DRONE_CARRIER` | `swarm.scoring.drone-carrier` | **required** | The drone carrier of the fleet, by its name in the drone catalog, for example `swarm-carrier` |
 | `SWARM_SCORING_FLEET` | `swarm.scoring.fleet` | **required** | Drone models and counts, for example `side-scan-drone:10`; the drone carrier must hold them all |
 | `SWARM_SCORING_SEARCH_PATTERN` | `swarm.scoring.search-pattern` | `boids` | How the drones search: `boids`, `lawnmower` (parallel lines, [ADR-0017](docs/adr/0017-lawnmower-lines-in-pairs.md)), `lawnmower-spread` (the same lines, strips that spread out when a drone is gone, [ADR-0019](docs/adr/0019-spread-lawnmower-and-drone-messages.md)) `ant-colony` (each drone avoids the places it believes searched, [ADR-0020](docs/adr/0020-ant-colony-one-map-per-drone.md)) or `ant-colony-boids` (the drones flock with Boids and the marks of the ant colony push them towards the places not searched, [ADR-0021](docs/adr/0021-ant-colony-boids-marks-as-a-force.md)) |
 | `SWARM_SCORING_LAWNMOWER_LINE_SPACING` | `swarm.scoring.lawnmower.line-spacing` | from the search sensors | Both lawnmowers only: the distances between the lines (m), `within a pair,between two pairs`, for example `35,85`; one distance gives regular lines |
-| `SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT` | `swarm.scoring.coverage-threshold-percent` | `95` | The share of the search area to cover before saying that the wreck is not there (above 0, up to 100; above 99, also set the stop coverage) |
-| `SWARM_SCORING_STOP_COVERAGE_PERCENT` | `swarm.scoring.stop-coverage-percent` | `99` | The coverage where the search stops; from the coverage threshold up to 100, an error below it |
-| `SWARM_SCORING_NO_WRECK_SHARE_PERCENT` | `swarm.scoring.no-wreck-share-percent` | `20` | The share of the scenarios with no wreck in the search area, from 0 to less than 100: how much you doubt that the wreck is there |
 | `SWARM_SCORING_SIMULATION_COUNT` | `swarm.scoring.simulation-count` | `300` | Number of simulations, one for each scenario; more simulations give a narrower margin of error |
 
-The seed, the loss risk and the Boids weights are the same keys as for the live demo. In each
+The seed and the Boids weights are the same keys as for the live demo; the loss risk of the
+live demo (`SWARM_LOSS_RISK_LEVEL`) is not read, it is in the mission file. In each
 simulation the drone carrier launches the drones one by one at the drop point; they dive, search,
 come back up in time to keep their energy reserve and to be recovered before the limit time
 ([ADR-0014](docs/adr/0014-drop-dive-ascent-and-recovery.md)). A simulation ends when the wreck is
@@ -329,15 +370,16 @@ mission success probability 34.3 % (103/300 scenarios, margin of error: 29.2 to 
 ### Finding the best fleet (optimizer)
 
 The **optimizer** tries many fleets on the same mission and proposes three of them
-([ADR-0018](docs/adr/0018-fleet-optimizer-first-version.md)). It takes the keys of a scoring,
-without `SWARM_SCORING_FLEET`: it builds the fleets itself from the drone catalog. Each fleet has
+([ADR-0018](docs/adr/0018-fleet-optimizer-first-version.md)). It reads the same mission file and
+the keys of a scoring, without `SWARM_SCORING_FLEET`: it builds the fleets itself from the drone
+catalog. Each fleet has
 one drone model (the demo-only models are left out), one of the drone counts below (never more
 than the drone carrier takes) and one search pattern: Boids, the lawnmower with lines in pairs,
 and, for a side-scan sonar, the lawnmower with regular lines that see the seabed twice (35 m).
 The search patterns and the line spacings to try can be chosen (table below).
 
 ```bash
-SWARM_SCORING_SEARCH_AREA_WIDTH=4000 SWARM_SCORING_SEARCH_AREA_LENGTH=4000 SWARM_SCORING_SEABED_DEPTH=1000 SWARM_SCORING_DROP_POINT=2000,2000 SWARM_SCORING_LIMIT_TIME_HOURS=12 SWARM_SCORING_DRONE_CARRIER=swarm-carrier mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.OptimizerCommand"
+SWARM_MISSION_FILE=examples/mission.json SWARM_SCORING_DRONE_CARRIER=swarm-carrier mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.OptimizerCommand"
 ```
 
 | Variable | Property | Default | Meaning |

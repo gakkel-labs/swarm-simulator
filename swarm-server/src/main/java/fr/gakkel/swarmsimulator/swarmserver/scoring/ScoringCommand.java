@@ -1,6 +1,5 @@
 package fr.gakkel.swarmsimulator.swarmserver.scoring;
 
-import fr.gakkel.swarmsimulator.swarmserver.config.JsonDroneCatalogRepository;
 import fr.gakkel.swarmsimulator.swarmserver.config.ScoringSettings;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
@@ -27,8 +26,10 @@ import java.util.Optional;
  * comes with #175). It draws the common {@link ScenarioSet} of the mission, runs the fleet on it,
  * and logs how the simulations ended and the {@link Score}.
  *
- * <p>The mission comes from {@code SWARM_SCORING_*} settings; there is no default search area,
- * seabed depth or fleet (see {@link ScoringSettings}).
+ * <p>The mission comes from the mission file given with {@code SWARM_MISSION_FILE} (ADR-0022),
+ * the fleet from the {@code SWARM_SCORING_*} settings; neither has a default (see
+ * {@link ScoringSettings}). A wrong input stops the command before any simulation, with exit
+ * code 2.
  */
 public final class ScoringCommand {
 
@@ -36,11 +37,22 @@ public final class ScoringCommand {
 
     private ScoringCommand() {}
 
+    /** What the scoring checks and builds before its first simulation. */
+    private record Prepared(ScoringSettings settings, FleetConfiguration fleet) {}
+
     public static void main(String[] args) {
-        ScoringSettings settings = ScoringSettings.load();
-        DroneCatalog catalog =
-                JsonDroneCatalogRepository.fromLocation(settings.droneCatalogLocation()).load();
-        FleetConfiguration fleet = settings.fleetConfiguration(catalog);
+        // Every input is checked before the first simulation: a wrong one stops here (#161).
+        Optional<Prepared> prepared = CommandStart.prepare(() -> {
+            ScoringSettings settings = ScoringSettings.load();
+            DroneCatalog catalog = CommandStart.loadCatalog(settings.droneCatalogLocation());
+            return new Prepared(settings, settings.fleetConfiguration(catalog));
+        }, System.err);
+        if (prepared.isEmpty()) {
+            System.exit(CommandStart.INVALID_INPUT_EXIT_CODE);
+            return;
+        }
+        ScoringSettings settings = prepared.get().settings();
+        FleetConfiguration fleet = prepared.get().fleet();
         ScenarioSet scenarioSet = ScenarioSet.draw(settings.mission(),
                 settings.simulationCount(), settings.seed());
         Scoring scoring = new Scoring(fleet, settings.mission(), scenarioSet);

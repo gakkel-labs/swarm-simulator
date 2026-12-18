@@ -32,7 +32,8 @@ class CoverageGoalsTest {
         // The search would always stop before the success: a mission with no wreck never succeeds.
         assertThatThrownBy(() -> new CoverageGoals(99.5, 99))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("stop coverage 99.0 % is lower than the coverage threshold 99.5 %");
+                .hasMessage("stop coverage 99 is not valid, expected at least the coverage"
+                        + " threshold 99.5");
     }
 
     @ParameterizedTest
@@ -40,7 +41,7 @@ class CoverageGoalsTest {
     void constructor_thresholdOutOfRange_throwsIllegalArgumentException(double thresholdPercent) {
         assertThatThrownBy(() -> new CoverageGoals(thresholdPercent, 100))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("coverage threshold must be");
+                .hasMessageContaining("coverage threshold");
     }
 
     @ParameterizedTest
@@ -48,6 +49,17 @@ class CoverageGoalsTest {
     void constructor_stopOutOfRange_throwsIllegalArgumentException(double stopPercent) {
         assertThatThrownBy(() -> new CoverageGoals(95, stopPercent))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("stop coverage must be");
+                .hasMessageContaining("stop coverage");
+    }
+
+    @Test
+    void percentProblem_inRange_hasNoProblem() {
+        assertThat(CoverageGoals.percentProblem(95)).isEmpty();
+    }
+
+    @Test
+    void percentProblem_typingMistake_givesTheValueAndWhatIsExpected() {
+        assertThat(CoverageGoals.percentProblem(950))
+                .contains("950 is not valid, expected a percentage above 0 and up to 100");
     }
 }

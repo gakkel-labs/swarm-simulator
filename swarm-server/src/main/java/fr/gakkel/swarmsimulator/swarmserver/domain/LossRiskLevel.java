@@ -58,10 +58,14 @@ public enum LossRiskLevel {
                 return level;
             }
         }
-        String allowedValues = Arrays.stream(values())
+        throw new IllegalArgumentException("loss risk level '" + value
+                + "' is unknown; expected one of: " + settingNames());
+    }
+
+    /** The levels as the operator writes them: "none, low, medium, high, extreme". */
+    public static String settingNames() {
+        return Arrays.stream(values())
                 .map(level -> level.name().toLowerCase(Locale.ROOT))
                 .collect(Collectors.joining(", "));
-        throw new IllegalArgumentException("loss risk level '" + value
-                + "' is unknown; expected one of: " + allowedValues);
     }
 }

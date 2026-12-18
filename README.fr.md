@@ -236,6 +236,10 @@ threads, catalogue des messages).
 - [ADR-0019](docs/adr/0019-spread-lawnmower-and-drone-messages.fr.md) : **Répartir les bandes de la
   tondeuse grâce à de courts messages entre drones** : chaque drone annonce le milieu de sa bande
   et s'écarte de ses voisins encore là ; un drone silencieux est oublié après 30 min (proposée).
+- [ADR-0022](docs/adr/0022-mission-file-and-evaluation-plan.fr.md) : **Séparer la mission, le plan
+  d'évaluation et les réglages du serveur** : la mission dans un fichier JSON vérifié en entier
+  avant toute simulation, les flottes à essayer dans un plan d'évaluation (#239), une seule source
+  pour chaque valeur (proposée).
 
 ### Configuration
 
@@ -261,7 +265,7 @@ SWARM_SEED=12345 SWARM_AGENT_COUNT=40 mvn -pl swarm-server exec:java -Dexec.main
 | `SWARM_PREDATOR_SPEED` | `swarm.predator.speed` | `3.0` | Vitesse du prédateur (m/s), plus lent que les drones |
 | `SWARM_PREDATOR_EAT_RADIUS` | `swarm.predator.eat-radius` | `1.5` | Distance à laquelle le prédateur attrape un drone (m) |
 | `SWARM_PREDATOR_ENABLED` | `swarm.predator.enabled` | `true` | Affiche le prédateur de la démo en direct (`false` pour le cacher) |
-| `SWARM_LOSS_RISK_LEVEL` | `swarm.loss-risk.level` | `none` | [Risque de perte](docs/loss-risk-research.fr.md) : `none`, `low`, `medium`, `high`, `extreme` (0 %, 0,2 %, 2 %, 5 %, 15 % pour 24 h de plongée). Un drone perdu ne revient pas |
+| `SWARM_LOSS_RISK_LEVEL` | `swarm.loss-risk.level` | `none` | [Risque de perte](docs/loss-risk-research.fr.md) : `none`, `low`, `medium`, `high`, `extreme` (0 %, 0,2 %, 2 %, 5 %, 15 % pour 24 h de plongée). Un drone perdu ne revient pas. Démo en direct seulement : un scoring lit `lossRisk` dans le fichier de mission |
 | `SWARM_BOIDS_*` | `swarm.boids.*` | (par règle) | Poids et rayons des règles Boids |
 | `SWARM_DIAG_*` | `swarm.diag.*` | (par seuil) | Seuils des diagnostics |
 
@@ -269,7 +273,9 @@ La liste complète, avec les valeurs par défaut, est commentée dans
 [`swarm-server/src/main/resources/application.properties`](swarm-server/src/main/resources/application.properties).
 
 Les anciennes clés `SWARM_WORLD_*` / `swarm.world.*` ont été renommées : si l'une d'elles est
-encore là, le serveur refuse de démarrer et donne le nouveau nom.
+encore là, le serveur refuse de démarrer et donne le nouveau nom. Une clé `swarm.*` ou une
+variable `SWARM_*` inconnue donne un avertissement au démarrage de la démo, du scoring et de
+l'optimiseur, avec la clé connue la plus proche quand cela ressemble à une faute de frappe.
 
 ### Noter une configuration de flotte (scoring)
 
@@ -283,30 +289,71 @@ et ses règles sont les mêmes dans les deux cas
 ([ADR-0011](docs/adr/0011-model-assumptions-and-scale.fr.md)).
 
 ```bash
-SWARM_SCORING_SEARCH_AREA_WIDTH=7000 SWARM_SCORING_SEARCH_AREA_LENGTH=7000 SWARM_SCORING_SEABED_DEPTH=1000 SWARM_SCORING_DROP_POINT=3500,3500 SWARM_SCORING_LIMIT_TIME_HOURS=12 SWARM_SCORING_DRONE_CARRIER=swarm-carrier SWARM_SCORING_FLEET=side-scan-drone:10 mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.ScoringCommand"
+SWARM_MISSION_FILE=examples/mission.json SWARM_SCORING_DRONE_CARRIER=swarm-carrier SWARM_SCORING_FLEET=side-scan-drone:10 mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.ScoringCommand"
 ```
 
-La zone de recherche, la profondeur du fond, le point de dépôt, le temps limite, le porte-drones
-et la flotte n'ont **pas de valeur par défaut** : un score calculé sur des valeurs que personne
-n'a choisies serait trompeur. S'il en manque une, le scoring s'arrête et donne le nom de la clé.
+**Le fichier de mission.** La mission (le problème à résoudre) est dans un fichier JSON, à part de
+la flotte à noter et des réglages du serveur
+([ADR-0022](docs/adr/0022-mission-file-and-evaluation-plan.fr.md)). Le même fichier sert au
+scoring et à l'optimiseur. Copie [`examples/mission.json`](examples/mission.json) et change ses
+valeurs :
+
+```json
+{
+  "searchArea": { "widthMeters": 7000, "lengthMeters": 7000 },
+  "seabedDepthMeters": 1000,
+  "dropPoint": { "eastMeters": 3500, "northMeters": 3500 },
+  "limitTimeHours": 12,
+  "lossRisk": "none",
+  "coverageThresholdPercent": 95,
+  "stopCoveragePercent": 99,
+  "noWreckSharePercent": 20
+}
+```
+
+| Champ | Défaut | Sens |
+|-------|--------|------|
+| `searchArea.widthMeters` | **obligatoire** | Taille de la zone de recherche vers l'Est (m), au-dessus de 0 |
+| `searchArea.lengthMeters` | **obligatoire** | Taille de la zone de recherche vers le Nord (m), au-dessus de 0 ; 10 000 km² au plus en tout |
+| `seabedDepthMeters` | **obligatoire** | Profondeur du fond plat (m), au-dessus de 0 |
+| `dropPoint.eastMeters`, `dropPoint.northMeters` | **obligatoire** | Où le porte-drones dépose l'essaim, en mètres depuis le coin sud-ouest, dans la zone de recherche |
+| `limitTimeHours` | **obligatoire** | Durée maximale de toute la mission, du premier lancement à la dernière récupération (h), de 1 s à un an |
+| `lossRisk` | `none` | Le risque de perdre un drone : `none`, `low`, `medium`, `high` ou `extreme` ([ADR-0012](docs/adr/0012-loss-risk-replaces-the-predator.fr.md)) |
+| `coverageThresholdPercent` | `95` | Part de la zone de recherche à couvrir avant de dire que l'épave n'y est pas (au-dessus de 0, jusqu'à 100 ; au-dessus de 99, régler aussi la couverture d'arrêt) |
+| `stopCoveragePercent` | `99` | Couverture où la recherche s'arrête, du seuil de couverture jusqu'à 100 |
+| `noWreckSharePercent` | `20` | Part des scénarios sans épave dans la zone de recherche, de 0 à moins de 100 : à quel point tu doutes qu'elle y soit |
+
+Les champs obligatoires n'ont **pas de valeur par défaut** : un score calculé sur des valeurs que
+personne n'a choisies serait trompeur. Un champ facultatif absent prend sa valeur par défaut,
+écrite dans les logs. Tout le fichier est vérifié **avant la moindre simulation** : s'il est faux,
+rien ne tourne, la commande s'arrête avec le code de sortie 2 et liste **toutes** les erreurs
+d'un coup, chacune avec le champ, la valeur fausse et ce qui est attendu :
+
+```
+Nothing was simulated: examples/mission.json has 2 errors:
+  - coverageThresholdPercent: 950 is not valid, expected a percentage above 0 and up to 100
+  - limitTimeHour: is not a field of the mission file, did you mean limitTimeHours?
+```
+
+Un champ inconnu (une faute de frappe) est refusé aussi. Les anciennes clés de mission
+(`SWARM_SCORING_SEARCH_AREA_WIDTH`, `swarm.scoring.limit-time-hours`…) sont refusées, avec le champ
+qui les remplace.
+
+**La flotte et le scoring.** Ces clés restent des variables d'environnement ou des propriétés
+jusqu'au fichier de plan d'évaluation (#239). Le porte-drones et la flotte n'ont pas de valeur par
+défaut non plus.
 
 | Variable | Propriété | Défaut | Sens |
 |----------|-----------|--------|------|
-| `SWARM_SCORING_SEARCH_AREA_WIDTH` | `swarm.scoring.search-area.width` | **obligatoire** | Taille de la zone de recherche vers l'Est (m) |
-| `SWARM_SCORING_SEARCH_AREA_LENGTH` | `swarm.scoring.search-area.length` | **obligatoire** | Taille de la zone de recherche vers le Nord (m) |
-| `SWARM_SCORING_SEABED_DEPTH` | `swarm.scoring.seabed.depth` | **obligatoire** | Profondeur du fond plat (m) |
-| `SWARM_SCORING_DROP_POINT` | `swarm.scoring.drop-point` | **obligatoire** | Où le porte-drones dépose l'essaim : `est,nord` en mètres depuis le coin sud-ouest, dans la zone de recherche |
-| `SWARM_SCORING_LIMIT_TIME_HOURS` | `swarm.scoring.limit-time-hours` | **obligatoire** | Durée maximale de toute la mission, du premier lancement à la dernière récupération (h) |
+| `SWARM_MISSION_FILE` | `swarm.mission-file` | **obligatoire** | Le chemin du fichier de mission |
 | `SWARM_SCORING_DRONE_CARRIER` | `swarm.scoring.drone-carrier` | **obligatoire** | Le porte-drones de la flotte, par son nom dans le catalogue de drones, par exemple `swarm-carrier` |
 | `SWARM_SCORING_FLEET` | `swarm.scoring.fleet` | **obligatoire** | Modèles de drones et nombre de chacun, par exemple `side-scan-drone:10` ; le porte-drones doit tous les contenir |
 | `SWARM_SCORING_SEARCH_PATTERN` | `swarm.scoring.search-pattern` | `boids` | Comment les drones cherchent : `boids`, `lawnmower` (tondeuse, en lignes parallèles, [ADR-0017](docs/adr/0017-lawnmower-lines-in-pairs.fr.md)), `lawnmower-spread` (les mêmes lignes, des bandes qui s'écartent quand un drone manque, [ADR-0019](docs/adr/0019-spread-lawnmower-and-drone-messages.fr.md)) `ant-colony` (colonie de fourmis : chaque drone évite les endroits qu'il croit déjà fouillés, [ADR-0020](docs/adr/0020-ant-colony-one-map-per-drone.fr.md)) ou `ant-colony-boids` (colonie de fourmis + Boids : les drones volent en Boids et les marques les poussent vers les endroits pas encore fouillés, [ADR-0021](docs/adr/0021-ant-colony-boids-marks-as-a-force.fr.md)) |
 | `SWARM_SCORING_LAWNMOWER_LINE_SPACING` | `swarm.scoring.lawnmower.line-spacing` | selon les capteurs de recherche | Les deux tondeuses seulement : les distances entre les lignes (m), `dans une paire,entre deux paires`, par exemple `35,85` ; une seule distance donne des lignes régulières |
-| `SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT` | `swarm.scoring.coverage-threshold-percent` | `95` | Part de la zone de recherche à couvrir avant de dire que l'épave n'y est pas (au-dessus de 0, jusqu'à 100 ; au-dessus de 99, régler aussi la couverture d'arrêt) |
-| `SWARM_SCORING_STOP_COVERAGE_PERCENT` | `swarm.scoring.stop-coverage-percent` | `99` | Couverture où la recherche s'arrête ; du seuil de couverture jusqu'à 100, erreur en dessous |
-| `SWARM_SCORING_NO_WRECK_SHARE_PERCENT` | `swarm.scoring.no-wreck-share-percent` | `20` | Part des scénarios sans épave dans la zone de recherche, de 0 à moins de 100 : à quel point tu doutes qu'elle y soit |
 | `SWARM_SCORING_SIMULATION_COUNT` | `swarm.scoring.simulation-count` | `300` | Nombre de simulations, une par scénario ; plus il y en a, plus la marge d'erreur est étroite |
 
-La graine, le risque de perte et les poids Boids utilisent les mêmes clés que la démo en direct.
+La graine et les poids Boids utilisent les mêmes clés que la démo en direct ; le risque de perte
+de la démo (`SWARM_LOSS_RISK_LEVEL`) n'est pas lu, il est dans le fichier de mission.
 Dans chaque simulation, le porte-drones met les drones à l'eau un par un au point de dépôt ; ils
 plongent, cherchent, puis remontent à temps pour garder leur réserve d'énergie et être récupérés
 avant le temps limite ([ADR-0014](docs/adr/0014-drop-dive-ascent-and-recovery.fr.md)). Une
@@ -336,8 +383,9 @@ mission success probability 34.3 % (103/300 scenarios, margin of error: 29.2 to 
 ### Trouver la meilleure flotte (optimiseur)
 
 L'**optimiseur** essaie beaucoup de flottes sur la même mission et en propose trois
-([ADR-0018](docs/adr/0018-fleet-optimizer-first-version.fr.md)). Il prend les clés d'un scoring,
-sans `SWARM_SCORING_FLEET` : il construit lui-même les flottes depuis le catalogue de drones.
+([ADR-0018](docs/adr/0018-fleet-optimizer-first-version.fr.md)). Il lit le même fichier de mission
+et les clés d'un scoring, sans `SWARM_SCORING_FLEET` : il construit lui-même les flottes depuis le
+catalogue de drones.
 Chaque flotte a un seul modèle de drone (les modèles de démo sont exclus), un des nombres de drones
 ci-dessous (jamais plus que ce que le porte-drones emporte) et un mode de recherche : Boids, la
 tondeuse en lignes par paires et, pour un sonar latéral, la tondeuse en lignes régulières qui
@@ -345,7 +393,7 @@ voient le fond deux fois (35 m).
 Les modes de recherche et les écarts à essayer se choisissent (tableau ci-dessous).
 
 ```bash
-SWARM_SCORING_SEARCH_AREA_WIDTH=4000 SWARM_SCORING_SEARCH_AREA_LENGTH=4000 SWARM_SCORING_SEABED_DEPTH=1000 SWARM_SCORING_DROP_POINT=2000,2000 SWARM_SCORING_LIMIT_TIME_HOURS=12 SWARM_SCORING_DRONE_CARRIER=swarm-carrier mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.OptimizerCommand"
+SWARM_MISSION_FILE=examples/mission.json SWARM_SCORING_DRONE_CARRIER=swarm-carrier mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.OptimizerCommand"
 ```
 
 | Variable | Propriété | Défaut | Sens |

@@ -1,0 +1,10 @@
+{
+  "searchArea": { "widthMeters": 7000, "lengthMeters": 7000 },
+  "seabedDepthMeters": 1000,
+  "dropPoint": { "eastMeters": 3500, "northMeters": 3500 },
+  "limitTimeHours": 12,
+  "lossRisk": "none",
+  "coverageThresholdPercent": 95,
+  "stopCoveragePercent": 99,
+  "noWreckSharePercent": 20
+}

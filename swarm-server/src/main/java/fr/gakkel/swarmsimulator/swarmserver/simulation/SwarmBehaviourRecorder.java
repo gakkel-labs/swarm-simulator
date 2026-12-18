@@ -11,26 +11,33 @@ import java.util.OptionalDouble;
 import java.util.UUID;
 
 /**
- * Measures the swarm behaviour of one run (#195), from a sample of the drones taken every
- * {@link #SAMPLE_INTERVAL_SECONDS} of simulation time, not at every step, so the scoring stays
- * fast. Nothing random: the same run always gives the same values (ADR-0010).
+ * Measures the swarm behaviour of one run (#195), from samples of the drones taken at a fixed
+ * interval of simulation time, not at every step, so the scoring stays fast. Nothing random: the
+ * same run always gives the same values (ADR-0010).
+ *
+ * <p>The interval is at most {@link #MAX_SAMPLE_INTERVAL_SECONDS}, and short enough that two
+ * drones flying head on at their cruise speed cannot cross the safe distance between two samples.
+ * A sample cannot come more often than a step of the engine: a safe distance shorter than what
+ * two drones close in one step can still miss a near-collision.
  *
  * <p>It changes during the run and belongs to one simulation: never share it between two runs.
  */
 final class SwarmBehaviourRecorder {
 
     /**
-     * The time between two samples. Two drones at 1.5 m/s flying head on close 6 m in 2 s, less
-     * than the safe distance of 10 m: a sample cannot jump over a near-collision.
+     * The longest time between two samples. Two drones at 1.5 m/s flying head on close 6 m in
+     * 2 s, less than the default safe distance of 10 m.
      */
-    static final double SAMPLE_INTERVAL_SECONDS = 2.0;
+    static final double MAX_SAMPLE_INTERVAL_SECONDS = 2.0;
 
     private static final double SECONDS_PER_HOUR = 3600.0;
     // Steps of 1/30 s never add up to a round number of seconds as doubles.
     private static final double TIME_TOLERANCE_SECONDS = 1e-9;
 
+    private final double safeDistanceMeters;
     private final NearCollisionCounter nearCollisions;
-    private double nextSampleAtSeconds = SAMPLE_INTERVAL_SECONDS;
+    // NaN until the first call: the interval depends on the drones.
+    private double nextSampleAtSeconds = Double.NaN;
     private double lastSampleAtSeconds = 0;
     private double droneSeconds = 0;
     private double neighbourDistanceSum = 0;
@@ -43,6 +50,7 @@ final class SwarmBehaviourRecorder {
      */
     SwarmBehaviourRecorder(double safeDistanceMeters) {
         this.nearCollisions = new NearCollisionCounter(safeDistanceMeters);
+        this.safeDistanceMeters = safeDistanceMeters;
     }
 
     /**
@@ -51,6 +59,9 @@ final class SwarmBehaviourRecorder {
      */
     void observe(double nowSeconds, List<Agent> drones) {
         Objects.requireNonNull(drones, "drones");
+        if (Double.isNaN(nextSampleAtSeconds)) {
+            nextSampleAtSeconds = sampleIntervalFor(drones);
+        }
         if (nowSeconds < nextSampleAtSeconds - TIME_TOLERANCE_SECONDS) {
             return;
         }
@@ -58,9 +69,7 @@ final class SwarmBehaviourRecorder {
         // step is longer than the sample interval.
         droneSeconds += drones.size() * (nowSeconds - lastSampleAtSeconds);
         lastSampleAtSeconds = nowSeconds;
-        while (nextSampleAtSeconds <= nowSeconds + TIME_TOLERANCE_SECONDS) {
-            nextSampleAtSeconds += SAMPLE_INTERVAL_SECONDS;
-        }
+        nextSampleAtSeconds = nowSeconds + sampleIntervalFor(drones);
         Map<UUID, Vector3D> positions = new LinkedHashMap<>();
         for (Agent drone : drones) {
             positions.put(drone.id(), drone.position());
@@ -73,6 +82,20 @@ final class SwarmBehaviourRecorder {
             spreadSum += sample.spreadMeters().getAsDouble();
             swarmSampleCount++;
         }
+    }
+
+    // Two drones head on close at twice the fastest cruise speed: half the safe distance at most
+    // between two samples.
+    private double sampleIntervalFor(List<Agent> drones) {
+        double fastestMetersPerSecond = drones.stream()
+                .mapToDouble(drone -> drone.specification().movement()
+                        .cruiseSpeedMetersPerSecond())
+                .max().orElse(0);
+        if (fastestMetersPerSecond <= 0) {
+            return MAX_SAMPLE_INTERVAL_SECONDS;
+        }
+        return Math.min(MAX_SAMPLE_INTERVAL_SECONDS,
+                safeDistanceMeters / (2 * fastestMetersPerSecond));
     }
 
     /**

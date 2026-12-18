@@ -451,7 +451,9 @@ Swarm behaviour - 300 simulations | closest neighbour 1254.1 m
 
 Seuls comptent les drones qui cherchent : ni les drones perdus, ni ceux qui descendent, remontent
 ou attendent en surface. Les drones sont mesurés toutes les 2 s de temps simulé, pour que le
-scoring reste rapide. Les valeurs sont calculées pour tous les modes de recherche : la tondeuse et
+scoring reste rapide, et plus souvent quand la distance de sécurité est courte ou les drones
+rapides : deux drones qui se croisent de face ne peuvent pas passer sous la distance de sécurité
+entre deux mesures. Les valeurs sont calculées pour tous les modes de recherche : la tondeuse et
 les fourmis seules servent de référence pour juger les versions de Boids. Dans l'exemple, les
 drones sont mis à l'eau un par un et ne se retrouvent jamais : plus d'un kilomètre entre deux
 drones, et leurs sonars fouillent quand même le même fond un quart du temps.

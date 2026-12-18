@@ -14,9 +14,14 @@ class SwarmBehaviourRecorderTest {
 
     private static final double SAFE_DISTANCE_METERS = 10.0;
 
+    /** Two side-scan drones of the scoring, at 1.5 m/s. */
     private static List<Agent> twoDronesApart(double distanceMeters) {
-        return List.of(TestDrones.droneAt(new Vector3D(0, -50, 0)),
-                TestDrones.droneAt(new Vector3D(distanceMeters, -50, 0)));
+        return List.of(droneAt(new Vector3D(0, -50, 0)),
+                droneAt(new Vector3D(distanceMeters, -50, 0)));
+    }
+
+    private static Agent droneAt(Vector3D position) {
+        return TestDrones.droneAt(TestDrones.scoringDetectionDrone(), position);
     }
 
     @Test
@@ -25,7 +30,7 @@ class SwarmBehaviourRecorderTest {
         SwarmBehaviourRecorder recorder = new SwarmBehaviourRecorder(SAFE_DISTANCE_METERS);
 
         // Act
-        recorder.observe(SwarmBehaviourRecorder.SAMPLE_INTERVAL_SECONDS / 2, twoDronesApart(5));
+        recorder.observe(SwarmBehaviourRecorder.MAX_SAMPLE_INTERVAL_SECONDS / 2, twoDronesApart(5));
 
         // Assert
         SwarmBehaviour behaviour = recorder.behaviour(0);
@@ -54,13 +59,26 @@ class SwarmBehaviourRecorderTest {
     }
 
     @Test
+    void observe_shortSafeDistance_samplesOftenEnoughNotToMissANearCollision() {
+        // Arrange: at 1.5 m/s, two drones head on close 3 m each second. Under 1.5 m of safe
+        // distance, a sample every 2 s could jump over them: one every 0.5 s cannot.
+        SwarmBehaviourRecorder recorder = new SwarmBehaviourRecorder(1.5);
+
+        // Act
+        recorder.observe(0.5, twoDronesApart(1));
+
+        // Assert
+        assertThat(recorder.behaviour(0).nearCollisions()).isEqualTo(1);
+    }
+
+    @Test
     void observe_twoSamples_givesTheMeanOfTheSamples() {
         // Arrange
         SwarmBehaviourRecorder recorder = new SwarmBehaviourRecorder(SAFE_DISTANCE_METERS);
 
         // Act: 10 m apart, then 30 m apart.
-        recorder.observe(SwarmBehaviourRecorder.SAMPLE_INTERVAL_SECONDS, twoDronesApart(10));
-        recorder.observe(2 * SwarmBehaviourRecorder.SAMPLE_INTERVAL_SECONDS, twoDronesApart(30));
+        recorder.observe(SwarmBehaviourRecorder.MAX_SAMPLE_INTERVAL_SECONDS, twoDronesApart(10));
+        recorder.observe(2 * SwarmBehaviourRecorder.MAX_SAMPLE_INTERVAL_SECONDS, twoDronesApart(30));
 
         // Assert
         SwarmBehaviour behaviour = recorder.behaviour(0);
@@ -75,8 +93,8 @@ class SwarmBehaviourRecorderTest {
         SwarmBehaviourRecorder recorder = new SwarmBehaviourRecorder(SAFE_DISTANCE_METERS);
 
         // Act
-        recorder.observe(SwarmBehaviourRecorder.SAMPLE_INTERVAL_SECONDS,
-                List.of(TestDrones.droneAt(new Vector3D(0, -50, 0))));
+        recorder.observe(SwarmBehaviourRecorder.MAX_SAMPLE_INTERVAL_SECONDS,
+                List.of(droneAt(new Vector3D(0, -50, 0))));
 
         // Assert: its hours count, but one drone has no neighbour and no spread.
         SwarmBehaviour behaviour = recorder.behaviour(0);
@@ -91,7 +109,7 @@ class SwarmBehaviourRecorderTest {
         SwarmBehaviourRecorder recorder = new SwarmBehaviourRecorder(SAFE_DISTANCE_METERS);
 
         // Act
-        recorder.observe(SwarmBehaviourRecorder.SAMPLE_INTERVAL_SECONDS, List.of());
+        recorder.observe(SwarmBehaviourRecorder.MAX_SAMPLE_INTERVAL_SECONDS, List.of());
 
         // Assert
         assertThat(recorder.behaviour(0).nearCollisionsPerDroneHour()).isEmpty();

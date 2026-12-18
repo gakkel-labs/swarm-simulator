@@ -434,7 +434,9 @@ Swarm behaviour - 300 simulations | closest neighbour 1254.1 m
   back to it later.
 
 Only the drones that search count: not the ones lost, diving, coming up or at the surface. The
-drones are measured every 2 s of simulation time, so the scoring stays fast. The values are
+drones are measured every 2 s of simulation time, so the scoring stays fast, and more often when
+the safe distance is short or the drones fast: two drones flying head on cannot cross the safe
+distance between two measures. The values are
 computed for every search pattern: the lawnmower and the ant colony alone are the baseline to
 judge the versions of Boids. In the example, the drones are launched one by one and never meet:
 more than a kilometre between two drones, and their sonars still search the same seabed a

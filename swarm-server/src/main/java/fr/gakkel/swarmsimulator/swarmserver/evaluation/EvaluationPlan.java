@@ -1,6 +1,5 @@
 package fr.gakkel.swarmsimulator.swarmserver.evaluation;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -91,24 +90,24 @@ public record EvaluationPlan(List<CarrierFleets> droneCarriers,
     }
 
     /**
-     * Why this plan is not one fleet configuration, for a scoring: one message for each list
-     * with more than one value, empty when the plan is one configuration.
+     * Why this plan is not one fleet configuration, for a scoring: for each list with more than
+     * one value, its field and what is wrong; empty when the plan is one configuration.
      */
-    public List<String> singleConfigurationProblems() {
-        List<String> problems = new ArrayList<>();
+    public Map<String, String> singleConfigurationProblems() {
+        Map<String, String> problems = new LinkedHashMap<>();
         if (droneCarriers.size() > 1) {
-            problems.add("droneCarriers has " + droneCarriers.size() + " drone carriers"
+            problems.put("droneCarriers", "has " + droneCarriers.size() + " drone carriers"
                     + ONE_CONFIGURATION);
         }
         for (int index = 0; index < droneCarriers.size(); index++) {
             int fleetCount = droneCarriers.get(index).fleets().size();
             if (fleetCount > 1) {
-                problems.add("droneCarriers[" + index + "].fleets has " + fleetCount + " fleets"
-                        + ONE_CONFIGURATION);
+                problems.put("droneCarriers[" + index + "].fleets", "has " + fleetCount
+                        + " fleets" + ONE_CONFIGURATION);
             }
         }
         if (searchPatternVersions.size() > 1) {
-            problems.add("searchPatterns has " + searchPatternVersions.size() + " versions"
+            problems.put("searchPatterns", "has " + searchPatternVersions.size() + " versions"
                     + ONE_CONFIGURATION);
         }
         return problems;

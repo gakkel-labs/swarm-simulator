@@ -13,6 +13,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.entry;
 
 class EvaluationPlanTest {
 
@@ -63,13 +64,12 @@ class EvaluationPlanTest {
                                 List.of(fleet("side-scan-drone", 30)))),
                 List.of(DEFAULT_BOIDS, FITTED_LAWNMOWER));
 
+        String useTheOptimizer =
+                ": a scoring scores one fleet configuration, use the optimizer to compare them";
         assertThat(plan.singleConfigurationProblems()).containsExactly(
-                "droneCarriers has 2 drone carriers: a scoring scores one fleet configuration,"
-                        + " use the optimizer to compare them",
-                "droneCarriers[0].fleets has 2 fleets: a scoring scores one fleet configuration,"
-                        + " use the optimizer to compare them",
-                "searchPatterns has 2 versions: a scoring scores one fleet configuration,"
-                        + " use the optimizer to compare them");
+                entry("droneCarriers", "has 2 drone carriers" + useTheOptimizer),
+                entry("droneCarriers[0].fleets", "has 2 fleets" + useTheOptimizer),
+                entry("searchPatterns", "has 2 versions" + useTheOptimizer));
     }
 
     @Test

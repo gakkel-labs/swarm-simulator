@@ -420,7 +420,10 @@ evaluation plan (see above): it tries every fleet of every drone carrier with ev
 every search pattern. The example [`examples/evaluation-plan.json`](examples/evaluation-plan.json)
 compares two drone carriers (`swarm-carrier`, 20 drones, and `large-swarm-carrier`, 40 drones),
 two fleets each, two versions of Boids and two lawnmowers: 4 fleets × 4 versions = 16
-configurations.
+configurations. Only the spacings written are tried: a lawnmower with no `lineSpacingMeters` takes
+the spacings that fit the sonars of each fleet, nothing else. To also try the regular lines that
+see the seabed twice (35 m for the side-scan sonar, #227), write them in another version, like
+"seen twice" in the example.
 
 ```bash
 SWARM_MISSION_FILE=examples/mission.json SWARM_EVALUATION_PLAN_FILE=examples/evaluation-plan.json mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.OptimizerCommand"

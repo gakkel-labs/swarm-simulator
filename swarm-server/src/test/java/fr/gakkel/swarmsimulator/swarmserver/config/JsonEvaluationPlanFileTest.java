@@ -336,6 +336,18 @@ class JsonEvaluationPlanFileTest {
         }
 
         @Test
+        void fleetOfMoreDronesThanAnIntHolds_isAnErrorNotACrash() {
+            assertThat(errorsOf("""
+                    { "droneCarriers": [
+                        { "model": "swarm-carrier",
+                          "fleets": [ { "side-scan-drone": 2147483647, "hovering-drone": 1 } ] } ],
+                      "searchPatterns": { "boids": [ {} ] } }
+                    """)).containsExactly(
+                    "droneCarriers[0].fleets[0]: has 2147483648 drones, but swarm-carrier"
+                            + " carries 20");
+        }
+
+        @Test
         void fleetTooBigForItsDroneCarrier_isRefused() {
             assertThat(errorsOf("""
                     { "droneCarriers": [

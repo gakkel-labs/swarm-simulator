@@ -242,10 +242,13 @@ public final class JsonEvaluationPlanFile {
                 }
                 fleetsSoFar.add(fleet.get());
                 fleets.add(fleet.get());
-                droneCarrier.filter(ship -> fleet.get().droneCount() > ship.capacity())
+                // Added as longs: two big counts could wrap around an int and pass.
+                long droneCount = fleet.get().dronesByModel().values().stream()
+                        .mapToLong(Integer::longValue).sum();
+                droneCarrier.filter(ship -> droneCount > ship.capacity())
                         .ifPresent(ship -> errors.add(new InputError(fleetPath, "has "
-                                + fleet.get().droneCount() + " drones, but " + ship.model()
-                                + " carries " + ship.capacity())));
+                                + droneCount + " drones, but " + ship.model() + " carries "
+                                + ship.capacity())));
             }
             return fleets;
         }

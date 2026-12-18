@@ -435,6 +435,10 @@ avec chaque version de chaque mode de recherche. L'exemple
 [`examples/evaluation-plan.json`](examples/evaluation-plan.json) compare deux porte-drones
 (`swarm-carrier`, 20 drones, et `large-swarm-carrier`, 40 drones), deux flottes chacun, deux
 versions de Boids et deux tondeuses : 4 flottes × 4 versions = 16 configurations.
+Seuls les écarts écrits sont essayés : une tondeuse sans `lineSpacingMeters` prend les écarts qui
+vont aux sonars de chaque flotte, rien d'autre. Pour essayer aussi les lignes régulières qui voient
+le fond deux fois (35 m pour le sonar latéral, #227), écris-les dans une autre version, comme
+« seen twice » dans l'exemple.
 
 ```bash
 SWARM_MISSION_FILE=examples/mission.json SWARM_EVALUATION_PLAN_FILE=examples/evaluation-plan.json mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.OptimizerCommand"

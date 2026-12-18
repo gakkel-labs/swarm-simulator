@@ -4,13 +4,18 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
+import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.CarrierFleets;
+import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.PlannedFleet;
+import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
+import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LossRiskLevel;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternVersion;
 import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
-import fr.gakkel.swarmsimulator.swarmserver.evaluation.CatalogFleets;
 import fr.gakkel.swarmsimulator.swarmserver.evaluation.FleetsToTry;
+import fr.gakkel.swarmsimulator.swarmserver.evaluation.PlanFleets;
 import fr.gakkel.swarmsimulator.swarmserver.evaluation.RatedFleet;
 import fr.gakkel.swarmsimulator.swarmserver.evaluation.ScenarioSet;
 import org.junit.jupiter.api.Test;
@@ -19,6 +24,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -35,9 +41,17 @@ class FleetOptimizerTest {
             new DroneCarrierSpecification("swarm-carrier", 20, 1, 1);
 
     /** 2 and 3 side-scan drones, each with Boids and two lawnmowers: 6 fleets. */
-    private static final FleetsToTry FLEETS = new CatalogFleets(
-            new DroneCatalog(List.of(TestDrones.scoringDetectionDrone()), List.of(CARRIER)),
-            CARRIER, List.of(2, 3), BoidsConfig.builder().build());
+    private static final FleetsToTry FLEETS = new PlanFleets(new EvaluationPlan(
+            List.of(new CarrierFleets(CARRIER.model(), List.of(
+                    new PlannedFleet(Map.of(TestDrones.scoringDetectionDrone().model(), 2)),
+                    new PlannedFleet(Map.of(TestDrones.scoringDetectionDrone().model(), 3))))),
+            List.of(new SearchPatternVersion.Boids(Optional.empty(), BoidsConfig.builder().build()),
+                    new SearchPatternVersion.Lawnmower(Optional.empty(), Optional.empty()),
+                    new SearchPatternVersion.Lawnmower(Optional.empty(), Optional.of(
+                            LineSpacing.seenTwice(TestDrones.scoringDetectionDrone()
+                                    .searchSensor()).orElseThrow()))),
+            6, 42, 50),
+            new DroneCatalog(List.of(TestDrones.scoringDetectionDrone()), List.of(CARRIER)));
 
     private static OptimizerResult optimize(long masterSeed) {
         return new FleetOptimizer(new ParallelScoring(4)).optimize(FLEETS, MISSION,

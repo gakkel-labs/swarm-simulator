@@ -5,13 +5,13 @@ import fr.gakkel.swarmsimulator.swarmserver.config.JsonMissionFile;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneGroup;
+import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.CarrierFleets;
+import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.PlannedFleet;
+import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternVersion;
 import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
-import fr.gakkel.swarmsimulator.swarmserver.evaluation.EvaluationPlan;
-import fr.gakkel.swarmsimulator.swarmserver.evaluation.EvaluationPlan.CarrierFleets;
-import fr.gakkel.swarmsimulator.swarmserver.evaluation.EvaluationPlan.PlannedFleet;
-import fr.gakkel.swarmsimulator.swarmserver.evaluation.SearchPatternVersion;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;

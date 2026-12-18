@@ -1,11 +1,21 @@
 package fr.gakkel.swarmsimulator.swarmserver.scoring;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
+import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.CarrierFleets;
+import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.PlannedFleet;
+import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternVersion;
 import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -36,5 +46,35 @@ class OptimizerCommandTest {
         assertThat(OptimizerCommand.describe(tenSideScanDrones(
                 new SearchPatternSettings.Lawnmower(LineSpacing.regular(46.15)))))
                 .endsWith(", lawnmower, lines every 46 m");
+    }
+
+    @Test
+    void describe_withItsDroneCarrierAndVersionName_namesBoth() {
+        FleetConfiguration fleet = tenSideScanDrones(
+                new SearchPatternSettings.Boids(BoidsConfig.builder().build()))
+                .withDroneCarrier(new DroneCarrierSpecification("large-swarm-carrier", 40, 2, 2));
+
+        assertThat(OptimizerCommand.describe(fleet, Optional.of("spread-out")))
+                .isEqualTo("10 x " + TestDrones.scoringDetectionDrone().model()
+                        + " on large-swarm-carrier, Boids \"spread-out\"");
+    }
+
+    @Test
+    void longRunWarning_aboveThirtyThousandSimulations_saysItWillTakeLong() {
+        assertThat(OptimizerCommand.longRunWarning(planOf(100, 300))).isEmpty();
+        assertThat(OptimizerCommand.longRunWarning(planOf(101, 300))).contains(
+                "30300 simulations to run (101 fleet configurations x 300): this will take a"
+                        + " long time");
+    }
+
+    /** A plan of {@code fleetCount} fleets on one drone carrier, with one version. */
+    private static EvaluationPlan planOf(int fleetCount, int simulationCount) {
+        List<PlannedFleet> fleets = IntStream.rangeClosed(1, fleetCount)
+                .mapToObj(count -> new PlannedFleet(Map.of("side-scan-drone", count)))
+                .toList();
+        return new EvaluationPlan(List.of(new CarrierFleets("large-swarm-carrier", fleets)),
+                List.of(new SearchPatternVersion.Boids(Optional.empty(),
+                        BoidsConfig.builder().build())),
+                simulationCount, 42, 80);
     }
 }

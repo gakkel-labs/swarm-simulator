@@ -1,9 +1,5 @@
-package fr.gakkel.swarmsimulator.swarmserver.evaluation;
+package fr.gakkel.swarmsimulator.swarmserver.domain;
 
-import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
-import fr.gakkel.swarmsimulator.swarmserver.domain.DroneGroup;
-import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
-import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
 
 import java.time.Duration;
 import java.util.List;

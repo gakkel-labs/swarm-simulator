@@ -1,8 +1,8 @@
 package fr.gakkel.swarmsimulator.swarmserver.config;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
+import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
-import fr.gakkel.swarmsimulator.swarmserver.evaluation.EvaluationPlan;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

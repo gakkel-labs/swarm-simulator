@@ -2,12 +2,12 @@ package fr.gakkel.swarmsimulator.swarmserver.config;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
+import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.CarrierFleets;
+import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.PlannedFleet;
+import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
-import fr.gakkel.swarmsimulator.swarmserver.evaluation.EvaluationPlan;
-import fr.gakkel.swarmsimulator.swarmserver.evaluation.EvaluationPlan.CarrierFleets;
-import fr.gakkel.swarmsimulator.swarmserver.evaluation.EvaluationPlan.PlannedFleet;
-import fr.gakkel.swarmsimulator.swarmserver.evaluation.SearchPatternVersion;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternVersion;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 

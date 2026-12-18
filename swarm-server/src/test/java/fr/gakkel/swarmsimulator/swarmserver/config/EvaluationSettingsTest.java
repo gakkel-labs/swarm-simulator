@@ -1,7 +1,7 @@
 package fr.gakkel.swarmsimulator.swarmserver.config;
 
+import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.CarrierFleets;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
-import fr.gakkel.swarmsimulator.swarmserver.evaluation.EvaluationPlan.CarrierFleets;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

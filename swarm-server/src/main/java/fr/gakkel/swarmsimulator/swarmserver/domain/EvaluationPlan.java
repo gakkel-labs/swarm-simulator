@@ -1,4 +1,4 @@
-package fr.gakkel.swarmsimulator.swarmserver.evaluation;
+package fr.gakkel.swarmsimulator.swarmserver.domain;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -15,7 +15,7 @@ import java.util.Optional;
  * <p>The candidate fleet configurations are every fleet of every drone carrier, each with every
  * version of the search patterns. A scoring is a plan with one drone carrier, one fleet and one
  * version. The scoring and the optimizer read the same plan, but this class only describes it:
- * {@link PlanFleets} builds the candidates, {@link Scoring} scores one, the optimizer ranks them.
+ * {@code PlanFleets} builds the candidates, {@code Scoring} scores one, the optimizer ranks them.
  *
  * <p>A value object: no id, never changes, two plans with the same values are the same plan. The
  * models are only names here: they are checked against the drone catalog when the plan is read.

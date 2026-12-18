@@ -1,9 +1,7 @@
-package fr.gakkel.swarmsimulator.swarmserver.evaluation;
+package fr.gakkel.swarmsimulator.swarmserver.domain;
 
-import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
-import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
-import fr.gakkel.swarmsimulator.swarmserver.evaluation.EvaluationPlan.CarrierFleets;
-import fr.gakkel.swarmsimulator.swarmserver.evaluation.EvaluationPlan.PlannedFleet;
+import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.CarrierFleets;
+import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.PlannedFleet;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;

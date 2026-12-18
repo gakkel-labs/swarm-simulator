@@ -18,12 +18,8 @@ class OptimizerSettingsTest {
     /** The mission of a scoring and its drone carrier: no fleet, the optimizer builds them. */
     private static Map<String, String> requiredKeys() {
         Map<String, String> keys = new HashMap<>();
-        keys.put("SWARM_SCORING_SEARCH_AREA_WIDTH", "4000");
-        keys.put("SWARM_SCORING_SEARCH_AREA_LENGTH", "4000");
-        keys.put("SWARM_SCORING_SEABED_DEPTH", "1000");
+        keys.put("SWARM_MISSION_FILE", ScoringSettingsTest.EXAMPLE_MISSION);
         keys.put("SWARM_SCORING_DRONE_CARRIER", "swarm-carrier");
-        keys.put("SWARM_SCORING_DROP_POINT", "2000,2000");
-        keys.put("SWARM_SCORING_LIMIT_TIME_HOURS", "12");
         return keys;
     }
 

@@ -1,6 +1,5 @@
 package fr.gakkel.swarmsimulator.swarmserver.config;
 
-import fr.gakkel.swarmsimulator.swarmserver.domain.CoverageGoals;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
@@ -14,6 +13,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.UnknownDroneCarrierModelExcep
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Duration;
@@ -27,16 +27,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ScoringSettingsTest {
 
-    /** The keys a scoring cannot do without, with the values of ADR-0011 and ADR-0014. */
+    /** The mission file of the repository (ADR-0022), with the values of ADR-0011. */
+    static final String EXAMPLE_MISSION = "../examples/mission.json";
+
+    /** The keys a scoring cannot do without: the mission file, the fleet and its carrier. */
     private static Map<String, String> requiredKeys() {
         Map<String, String> keys = new HashMap<>();
-        keys.put("SWARM_SCORING_SEARCH_AREA_WIDTH", "7000");
-        keys.put("SWARM_SCORING_SEARCH_AREA_LENGTH", "7000");
-        keys.put("SWARM_SCORING_SEABED_DEPTH", "1000");
+        keys.put("SWARM_MISSION_FILE", EXAMPLE_MISSION);
         keys.put("SWARM_SCORING_FLEET", "side-scan-drone:10");
         keys.put("SWARM_SCORING_DRONE_CARRIER", "swarm-carrier");
-        keys.put("SWARM_SCORING_DROP_POINT", "3500,3500");
-        keys.put("SWARM_SCORING_LIMIT_TIME_HOURS", "12");
         return keys;
     }
 
@@ -57,203 +56,77 @@ class ScoringSettingsTest {
     }
 
     @Nested
-    class CoverageThreshold {
+    class MissionFile {
 
         @Test
-        void searchAreaTooLargeForTheCoverage_namesTheKeysToFix() {
+        void noMissionFile_namesTheVariable() {
             Map<String, String> env = requiredKeys();
-            env.put("SWARM_SCORING_SEARCH_AREA_WIDTH", "200000");
-            env.put("SWARM_SCORING_SEARCH_AREA_LENGTH", "100000");
+            env.remove("SWARM_MISSION_FILE");
 
             assertThatThrownBy(() -> load(env))
                     .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("SWARM_SCORING_SEARCH_AREA_WIDTH")
-                    .hasMessageContaining("SWARM_SCORING_SEARCH_AREA_LENGTH")
-                    .hasMessageContaining("too large");
+                    .hasMessageContaining("SWARM_MISSION_FILE")
+                    .hasMessageContaining("examples/mission.json");
         }
 
         @Test
-        void noThreshold_takesTheDefaultOf95Percent() {
-            assertThat(load(requiredKeys()).mission().coverageGoals().thresholdPercent())
-                    .isEqualTo(95.0);
-        }
-
-        @Test
-        void thresholdOfTheOperator_isTheOneOfTheMission() {
-            Map<String, String> env = requiredKeys();
-            env.put("SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT", "80");
-
-            assertThat(load(env).mission().coverageGoals().thresholdPercent()).isEqualTo(80.0);
-        }
-
-        @Test
-        void thresholdInThePropertiesFile_isTheOneOfTheMission() {
+        void propertyFile_canGiveTheMissionFile() {
             Properties props = new Properties();
-            props.setProperty("swarm.scoring.coverage-threshold-percent", "90");
+            props.setProperty("swarm.mission-file", EXAMPLE_MISSION);
+            props.setProperty("swarm.scoring.fleet", "side-scan-drone:4");
+            props.setProperty("swarm.scoring.drone-carrier", "swarm-carrier");
 
-            ScoringSettings settings = ScoringSettings.load(requiredKeys(), props);
+            ScoringSettings settings = ScoringSettings.load(Map.of(), props);
 
-            assertThat(settings.mission().coverageGoals().thresholdPercent()).isEqualTo(90.0);
+            assertThat(settings.mission().searchArea()).isEqualTo(new SearchArea(7000, 7000));
         }
 
-        @ParameterizedTest
-        @ValueSource(strings = {"0", "-1", "120", "NaN"})
-        void thresholdOutOfRange_throwsNamingTheKeyAndTheValue(String threshold) {
+        @Test
+        void wrongMissionFile_givesEveryErrorOfTheFile() {
             Map<String, String> env = requiredKeys();
-            env.put("SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT", threshold);
+            env.put("SWARM_MISSION_FILE", "no-such-mission.json");
 
-            assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT")
-                    .hasMessageContaining(threshold);
+            assertThatThrownBy(() -> load(env))
+                    .isInstanceOf(InvalidInputException.class)
+                    .hasMessageContaining("no-such-mission.json");
+        }
+
+        // A key of the mission left in the environment must not be ignored without a word: the
+        // operator would think the scoring used it (ADR-0022).
+        @ParameterizedTest
+        @CsvSource({
+            "SWARM_SCORING_SEARCH_AREA_WIDTH, searchArea.widthMeters",
+            "SWARM_SCORING_SEARCH_AREA_LENGTH, searchArea.lengthMeters",
+            "SWARM_SCORING_SEABED_DEPTH, seabedDepthMeters",
+            "SWARM_SCORING_DROP_POINT, dropPoint",
+            "SWARM_SCORING_LIMIT_TIME_HOURS, limitTimeHours",
+            "SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT, coverageThresholdPercent",
+            "SWARM_SCORING_STOP_COVERAGE_PERCENT, stopCoveragePercent",
+            "SWARM_SCORING_NO_WRECK_SHARE_PERCENT, noWreckSharePercent"})
+        void oldMissionVariable_namesTheFieldOfTheMissionFile(String oldKey, String field) {
+            Map<String, String> env = requiredKeys();
+            env.put(oldKey, "1");
+
+            assertThatThrownBy(() -> load(env))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining(oldKey)
+                    .hasMessageContaining(field);
+        }
+
+        @Test
+        void oldMissionProperty_namesTheFieldOfTheMissionFile() {
+            Properties props = new Properties();
+            props.setProperty("swarm.scoring.limit-time-hours", "8");
+
+            assertThatThrownBy(() -> ScoringSettings.load(requiredKeys(), props))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("swarm.scoring.limit-time-hours")
+                    .hasMessageContaining("limitTimeHours");
         }
     }
 
     @Nested
-    class NoWreckShare {
-
-        @Test
-        void noShare_takesTheDefaultOf20Percent() {
-            assertThat(load(requiredKeys()).mission().noWreckSharePercent()).isEqualTo(20.0);
-        }
-
-        @Test
-        void shareOfTheOperator_isTheOneOfTheMission() {
-            Map<String, String> env = requiredKeys();
-            env.put("SWARM_SCORING_NO_WRECK_SHARE_PERCENT", "0");
-
-            assertThat(load(env).mission().noWreckSharePercent()).isZero();
-        }
-
-        @Test
-        void shareInThePropertiesFile_isTheOneOfTheMission() {
-            Properties props = new Properties();
-            props.setProperty("swarm.scoring.no-wreck-share-percent", "35");
-
-            ScoringSettings settings = ScoringSettings.load(requiredKeys(), props);
-
-            assertThat(settings.mission().noWreckSharePercent()).isEqualTo(35.0);
-        }
-
-        @ParameterizedTest
-        @ValueSource(strings = {"-1", "100", "NaN"})
-        void shareOutOfRange_throwsNamingTheKeyAndTheValue(String share) {
-            Map<String, String> env = requiredKeys();
-            env.put("SWARM_SCORING_NO_WRECK_SHARE_PERCENT", share);
-
-            assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("SWARM_SCORING_NO_WRECK_SHARE_PERCENT")
-                    .hasMessageContaining("swarm.scoring.no-wreck-share-percent")
-                    .hasMessageContaining(share);
-        }
-    }
-
-    @Nested
-    class StopCoverage {
-
-        @Test
-        void noStopCoverage_takesTheDefaultOf99Percent() {
-            assertThat(load(requiredKeys()).mission().coverageGoals().stopPercent())
-                    .isEqualTo(99.0);
-        }
-
-        @Test
-        void stopCoverageOfTheOperator_isTheOneOfTheMission() {
-            Map<String, String> env = requiredKeys();
-            env.put("SWARM_SCORING_STOP_COVERAGE_PERCENT", "97.5");
-
-            assertThat(load(env).mission().coverageGoals()).isEqualTo(new CoverageGoals(95, 97.5));
-        }
-
-        @Test
-        void stopCoverageInThePropertiesFile_isTheOneOfTheMission() {
-            Properties props = new Properties();
-            props.setProperty("swarm.scoring.stop-coverage-percent", "100");
-
-            ScoringSettings settings = ScoringSettings.load(requiredKeys(), props);
-
-            assertThat(settings.mission().coverageGoals().stopPercent()).isEqualTo(100.0);
-        }
-
-        @ParameterizedTest
-        @ValueSource(strings = {"0", "-1", "120", "NaN"})
-        void stopCoverageOutOfRange_throwsNamingTheKeyAndTheValue(String stopCoverage) {
-            Map<String, String> env = requiredKeys();
-            env.put("SWARM_SCORING_STOP_COVERAGE_PERCENT", stopCoverage);
-
-            assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("SWARM_SCORING_STOP_COVERAGE_PERCENT")
-                    .hasMessageContaining(stopCoverage);
-        }
-
-        @Test
-        void thresholdAboveTheDefaultStopCoverage_throwsNamingBothKeys() {
-            // Never corrected in silence: the operator must set both.
-            Map<String, String> env = requiredKeys();
-            env.put("SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT", "99.5");
-
-            assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("SWARM_SCORING_COVERAGE_THRESHOLD_PERCENT")
-                    .hasMessageContaining("swarm.scoring.coverage-threshold-percent")
-                    .hasMessageContaining("SWARM_SCORING_STOP_COVERAGE_PERCENT")
-                    .hasMessageContaining("swarm.scoring.stop-coverage-percent")
-                    .hasMessageContaining(
-                            "stop coverage 99.0 % is lower than the coverage threshold 99.5 %");
-        }
-    }
-
-    @Nested
-    class DropPointLimitTimeAndDroneCarrier {
-
-        @Test
-        void fractionalLimitTime_keepsTheMinutes() {
-            Map<String, String> env = requiredKeys();
-            env.put("SWARM_SCORING_LIMIT_TIME_HOURS", "1.5");
-
-            ScoringSettings settings = load(env);
-
-            assertThat(settings.mission().limitTime()).contains(Duration.ofMinutes(90));
-        }
-
-        @ParameterizedTest
-        @ValueSource(strings = {"0", "-2", "0.0001", "8761", "1e16", "NaN"})
-        void limitTimeOutOfRange_throwsNamingTheKeyAndTheValue(String hours) {
-            // Under one second it would round to 0; over a year it is surely a typing mistake,
-            // and a huge value would overflow the durations.
-            Map<String, String> env = requiredKeys();
-            env.put("SWARM_SCORING_LIMIT_TIME_HOURS", hours);
-
-            assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("SWARM_SCORING_LIMIT_TIME_HOURS")
-                    .hasMessageContaining(hours);
-        }
-
-        @Test
-        void limitTimeOfOneYear_isAccepted() {
-            Map<String, String> env = requiredKeys();
-            env.put("SWARM_SCORING_LIMIT_TIME_HOURS", "8760");
-
-            assertThat(load(env).mission().limitTime()).contains(Duration.ofHours(8760));
-        }
-
-        @ParameterizedTest
-        @ValueSource(strings = {"3500", "a,b", "1,2,3"})
-        void badDropPoint_throwsIllegalArgumentExceptionNamingTheKey(String dropPoint) {
-            Map<String, String> env = requiredKeys();
-            env.put("SWARM_SCORING_DROP_POINT", dropPoint);
-
-            assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("SWARM_SCORING_DROP_POINT");
-        }
-
-        @Test
-        void dropPointOutsideTheSearchArea_throwsIllegalArgumentException() {
-            Map<String, String> env = requiredKeys();
-            env.put("SWARM_SCORING_DROP_POINT", "8000,3500");
-
-            assertThatThrownBy(() -> load(env)).isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("SWARM_SCORING_DROP_POINT")
-                    .hasMessageContaining("outside the search area 7000 x 7000 m");
-        }
+    class DroneCarrier {
 
         @Test
         void fleetConfiguration_takesTheDroneCarrierFromTheCatalog() {
@@ -335,27 +208,30 @@ class ScoringSettingsTest {
     }
 
     @Test
-    void sharedKeys_lossRiskAndSeedAreTheSameAsForTheServer() {
+    void sharedKeys_seedIsTheSameAsForTheServer() {
         Map<String, String> env = requiredKeys();
-        env.put("SWARM_LOSS_RISK_LEVEL", "high");
         env.put("SWARM_SEED", "7");
 
-        ScoringSettings settings = load(env);
+        assertThat(load(env).seed()).isEqualTo(7L);
+    }
 
-        assertThat(settings.mission().lossRisk()).isEqualTo(LossRiskLevel.HIGH);
-        assertThat(settings.seed()).isEqualTo(7L);
+    @Test
+    void lossRiskOfTheDemo_isNotTheOneOfTheMission() {
+        // The loss risk is in the mission file; the key of the live demo is not read (ADR-0022).
+        Map<String, String> env = requiredKeys();
+        env.put("SWARM_LOSS_RISK_LEVEL", "high");
+
+        assertThat(load(env).mission().lossRisk()).isEqualTo(LossRiskLevel.NONE);
     }
 
     @Nested
     class NoHiddenDefault {
 
-        // A score computed on a search area, a seabed or a limit time nobody chose would
-        // mislead the operator: the scoring stops and names the missing key.
+        // A score computed on a mission or a fleet nobody chose would mislead the operator: the
+        // scoring stops and names the missing key.
         @ParameterizedTest
-        @ValueSource(strings = {"SWARM_SCORING_SEARCH_AREA_WIDTH",
-            "SWARM_SCORING_SEARCH_AREA_LENGTH", "SWARM_SCORING_SEABED_DEPTH",
-            "SWARM_SCORING_FLEET", "SWARM_SCORING_DRONE_CARRIER", "SWARM_SCORING_DROP_POINT",
-            "SWARM_SCORING_LIMIT_TIME_HOURS"})
+        @ValueSource(strings = {"SWARM_MISSION_FILE", "SWARM_SCORING_FLEET",
+            "SWARM_SCORING_DRONE_CARRIER"})
         void missingKey_throwsIllegalArgumentExceptionNamingIt(String missingKey) {
             Map<String, String> env = requiredKeys();
             env.remove(missingKey);
@@ -363,22 +239,6 @@ class ScoringSettingsTest {
             assertThatThrownBy(() -> load(env))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining(missingKey);
-        }
-
-        @Test
-        void propertyFile_canGiveTheRequiredKeys() {
-            Properties props = new Properties();
-            props.setProperty("swarm.scoring.search-area.width", "3000");
-            props.setProperty("swarm.scoring.search-area.length", "5000");
-            props.setProperty("swarm.scoring.seabed.depth", "800");
-            props.setProperty("swarm.scoring.fleet", "side-scan-drone:4");
-            props.setProperty("swarm.scoring.drone-carrier", "swarm-carrier");
-            props.setProperty("swarm.scoring.drop-point", "1500,2500");
-            props.setProperty("swarm.scoring.limit-time-hours", "8");
-
-            ScoringSettings settings = ScoringSettings.load(Map.of(), props);
-
-            assertThat(settings.mission().searchArea()).isEqualTo(new SearchArea(3000, 5000));
         }
     }
 

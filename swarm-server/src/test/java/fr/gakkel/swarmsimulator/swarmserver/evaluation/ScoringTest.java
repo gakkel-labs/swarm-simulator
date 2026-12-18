@@ -48,6 +48,20 @@ class ScoringTest {
     }
 
     @Test
+    void simulate_largerSafeDistance_countsMoreNearCollisions() {
+        // Arrange: the same runs, measured with two safe distances.
+        Scoring strict = new Scoring(FLEET, MISSION, SCENARIOS, 100);
+        Scoring lenient = new Scoring(FLEET, MISSION, SCENARIOS, 1);
+
+        // Act
+        int strictCount = strict.simulate(0).swarmBehaviour().orElseThrow().nearCollisions();
+        int lenientCount = lenient.simulate(0).swarmBehaviour().orElseThrow().nearCollisions();
+
+        // Assert
+        assertThat(strictCount).isGreaterThan(lenientCount);
+    }
+
+    @Test
     void limitTime_isTheLimitTimeOfTheMission() {
         assertThat(scoring().limitTimeSeconds()).isEqualTo(7200.0);
     }

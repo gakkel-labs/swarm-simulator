@@ -24,10 +24,13 @@ import java.util.Optional;
  * @param simulationCount         the number of scenarios each fleet configuration is scored on
  * @param seed                    the master seed of the scenarios, to replay an evaluation
  * @param successThresholdPercent the lowest mission success probability the operator accepts
+ * @param safeDistanceMeters      two drones closer than this are a near-collision (#195): the
+ *                                same for every fleet tried, so their swarms compare fairly
  */
 public record EvaluationPlan(List<PlannedFleet> fleets,
                              List<SearchPatternVersion> searchPatternVersions,
-                             int simulationCount, long seed, double successThresholdPercent) {
+                             int simulationCount, long seed, double successThresholdPercent,
+                             double safeDistanceMeters) {
 
     /** How many simulations each fleet configuration gets when none is set (Step 2). */
     public static final int DEFAULT_SIMULATION_COUNT = 300;
@@ -37,6 +40,12 @@ public record EvaluationPlan(List<PlannedFleet> fleets,
 
     /** The success threshold when none is set (#83). */
     public static final double DEFAULT_SUCCESS_THRESHOLD_PERCENT = 80.0;
+
+    /**
+     * The safe distance when none is set (#195). Our own choice, with no real source: shorter than
+     * the perception radius of Boids (25 m), a few lengths of a drone.
+     */
+    public static final double DEFAULT_SAFE_DISTANCE_METERS = 10.0;
 
     private static final String ONE_CONFIGURATION =
             ": a scoring scores one fleet configuration, use the optimizer to compare them";
@@ -57,6 +66,17 @@ public record EvaluationPlan(List<PlannedFleet> fleets,
         successThresholdProblem(successThresholdPercent).ifPresent(problem -> {
             throw new IllegalArgumentException("successThresholdPercent " + problem);
         });
+        safeDistanceProblem(safeDistanceMeters).ifPresent(problem -> {
+            throw new IllegalArgumentException("safeDistanceMeters " + problem);
+        });
+    }
+
+    /** A plan with the default safe distance. */
+    public EvaluationPlan(List<PlannedFleet> fleets,
+                          List<SearchPatternVersion> searchPatternVersions,
+                          int simulationCount, long seed, double successThresholdPercent) {
+        this(fleets, searchPatternVersions, simulationCount, seed, successThresholdPercent,
+                DEFAULT_SAFE_DISTANCE_METERS);
     }
 
     /** Empty when {@code count} is a valid number of simulations, otherwise what is wrong. */
@@ -73,6 +93,16 @@ public record EvaluationPlan(List<PlannedFleet> fleets,
         if (!(percent > 0) || percent > 100) {
             return Optional.of(percent
                     + " is not valid, expected a percentage above 0 and up to 100");
+        }
+        return Optional.empty();
+    }
+
+    /** Empty when {@code meters} is a valid safe distance, otherwise what is wrong (#195). */
+    public static Optional<String> safeDistanceProblem(double meters) {
+        // "!(x > 0)" also rejects NaN, which fails every comparison.
+        if (!(meters > 0) || Double.isInfinite(meters)) {
+            return Optional.of(PlainNumbers.of(meters)
+                    + " is not valid, expected a distance in metres above 0");
         }
         return Optional.empty();
     }

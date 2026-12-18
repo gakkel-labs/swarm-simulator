@@ -25,7 +25,7 @@ class SimulationResultTest {
                 thresholdReached
                         ? Optional.of(new ThresholdReached(1800, OptionalDouble.empty()))
                         : Optional.empty(),
-                OptionalDouble.empty(), Optional.empty());
+                OptionalDouble.empty(), Optional.empty(), Optional.empty());
     }
 
     @Test

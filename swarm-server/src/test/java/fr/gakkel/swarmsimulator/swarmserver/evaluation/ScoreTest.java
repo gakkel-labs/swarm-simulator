@@ -47,7 +47,7 @@ class ScoreTest {
         events.add(end);
         return new SimulationResult(end, events, wreckPresent, coveragePercent, threshold,
                 OptionalDouble.of(missionEndHours * HOUR),
-                Optional.of(new ResourcesUsed(10, 8 * missionEndHours)));
+                Optional.of(new ResourcesUsed(10, 8 * missionEndHours)), Optional.empty());
     }
 
     static SimulationResult wreckFound(double missionEndHours) {
@@ -122,7 +122,8 @@ class ScoreTest {
                     new RunEnded(EndReason.NO_DRONE_LEFT, 9 * HOUR),
                     List.of(new RunEnded(EndReason.NO_DRONE_LEFT, 9 * HOUR)), false, 97,
                     Optional.of(new ThresholdReached(7 * HOUR, OptionalDouble.of(8 * HOUR))),
-                    OptionalDouble.empty(), Optional.of(new ResourcesUsed(10, 80)));
+                    OptionalDouble.empty(), Optional.of(new ResourcesUsed(10, 80)),
+                    Optional.empty());
 
             Score score = score(fleetLost);
 
@@ -259,7 +260,8 @@ class ScoreTest {
                             end),
                     false, 99,
                     Optional.of(new ThresholdReached(7 * HOUR, OptionalDouble.of(8 * HOUR))),
-                    OptionalDouble.of(10 * HOUR), Optional.of(new ResourcesUsed(10, 80)));
+                    OptionalDouble.of(10 * HOUR), Optional.of(new ResourcesUsed(10, 80)),
+                    Optional.empty());
         }
 
         @Test

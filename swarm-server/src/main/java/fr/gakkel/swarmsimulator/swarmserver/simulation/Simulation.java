@@ -1,11 +1,13 @@
 package fr.gakkel.swarmsimulator.swarmserver.simulation;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.Agent;
+import fr.gakkel.swarmsimulator.swarmserver.domain.AgentType;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DronePose;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropAndRecoveryPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EndConditions;
+import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LossRiskLevel;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
@@ -95,6 +97,8 @@ public final class Simulation {
     private final DroneOperations operations;
     /** The seabed covered by a mission run, or empty for the live demo, which never ends. */
     private final Optional<SeabedCoverage> coverage;
+    /** The swarm behaviour of a mission run (#195), or empty for the live demo. */
+    private final Optional<SwarmBehaviourRecorder> swarmRecorder;
     private final SimulationClock clock = new SimulationClock();
     private final List<PendingRespawn> pendingRespawns = new ArrayList<>();
     private final List<UUID> lostDroneIds = new ArrayList<>();
@@ -127,18 +131,19 @@ public final class Simulation {
                       EndConditions endConditions) {
         this(world, searchPattern, respawnRandom, lossRisk, lossRandom,
                 new Random(DETECTION_SEED_SALT), respawnEatenDrones, endConditions,
-                new FreeFlightOperations());
+                new FreeFlightOperations(), EvaluationPlan.DEFAULT_SAFE_DISTANCE_METERS);
     }
 
     /**
      * The same, with {@code detectionRandom} drawing whether a sensor detects the wreck when it
-     * has a chance below 1 (#179), and {@code operations} saying how the drones enter, move and
-     * leave the water.
+     * has a chance below 1 (#179), {@code operations} saying how the drones enter, move and
+     * leave the water, and {@code safeDistanceMeters} under which two drones are a
+     * near-collision (#195).
      */
     Simulation(World world, SearchPattern searchPattern, Random respawnRandom,
                LossRiskLevel lossRisk, Random lossRandom, Random detectionRandom,
                boolean respawnEatenDrones, EndConditions endConditions,
-               DroneOperations operations) {
+               DroneOperations operations, double safeDistanceMeters) {
         this.operations = Objects.requireNonNull(operations, "operations");
         this.world = Objects.requireNonNull(world, "world");
         this.onboardSoftware = new OnboardSoftware(searchPattern, new PlannedAscent());
@@ -150,6 +155,9 @@ public final class Simulation {
         this.endConditions = Objects.requireNonNull(endConditions, "endConditions");
         this.coverage = endConditions instanceof EndConditions.MissionEnd
                 ? Optional.of(new SeabedCoverage(world.searchArea(), world.height()))
+                : Optional.empty();
+        this.swarmRecorder = endConditions instanceof EndConditions.MissionEnd
+                ? Optional.of(new SwarmBehaviourRecorder(safeDistanceMeters))
                 : Optional.empty();
     }
 
@@ -180,6 +188,17 @@ public final class Simulation {
      */
     public static Simulation create(FleetConfiguration fleet, Mission mission, Scenario scenario,
                                     EndConditions endConditions, DemoOptions demo) {
+        return create(fleet, mission, scenario, endConditions, demo,
+                EvaluationPlan.DEFAULT_SAFE_DISTANCE_METERS);
+    }
+
+    /**
+     * The same, with the safe distance of the evaluation plan: two drones closer than it are a
+     * near-collision in the swarm behaviour of the run (#195).
+     */
+    public static Simulation create(FleetConfiguration fleet, Mission mission, Scenario scenario,
+                                    EndConditions endConditions, DemoOptions demo,
+                                    double safeDistanceMeters) {
         if (endConditions instanceof EndConditions.MissionEnd && !demo.equals(DemoOptions.none())) {
             throw new IllegalArgumentException(
                     "a mission run has no demo option (predator, respawn), got " + demo);
@@ -231,7 +250,7 @@ public final class Simulation {
                 new Random(masterSeed ^ RESPAWN_SEED_SALT), lossRisk,
                 new Random(masterSeed ^ LOSS_RISK_SEED_SALT),
                 new Random(masterSeed ^ DETECTION_SEED_SALT), demo.respawnEatenDrones(),
-                endConditions, operations);
+                endConditions, operations, safeDistanceMeters);
         // No random draw here: the same seed gives the same swarm with or without a wreck.
         scenario.wreckPosition().ifPresent(wreckPosition -> {
             if (!world.isInBounds(wreckPosition)) {
@@ -311,7 +330,7 @@ public final class Simulation {
         }
         return new SimulationResult(runEnd, events, world.target() != null,
                 coveragePercent().orElseThrow(), thresholdReached, estimatedMissionEnd,
-                resourcesUsed);
+                resourcesUsed, swarmBehaviour());
     }
 
     /** True once the run has ended: no more step is allowed. */
@@ -352,12 +371,21 @@ public final class Simulation {
     }
 
     /**
+     * How the swarm behaved so far (#195), or empty for the live demo, which does not compute it.
+     */
+    public Optional<SwarmBehaviour> swarmBehaviour() {
+        // Both are present in a mission run, both empty in the live demo.
+        return swarmRecorder.map(recorder ->
+                recorder.behaviour(coverage.orElseThrow().overlapPercent()));
+    }
+
+    /**
      * Moves the world forward by {@code stepSeconds} of simulation time and returns what happened,
      * in order. The order inside a step: the drones that must come back up start their ascent,
      * drones move, the clock advances, drones reach the surface or are launched, some drones may
      * be lost (loss risk), the demo predator hunts, the seabed seen by the sensors is added to
-     * the coverage, the target is checked, the drones whose respawn delay is over come back, then
-     * the end conditions are checked.
+     * the coverage, the swarm behaviour is sampled, the target is checked, the drones whose
+     * respawn delay is over come back, then the end conditions are checked.
      *
      * @throws IllegalStateException if the run is already over
      */
@@ -383,6 +411,8 @@ public final class Simulation {
         List<Agent> searchingDrones =
                 world.agents().stream().filter(operations::canDetect).toList();
         coverage.ifPresent(covered -> sweepSeabed(covered, searchingDrones, positionsBeforeMove));
+        swarmRecorder.ifPresent(recorder -> recorder.observe(clock.elapsedSeconds(),
+                detectionDrones(searchingDrones)));
         checkTargetDetection(target, searchingDrones, positionsBeforeMove, events);
         respawnDronesWhoseDelayIsOver(events);
         checkEndConditions(events);
@@ -463,11 +493,19 @@ public final class Simulation {
         return positions;
     }
 
+    // The swarm of the step Detect: the detection drones, not the specialised ones (#195).
+    private static List<Agent> detectionDrones(List<Agent> searchingDrones) {
+        return searchingDrones.stream()
+                .filter(agent -> agent.type() == AgentType.EXPLORER)
+                .toList();
+    }
+
     private void sweepSeabed(SeabedCoverage covered, List<Agent> searchingDrones,
                              Map<UUID, Vector3D> positionsBeforeMove) {
+        covered.startStep(clock.elapsedSeconds());
         for (Agent agent : searchingDrones) {
             Vector3D startPosition = positionsBeforeMove.getOrDefault(agent.id(), agent.position());
-            covered.sweep(agent.specification().searchSensor(), startPosition,
+            covered.sweep(agent.id(), agent.specification().searchSensor(), startPosition,
                     new DronePose(agent.position(), operations.headingOf(agent)));
         }
     }

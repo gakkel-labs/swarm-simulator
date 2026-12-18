@@ -1,5 +1,6 @@
 package fr.gakkel.swarmsimulator.swarmserver.scoring;
 
+import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
 import fr.gakkel.swarmsimulator.swarmserver.evaluation.FleetsToTry;
@@ -30,9 +31,25 @@ public final class FleetOptimizer {
     private static final Logger LOG = LoggerFactory.getLogger(FleetOptimizer.class);
 
     private final ParallelScoring parallelScoring;
+    private final double safeDistanceMeters;
 
+    /** An optimizer that measures the near-collisions with the default safe distance. */
     public FleetOptimizer(ParallelScoring parallelScoring) {
+        this(parallelScoring, EvaluationPlan.DEFAULT_SAFE_DISTANCE_METERS);
+    }
+
+    /**
+     * An optimizer that measures the near-collisions of every fleet with the safe distance of the
+     * evaluation plan (#195).
+     *
+     * @throws IllegalArgumentException if the safe distance is not a distance above 0
+     */
+    public FleetOptimizer(ParallelScoring parallelScoring, double safeDistanceMeters) {
         this.parallelScoring = Objects.requireNonNull(parallelScoring, "parallelScoring");
+        EvaluationPlan.safeDistanceProblem(safeDistanceMeters).ifPresent(problem -> {
+            throw new IllegalArgumentException("safe distance " + problem);
+        });
+        this.safeDistanceMeters = safeDistanceMeters;
     }
 
     /** Same as {@link #optimize(FleetsToTry, Mission, ScenarioSet, double, Consumer)}. */
@@ -80,7 +97,7 @@ public final class FleetOptimizer {
             showProgress(() -> progress.fleetStarted(fleetNumber, fleets.size(), fleet));
             RatedFleet rated;
             try {
-                Scoring scoring = new Scoring(fleet, mission, scenarioSet);
+                Scoring scoring = new Scoring(fleet, mission, scenarioSet, safeDistanceMeters);
                 rated = RatedFleet.of(fleet, mission, parallelScoring.simulate(scoring,
                         doneInFleet -> progress.simulationsDone(doneBefore + doneInFleet,
                                 simulationCount)));

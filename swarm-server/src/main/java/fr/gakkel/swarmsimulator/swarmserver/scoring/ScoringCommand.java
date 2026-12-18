@@ -8,6 +8,7 @@ import fr.gakkel.swarmsimulator.swarmserver.evaluation.PlanFleets;
 import fr.gakkel.swarmsimulator.swarmserver.evaluation.ScenarioSet;
 import fr.gakkel.swarmsimulator.swarmserver.evaluation.Score;
 import fr.gakkel.swarmsimulator.swarmserver.evaluation.Scoring;
+import fr.gakkel.swarmsimulator.swarmserver.evaluation.SwarmBehaviourSummary;
 import fr.gakkel.swarmsimulator.swarmserver.simulation.SimulationResult;
 
 import org.slf4j.Logger;
@@ -24,7 +25,8 @@ import java.util.Optional;
  * The command of Step 2: scores one fleet configuration on one mission, with no display. It
  * uses the same engine and the same {@link ParallelScoring} as the server will (the web call
  * comes with #175). It draws the common {@link ScenarioSet} of the mission, runs the fleet on it,
- * and logs how the simulations ended and the {@link Score}.
+ * and logs how the simulations ended, the {@link Score} and, on its own line, how the swarm
+ * behaved ({@link SwarmBehaviourSummary}, #195).
  *
  * <p>The mission comes from the mission file given with {@code SWARM_MISSION_FILE}, the fleet
  * configuration and the scoring method from the evaluation plan file given with
@@ -55,13 +57,14 @@ public final class ScoringCommand {
         FleetConfiguration fleet = prepared.get().fleet();
         ScenarioSet scenarioSet = ScenarioSet.draw(settings.mission(),
                 settings.plan().simulationCount(), settings.plan().seed());
-        Scoring scoring = new Scoring(fleet, settings.mission(), scenarioSet);
+        Scoring scoring = new Scoring(fleet, settings.mission(), scenarioSet,
+                settings.plan().safeDistanceMeters());
         int threadCount = ParallelScoring.defaultThreadCount();
         LOG.info("Scoring - {} simulations, {} with no wreck | {} drones | search pattern {}"
                         + " | drone carrier {}"
                         + " | search area {} ({} km2) | seabed {} m | drop point {} | step {} s"
                         + " | limit time {} h | coverage threshold {} %, stop at {} %"
-                        + " | {} threads | seed {}",
+                        + " | safe distance {} m | {} threads | seed {}",
                 scenarioSet.size(), scenarioSet.noWreckCount(), fleet.droneCount(),
                 describe(fleet.searchPattern()),
                 fleet.droneCarrier().orElseThrow().model(),
@@ -72,7 +75,8 @@ public final class ScoringCommand {
                 Scoring.PROFILE.stepSeconds(), format(scoring.limitTimeSeconds() / 3600),
                 settings.mission().coverageGoals().thresholdPercent(),
                 settings.mission().coverageGoals().stopPercent(),
-                threadCount, settings.plan().seed());
+                format(settings.plan().safeDistanceMeters()), threadCount,
+                settings.plan().seed());
         // Not an error: the optimizer (#83) will try fleets that do not fit. Said once, here,
         // because every simulation of the scoring then ends at once.
         scoring.whyNotPossible().ifPresent(reason ->
@@ -97,6 +101,8 @@ public final class ScoringCommand {
         LOG.info("Scoring done in {} s - simulations ended by: {}", format(computationSeconds),
                 countByEndReason(results));
         LOG.info("Score - {}", Score.of(settings.mission(), results).describe());
+        // On its own line: it explains the score, it is not part of it (#195).
+        LOG.info("Swarm behaviour - {}", SwarmBehaviourSummary.of(results).describe());
     }
 
     /** The one fleet configuration of a plan checked for a scoring. */

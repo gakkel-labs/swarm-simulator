@@ -103,6 +103,20 @@ class EvaluationPlanTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new EvaluationPlan(fleets, versions, 300, 42, 100.5))
                 .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new EvaluationPlan(fleets, versions, 300, 42, 80, 0))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new EvaluationPlan(fleets, versions, 300, 42, 80,
+                Double.POSITIVE_INFINITY))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void constructor_noSafeDistance_takesTheDefault() {
+        EvaluationPlan plan = new EvaluationPlan(
+                List.of(fleet("swarm-carrier", "side-scan-drone", 10)), List.of(DEFAULT_BOIDS),
+                300, 42, 80);
+
+        assertThat(plan.safeDistanceMeters()).isEqualTo(10.0);
     }
 
     @Test

@@ -198,9 +198,9 @@ gardée pour plus tard (#120).
 ### Porte-drones
 
 La liste `droneCarriers` est facultative : un catalogue pour la seule démo en direct n'en a pas
-besoin. Un plan d'évaluation nomme ses porte-drones dans `droneCarriers[].model` (#239), chacun avec
-ses propres flottes, et il est refusé si une flotte a plus de drones que son porte-drones n'en
-contient.
+besoin. Un plan d'évaluation nomme le porte-drones de chaque flotte dans
+`fleets[].groups[].droneCarrier` (#239), et il est refusé si une flotte a plus de drones que son
+porte-drones n'en contient.
 
 | Champ | Sens |
 |---|---|

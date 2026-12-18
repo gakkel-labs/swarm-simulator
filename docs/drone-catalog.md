@@ -193,8 +193,8 @@ turn rate is enough to turn on the spot. The idea is kept for later (#120).
 ### Drone carriers
 
 The list `droneCarriers` is optional: a catalog for the live demo alone needs none. A scoring
-evaluation plan names its drone carriers in `droneCarriers[].model` (#239), each with its own
-fleets, and is refused if a fleet has more drones than its drone carrier holds.
+evaluation plan names the drone carrier of each fleet in `fleets[].groups[].droneCarrier` (#239),
+and is refused if a fleet has more drones than its drone carrier holds.
 
 | Field | Meaning |
 |---|---|

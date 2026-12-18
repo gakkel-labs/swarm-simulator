@@ -337,8 +337,8 @@ every configuration of the plan. An example for a scoring,
 
 ```json
 {
-  "droneCarriers": [
-    { "model": "swarm-carrier", "fleets": [ { "side-scan-drone": 10 } ] }
+  "fleets": [
+    { "groups": [ { "droneCarrier": "swarm-carrier", "drones": { "side-scan-drone": 10 } } ] }
   ],
   "searchPatterns": {
     "boids": [ { "name": "default" } ]
@@ -350,8 +350,10 @@ every configuration of the plan. An example for a scoring,
 
 | Field | Default | Meaning |
 |-------|---------|---------|
-| `droneCarriers` | **required** | The drone carriers to try, each with `model` (its name in the drone catalog) and `fleets`. Each drone carrier has its own fleets, because a bigger ship carries more drones |
-| `droneCarriers[].fleets` | **required** | The fleets of this drone carrier: for each drone model, the number of drones, for example `{ "side-scan-drone": 8, "hovering-drone": 2 }`. The drone carrier must carry them all |
+| `fleets` | **required** | The fleets to try. Each fleet is written in full, with its `groups` |
+| `fleets[].groups` | **required** | The groups of the fleet: today **one** group, a drone carrier and its drones. A fleet of several drone carriers, or of drones launched from the ship, will keep this format (#243) |
+| `fleets[].groups[].droneCarrier` | **required** | The drone carrier, by its name in the drone catalog, for example `swarm-carrier` |
+| `fleets[].groups[].drones` | **required** | For each drone model, the number of drones, for example `{ "side-scan-drone": 8, "hovering-drone": 2 }`. The drone carrier must carry them all |
 | `searchPatterns` | **required** | The search patterns to try, each with the list of its versions (next table). Only the patterns written are tried |
 | `simulationCount` | `300` | Number of simulations of each configuration, one for each scenario; more simulations give a narrower margin of error |
 | `seed` | `42` | The seed of the scenarios: the same seed gives the same scenarios again |
@@ -376,7 +378,7 @@ carrier, a fleet or a version written twice are refused:
 
 ```
 Nothing was simulated: examples/evaluation-plan.json has 2 errors:
-  - droneCarriers[0].fleets[1]: has 25 drones, but swarm-carrier carries 20
+  - fleets[1].groups[0]: has 25 drones, but swarm-carrier carries 20
   - searchPatterns.boids[0].cohesionWeigth: is not a field of the evaluation plan file, did you mean cohesionWeight?
 ```
 
@@ -416,7 +418,7 @@ mission success probability 34.3 % (103/300 scenarios, margin of error: 29.2 to 
 
 The **optimizer** tries many fleet configurations on the same mission and proposes three of them
 ([ADR-0018](docs/adr/0018-fleet-optimizer-first-version.md)). It reads the same mission file and an
-evaluation plan (see above): it tries every fleet of every drone carrier with every version of
+evaluation plan (see above): it tries every fleet, on its drone carrier, with every version of
 every search pattern. The example [`examples/evaluation-plan.json`](examples/evaluation-plan.json)
 compares two drone carriers (`swarm-carrier`, 20 drones, and `large-swarm-carrier`, 40 drones),
 two fleets each, two versions of Boids and two lawnmowers: 4 fleets × 4 versions = 16

@@ -349,8 +349,8 @@ les configurations du plan. Exemple pour un scoring,
 
 ```json
 {
-  "droneCarriers": [
-    { "model": "swarm-carrier", "fleets": [ { "side-scan-drone": 10 } ] }
+  "fleets": [
+    { "groups": [ { "droneCarrier": "swarm-carrier", "drones": { "side-scan-drone": 10 } } ] }
   ],
   "searchPatterns": {
     "boids": [ { "name": "default" } ]
@@ -362,8 +362,10 @@ les configurations du plan. Exemple pour un scoring,
 
 | Champ | Défaut | Sens |
 |-------|--------|------|
-| `droneCarriers` | **obligatoire** | Les porte-drones à essayer, chacun avec `model` (son nom dans le catalogue de drones) et `fleets`. Chaque porte-drones a ses propres flottes, car un plus gros navire emporte plus de drones |
-| `droneCarriers[].fleets` | **obligatoire** | Les flottes de ce porte-drones : pour chaque modèle de drone, le nombre de drones, par exemple `{ "side-scan-drone": 8, "hovering-drone": 2 }`. Le porte-drones doit tous les emporter |
+| `fleets` | **obligatoire** | Les flottes à essayer. Chaque flotte est écrite en entier, avec ses `groups` |
+| `fleets[].groups` | **obligatoire** | Les groupes de la flotte : aujourd'hui **un seul** groupe, un porte-drones et ses drones. Une flotte de plusieurs porte-drones, ou de drones mis à l'eau depuis le navire, gardera ce format (#243) |
+| `fleets[].groups[].droneCarrier` | **obligatoire** | Le porte-drones, par son nom dans le catalogue de drones, par exemple `swarm-carrier` |
+| `fleets[].groups[].drones` | **obligatoire** | Pour chaque modèle de drone, le nombre de drones, par exemple `{ "side-scan-drone": 8, "hovering-drone": 2 }`. Le porte-drones doit tous les emporter |
 | `searchPatterns` | **obligatoire** | Les modes de recherche à essayer, chacun avec la liste de ses versions (tableau suivant). Seuls les modes écrits sont essayés |
 | `simulationCount` | `300` | Nombre de simulations de chaque configuration, une par scénario ; plus il y en a, plus la marge d'erreur est étroite |
 | `seed` | `42` | La graine des scénarios : la même graine redonne les mêmes scénarios |
@@ -389,7 +391,7 @@ fois sont refusés :
 
 ```
 Nothing was simulated: examples/evaluation-plan.json has 2 errors:
-  - droneCarriers[0].fleets[1]: has 25 drones, but swarm-carrier carries 20
+  - fleets[1].groups[0]: has 25 drones, but swarm-carrier carries 20
   - searchPatterns.boids[0].cohesionWeigth: is not a field of the evaluation plan file, did you mean cohesionWeight?
 ```
 
@@ -430,7 +432,7 @@ mission success probability 34.3 % (103/300 scenarios, margin of error: 29.2 to 
 
 L'**optimiseur** essaie beaucoup de configurations de flotte sur la même mission et en propose
 trois ([ADR-0018](docs/adr/0018-fleet-optimizer-first-version.fr.md)). Il lit le même fichier de
-mission et un plan d'évaluation (voir plus haut) : il essaie chaque flotte de chaque porte-drones
+mission et un plan d'évaluation (voir plus haut) : il essaie chaque flotte, sur son porte-drones,
 avec chaque version de chaque mode de recherche. L'exemple
 [`examples/evaluation-plan.json`](examples/evaluation-plan.json) compare deux porte-drones
 (`swarm-carrier`, 20 drones, et `large-swarm-carrier`, 40 drones), deux flottes chacun, deux

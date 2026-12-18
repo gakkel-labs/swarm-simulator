@@ -106,7 +106,7 @@ when the plan file comes. An unknown key of the live demo only gives a warning.
 **7. In two steps.**
 - **#161**: the mission file, its full check, and the removal of the mission keys. The fleet and
   scoring keys stay as they are until the next step.
-- **A new issue**: the evaluation plan file, which replaces the other `swarm.scoring.*` and
+- **#239**: the evaluation plan file, which replaces the other `swarm.scoring.*` and
   `swarm.optimizer.*` keys, and adds several drone carriers and variations of the Boids weights.
 
 ## Consequences

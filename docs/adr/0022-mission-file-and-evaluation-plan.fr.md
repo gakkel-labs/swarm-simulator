@@ -117,7 +117,7 @@ démo donne seulement un avertissement.
 **7. En deux temps.**
 - **#161** : le fichier de mission, sa vérification complète et la suppression des clés de
   mission. Les clés de la flotte et du scoring restent telles quelles jusqu'à l'étape suivante.
-- **Une nouvelle issue** : le fichier de plan d'évaluation, qui remplace les autres clés
+- **#239** : le fichier de plan d'évaluation, qui remplace les autres clés
   `swarm.scoring.*` et `swarm.optimizer.*`, et ajoute plusieurs porte-drones et les variations des
   poids Boids.
 

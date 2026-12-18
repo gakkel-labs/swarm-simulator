@@ -248,6 +248,25 @@ class JsonMissionFileTest {
         }
 
         @Test
+        void numberTooLargeForADouble_isRefusedWithTheOtherErrors() {
+            assertThat(errorsOf(minimalWith("dropPoint",
+                    "{ \"eastMeters\": 1e999, \"northMeters\": 2500 }")
+                    .replace("\"seabedDepthMeters\": 3900", "\"seabedDepthMeters\": -5")))
+                    .hasSize(2)
+                    .anySatisfy(error -> assertThat(error)
+                            .startsWith("dropPoint.eastMeters: ")
+                            .endsWith("is not valid, expected a finite number"));
+        }
+
+        @Test
+        void sameFieldTwice_isRefused() {
+            assertThat(errorsOf(MINIMAL.replace("\"limitTimeHours\": 12",
+                    "\"limitTimeHours\": 12, \"limitTimeHours\": 1200")))
+                    .singleElement().asString().startsWith("file: is not valid JSON")
+                    .contains("limitTimeHours");
+        }
+
+        @Test
         void severalErrors_areAllReportedAtOnce() {
             assertThat(errorsOf("""
                     {

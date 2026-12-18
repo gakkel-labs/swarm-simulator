@@ -274,8 +274,8 @@ La liste complète, avec les valeurs par défaut, est commentée dans
 
 Les anciennes clés `SWARM_WORLD_*` / `swarm.world.*` ont été renommées : si l'une d'elles est
 encore là, le serveur refuse de démarrer et donne le nouveau nom. Une clé `swarm.*` ou une
-variable `SWARM_*` inconnue donne seulement un avertissement au démarrage de la démo, avec la clé
-connue la plus proche quand cela ressemble à une faute de frappe.
+variable `SWARM_*` inconnue donne un avertissement au démarrage de la démo, du scoring et de
+l'optimiseur, avec la clé connue la plus proche quand cela ressemble à une faute de frappe.
 
 ### Noter une configuration de flotte (scoring)
 

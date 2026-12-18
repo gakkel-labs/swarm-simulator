@@ -1,6 +1,5 @@
 package fr.gakkel.swarmsimulator.swarmserver.scoring;
 
-import fr.gakkel.swarmsimulator.swarmserver.config.JsonDroneCatalogRepository;
 import fr.gakkel.swarmsimulator.swarmserver.config.OptimizerSettings;
 import fr.gakkel.swarmsimulator.swarmserver.config.SearchPatternName;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
@@ -43,8 +42,7 @@ public final class OptimizerCommand {
         // Every input is checked before the first simulation: a wrong one stops here (#161).
         Optional<Prepared> prepared = CommandStart.prepare(() -> {
             OptimizerSettings settings = OptimizerSettings.load();
-            DroneCatalog catalog = JsonDroneCatalogRepository
-                    .fromLocation(settings.droneCatalogLocation()).load();
+            DroneCatalog catalog = CommandStart.loadCatalog(settings.droneCatalogLocation());
             FleetsToTry fleets = new CatalogFleets(catalog,
                     catalog.droneCarrier(settings.droneCarrierModel()), settings.droneCounts(),
                     searchPatternsToTry(settings));

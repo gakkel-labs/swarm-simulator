@@ -100,6 +100,8 @@ public record OptimizerSettings(
     }
 
     static OptimizerSettings load(Map<String, String> env, Properties props) {
+        // A typo in a key would give a score on a value nobody chose: said before any simulation.
+        KnownSettingKeys.unknownKeys(env, props).forEach(LOG::warn);
         warnAboutScoringFleetKeys(env, props);
         List<SearchPatternName> searchPatterns = readSearchPatterns(env, props);
         Map<String, List<LineSpacing>> lineSpacings = readLineSpacings(env, props);

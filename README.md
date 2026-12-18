@@ -267,8 +267,8 @@ The full list, with defaults, is commented in
 [`swarm-server/src/main/resources/application.properties`](swarm-server/src/main/resources/application.properties).
 
 The old `SWARM_WORLD_*` / `swarm.world.*` keys were renamed: using one stops the start and gives
-the new name. An unknown `swarm.*` key or `SWARM_*` variable only gives a warning at the start of
-the live demo, with the closest known key when it looks like a typo.
+the new name. An unknown `swarm.*` key or `SWARM_*` variable gives a warning at the start of the
+live demo, the scoring and the optimizer, with the closest known key when it looks like a typo.
 
 ### Scoring a fleet configuration
 

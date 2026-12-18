@@ -1,8 +1,12 @@
 package fr.gakkel.swarmsimulator.swarmserver.scoring;
 
+import fr.gakkel.swarmsimulator.swarmserver.config.InputError;
 import fr.gakkel.swarmsimulator.swarmserver.config.InvalidInputException;
+import fr.gakkel.swarmsimulator.swarmserver.config.JsonDroneCatalogRepository;
+import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 
 import java.io.PrintStream;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -29,6 +33,21 @@ final class CommandStart {
         } catch (InvalidInputException | IllegalArgumentException exception) {
             errorStream.println("Nothing was simulated: " + exception.getMessage());
             return Optional.empty();
+        }
+    }
+
+    /**
+     * Loads the drone catalog at {@code location}. A catalog that cannot be read or is not valid
+     * is a wrong input of the operator, not a bug of the server.
+     *
+     * @throws InvalidInputException naming the catalog and what is wrong with it
+     */
+    static DroneCatalog loadCatalog(String location) {
+        try {
+            return JsonDroneCatalogRepository.fromLocation(location).load();
+        } catch (IllegalStateException exception) {
+            throw new InvalidInputException(location,
+                    List.of(new InputError("file", exception.getMessage())));
         }
     }
 }

@@ -67,6 +67,15 @@ class CommandStartTest {
     }
 
     @Test
+    void missingDroneCatalog_isAWrongInputNotABug() {
+        Optional<Object> prepared = CommandStart.prepare(
+                () -> CommandStart.loadCatalog("no-such-catalog.json"), errorStream);
+
+        assertThat(prepared).isEmpty();
+        assertThat(errorOutput()).contains("no-such-catalog.json").doesNotContain("\tat ");
+    }
+
+    @Test
     void exitCode_isTwoForAWrongInput() {
         assertThat(CommandStart.INVALID_INPUT_EXIT_CODE).isEqualTo(2);
     }

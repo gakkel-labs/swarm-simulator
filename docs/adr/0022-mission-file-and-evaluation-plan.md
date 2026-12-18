@@ -87,7 +87,9 @@ starts, and refuses a plan above a limit; the limit is set by the issue of the p
 - An unknown field is refused, so a typo (`limitTimeHour`) is never ignored in silence.
 - A missing required field is an error; a missing optional field takes its default value, and the
   default is written in the logs.
-- The drone carrier and the drone models are checked against the catalog in the same list.
+- With the plan file (#239), the drone carriers and the drone models are checked against the
+  catalog in the same list. Until then the catalog is checked just after the mission file, still
+  before any simulation.
 - If one error is found, no simulation runs and the command ends with exit code 2 and the list,
   with no Java stack trace.
 
@@ -101,7 +103,7 @@ it will get the same list of errors, to show under each field of its form. This 
 **6. Old keys are refused, not ignored.** A mission key left in the environment or in
 `application.properties` (`swarm.scoring.search-area.width`…) stops the command with the field of
 the mission file that replaces it, as for the keys already renamed. The keys of the plan follow
-when the plan file comes. An unknown key of the live demo only gives a warning.
+when the plan file comes. An unknown `swarm.*` key or `SWARM_*` variable gives a warning, with the closest known key.
 
 **7. In two steps.**
 - **#161**: the mission file, its full check, and the removal of the mission keys. The fleet and

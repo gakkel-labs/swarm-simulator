@@ -9,6 +9,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.StreamReadFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -39,7 +40,9 @@ public final class JsonMissionFile {
 
     private static final Logger LOG = LoggerFactory.getLogger(JsonMissionFile.class);
 
-    private static final ObjectMapper MAPPER = JsonMapper.builder().build();
+    // A field written twice is refused: the operator could read the first value, the last wins.
+    private static final ObjectMapper MAPPER = JsonMapper.builder()
+            .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build();
 
     private static final String SEARCH_AREA = "searchArea";
     private static final String DROP_POINT = "dropPoint";
@@ -266,6 +269,12 @@ public final class JsonMissionFile {
         private Optional<Double> number(JsonNode value, String path) {
             if (!value.isNumber()) {
                 errors.add(new InputError(path, value + " is not valid, expected a number"));
+                return Optional.empty();
+            }
+            // 1e999 is read as an infinity: refused here, with the other errors of the file.
+            if (!Double.isFinite(value.doubleValue())) {
+                errors.add(new InputError(path, value
+                        + " is not valid, expected a finite number"));
                 return Optional.empty();
             }
             return Optional.of(value.doubleValue());

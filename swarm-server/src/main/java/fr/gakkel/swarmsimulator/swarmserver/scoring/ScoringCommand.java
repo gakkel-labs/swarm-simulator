@@ -1,6 +1,5 @@
 package fr.gakkel.swarmsimulator.swarmserver.scoring;
 
-import fr.gakkel.swarmsimulator.swarmserver.config.JsonDroneCatalogRepository;
 import fr.gakkel.swarmsimulator.swarmserver.config.ScoringSettings;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
@@ -45,8 +44,7 @@ public final class ScoringCommand {
         // Every input is checked before the first simulation: a wrong one stops here (#161).
         Optional<Prepared> prepared = CommandStart.prepare(() -> {
             ScoringSettings settings = ScoringSettings.load();
-            DroneCatalog catalog = JsonDroneCatalogRepository
-                    .fromLocation(settings.droneCatalogLocation()).load();
+            DroneCatalog catalog = CommandStart.loadCatalog(settings.droneCatalogLocation());
             return new Prepared(settings, settings.fleetConfiguration(catalog));
         }, System.err);
         if (prepared.isEmpty()) {

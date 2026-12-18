@@ -96,7 +96,9 @@ l'issue du plan.
   silence.
 - Un champ obligatoire absent est une erreur ; un champ facultatif absent prend sa valeur par
   défaut, et cette valeur est écrite dans les logs.
-- Le porte-drones et les modèles de drones sont vérifiés dans le catalogue, dans la même liste.
+- Avec le fichier de plan (#239), les porte-drones et les modèles de drones sont vérifiés dans
+  le catalogue, dans la même liste. D'ici là, le catalogue est vérifié juste après le fichier de
+  mission, toujours avant toute simulation.
 - S'il y a une erreur, aucune simulation ne tourne, et la commande s'arrête avec le code de sortie
   2 et la liste, sans pile d'exceptions Java.
 
@@ -111,8 +113,8 @@ d'où viennent ses données.
 **6. Les anciennes clés sont refusées, pas ignorées.** Une clé de mission restée dans
 l'environnement ou dans `application.properties` (`swarm.scoring.search-area.width`…) arrête la
 commande en donnant le champ du fichier de mission qui la remplace, comme pour les clés déjà
-renommées. Les clés du plan suivront quand le fichier de plan arrivera. Une clé inconnue de la
-démo donne seulement un avertissement.
+renommées. Les clés du plan suivront quand le fichier de plan arrivera. Une clé `swarm.*` ou une
+variable `SWARM_*` inconnue donne un avertissement, avec la clé connue la plus proche.
 
 **7. En deux temps.**
 - **#161** : le fichier de mission, sa vérification complète et la suppression des clés de

@@ -457,6 +457,7 @@ mvn verify
 
 ### Pour aller plus loin
 
+- [`docs/produit/project-write-up.fr.md`](docs/produit/project-write-up.fr.md) : une page sur l'étape 2 : le problème, les choix, les premiers chiffres.
 - [`docs/produit/persona-operateur.fr.md`](docs/produit/persona-operateur.fr.md) : le persona de l'opérateur.
 - [`docs/produit/glossaire.fr.md`](docs/produit/glossaire.fr.md) : le glossaire (les mots du projet).
 - [`docs/architecture.fr.md`](docs/architecture.fr.md) : flux backend ↔ Unity, threads,

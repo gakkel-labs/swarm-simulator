@@ -147,6 +147,11 @@ ligne 4                                 #######      #######
 | **Limites** | Les bords de la zone de recherche (dans la simulation, les bords du monde). Les drones sont repoussés quand ils s'en approchent trop. | ✅ |
 | **Prédateur** | Un animal qui chasse les drones, **seulement dans la démo** en direct : il rend la scène vivante et montre pourquoi un drone disparaît. Ce n'est pas une notion de mission : les lots de simulations n'en ont jamais. Activé par défaut dans la vue en direct, on peut le désactiver. | ✅ (*Predator*) |
 | **Errance** | Un petit mouvement aléatoire pour que l'essaim n'ait pas l'air mécanique. | ✅ |
+| **Comportement de l'essaim** | Comment l'essaim s'est comporté pendant les simulations : plus proche voisin, quasi-collisions, dispersion et recouvrement. Il se place à côté du score et l'explique, il ne le change jamais (#195). | ✅ (`SwarmBehaviour`, `SwarmBehaviourSummary`) |
+| **Distance de sécurité** | Deux drones de détection plus proches que cette distance font une **quasi-collision**. Un réglage du plan d'évaluation, 10 m par défaut. | ✅ (`EvaluationPlan.safeDistanceMeters`) |
+| **Quasi-collision** | Deux drones de détection qui passent sous la distance de sécurité. Comptée une fois, quand ils y entrent. Ce n'est pas une vraie collision : aucun drone n'est perdu. | ✅ (`NearCollisionCounter`) |
+| **Dispersion** | L'éloignement des drones autour du centre de l'essaim. | ✅ (`SwarmSample`) |
+| **Recouvrement** | La part du fond fouillé qui l'a été plus d'une fois. Un peu de recouvrement est voulu (des lignes qui voient le fond deux fois), trop de recouvrement fait perdre du temps. | ✅ (`SeabedCoverage.overlapPercent`) |
 
 Détails et formules : [`../01-boids-rules.fr.md`](../01-boids-rules.fr.md).
 

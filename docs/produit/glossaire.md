@@ -147,6 +147,11 @@ line 4                                 #######      #######
 | **Boundary** | The edges of the search area (in the simulation, the edges of the world). Drones are pushed back when they get too close. | ✅ |
 | **Predator** | An animal that chases the drones, **only in the live demo**: it makes the scene lively and shows why a drone disappears. It is not a mission concept: batch runs never have one. On by default in the live view; it can be switched off. | ✅ (*Predator*) |
 | **Wander** | A little random movement so the swarm does not look mechanical. | ✅ |
+| **Swarm behaviour** | How the swarm behaved during the simulations: closest neighbour, near-collisions, spread and overlap. It sits next to the score and explains it, it never changes it (#195). | ✅ (`SwarmBehaviour`, `SwarmBehaviourSummary`) |
+| **Safe distance** | Two detection drones closer than this are a **near-collision**. A setting of the evaluation plan, 10 m by default. | ✅ (`EvaluationPlan.safeDistanceMeters`) |
+| **Near-collision** | Two detection drones that come closer than the safe distance. Counted once, when they enter it. Not a real collision: no drone is lost. | ✅ (`NearCollisionCounter`) |
+| **Spread** | How far the drones are from the centre of the swarm. | ✅ (`SwarmSample`) |
+| **Overlap** | The share of the searched seabed that was searched more than once. Some overlap is chosen (lines that see the seabed twice), too much is time lost. | ✅ (`SeabedCoverage.overlapPercent`) |
 
 Details and formulas: [`../01-boids-rules.md`](../01-boids-rules.md).
 

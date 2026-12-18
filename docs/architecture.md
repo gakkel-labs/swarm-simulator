@@ -85,9 +85,11 @@ fr.gakkel.swarmsimulator.swarmserver
 │                  # PerfectKnowledge (what each drone knows), SimulatedSensors (what its sonar gives),
 │                  # WorldFactory, SimulationLoop, SimulationService,
 │                  # SimulationConstants, FlockingDiagnostician,
-│                  # DiagnosticsConfig, CohesionMetric (sliding-window spread), CohesionCsvExporter
+│                  # DiagnosticsConfig, CohesionMetric (sliding-window spread), CohesionCsvExporter,
+│                  # SwarmBehaviour (how the swarm behaved in one run), SwarmSample, NearCollisionCounter
 ├── evaluation     # ScenarioSet (the common scenarios), Scoring (one fleet on these scenarios),
 │                  # Score (mission success probability, margin of error, estimated time),
+│                  # SwarmBehaviourSummary (the swarm behaviour of every simulation, next to the score),
 │                  # FleetsToTry and PlanFleets (the fleet configurations of the plan), RatedFleet,
 │                  # ScenarioSuccesses, FleetComparison (real difference or luck), ProposedFleets
 ├── scoring        # ParallelScoring (simulations side by side, on their own threads), ScoringCommand (main),

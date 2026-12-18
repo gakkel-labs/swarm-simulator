@@ -358,6 +358,7 @@ every configuration of the plan. An example for a scoring,
 | `simulationCount` | `300` | Number of simulations of each configuration, one for each scenario; more simulations give a narrower margin of error |
 | `seed` | `42` | The seed of the scenarios: the same seed gives the same scenarios again |
 | `successThresholdPercent` | `80` | For the optimizer: the lowest mission success probability accepted, fleets below it are not proposed |
+| `safeDistanceMeters` | `10` | For the swarm behaviour: two detection drones closer than this are a near-collision. The same for every fleet of the plan, so their swarms compare fairly. 10 m is our own choice: shorter than the perception radius of Boids (25 m), a few lengths of a drone. We found no public figure for underwater drones |
 
 Each search pattern is a list of **versions**, and each version is tried as it is, with no
 crossing: three versions of Boids give three configurations for each fleet. A version can have a
@@ -414,6 +415,31 @@ mission success probability 34.3 % (103/300 scenarios, margin of error: 29.2 to 
   the fleet. When the drones search past the coverage threshold, the line also says how many more
   hours it took and up to which coverage.
 
+On its own line after the score comes the **swarm behaviour** (#195). It says *why* a fleet
+scores as it does, and never changes its score:
+
+```
+Swarm behaviour - 300 simulations | closest neighbour 1254.1 m
+| near-collisions 0.1 per simulation, 0.00 per drone-hour | spread 2441.8 m | overlap 26.5 %
+```
+
+- **Closest neighbour**: the mean distance from each detection drone to its closest other drone.
+- **Near-collisions**: how many times two detection drones came closer than the safe distance
+  (`safeDistanceMeters`). A pair counts once when it enters the safe distance, not at every
+  moment while it stays close. Per drone-hour, swarms of different sizes compare.
+- **Spread**: how far the drones are from the centre of the swarm (a standard deviation, the
+  same value as the cohesion spread of the live demo).
+- **Overlap**: the share of the searched seabed that was searched more than once, on the grid of
+  the coverage. A cell counts again when another drone sweeps it, or when the same drone comes
+  back to it later.
+
+Only the drones that search count: not the ones lost, diving, coming up or at the surface. The
+drones are measured every 2 s of simulation time, so the scoring stays fast. The values are
+computed for every search pattern: the lawnmower and the ant colony alone are the baseline to
+judge the versions of Boids. In the example, the drones are launched one by one and never meet:
+more than a kilometre between two drones, and their sonars still search the same seabed a
+quarter of the time.
+
 ### Finding the best fleet (optimizer)
 
 The **optimizer** tries many fleet configurations on the same mission and proposes three of them
@@ -436,7 +462,9 @@ Before the first simulation, the command logs the number of configurations and o
 a warning: the computation will take long. It starts anyway; the operator can stop it and shorten
 the plan.
 
-Every fleet is scored on the same scenarios, and the command logs one line per fleet. In a terminal, a progress bar
+Every fleet is scored on the same scenarios, and the command logs one line per fleet, followed
+by the line of its swarm behaviour (see above): this is where two versions of Boids show how
+their swarms differ. In a terminal, a progress bar
 below counts the simulations of all the fleets and shows the fleet being scored. Among the
 fleets that reach the threshold, it proposes **the safest** (best success probability), **the
 fastest** (shortest estimated time) and **the most economical** (fewest hours of drones in the

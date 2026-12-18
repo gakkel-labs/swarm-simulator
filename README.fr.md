@@ -370,6 +370,7 @@ les configurations du plan. Exemple pour un scoring,
 | `simulationCount` | `300` | Nombre de simulations de chaque configuration, une par scénario ; plus il y en a, plus la marge d'erreur est étroite |
 | `seed` | `42` | La graine des scénarios : la même graine redonne les mêmes scénarios |
 | `successThresholdPercent` | `80` | Pour l'optimiseur : la plus petite probabilité de réussite acceptée, les flottes en dessous ne sont pas proposées |
+| `safeDistanceMeters` | `10` | Pour le comportement de l'essaim : deux drones de détection plus proches que cette distance font une quasi-collision. La même pour toutes les flottes du plan, pour comparer leurs essaims à égalité. 10 m est notre propre choix : moins que le rayon de perception de Boids (25 m), quelques longueurs de drone. Nous n'avons trouvé aucun chiffre public pour les drones sous-marins |
 
 Chaque mode de recherche est une liste de **versions**, et chaque version est essayée telle quelle,
 sans croisement : trois versions de Boids donnent trois configurations par flotte. Une version peut
@@ -428,6 +429,33 @@ mission success probability 34.3 % (103/300 scenarios, margin of error: 29.2 to 
   flotte. Quand les drones cherchent au-delà du seuil de couverture, la ligne dit aussi combien
   d'heures de plus ils y ont passé, et jusqu'à quelle couverture.
 
+Sur sa propre ligne, après le score, vient le **comportement de l'essaim** (#195). Il dit
+*pourquoi* une flotte obtient son score, et ne change jamais ce score :
+
+```
+Swarm behaviour - 300 simulations | closest neighbour 1254.1 m
+| near-collisions 0.1 per simulation, 0.00 per drone-hour | spread 2441.8 m | overlap 26.5 %
+```
+
+- **Plus proche voisin** (*closest neighbour*) : la distance moyenne entre chaque drone de
+  détection et son plus proche voisin.
+- **Quasi-collisions** (*near-collisions*) : combien de fois deux drones de détection sont passés
+  sous la distance de sécurité (`safeDistanceMeters`). Une paire compte une fois quand elle entre
+  sous cette distance, pas à chaque instant où elle reste proche. Ramené à l'heure-drone, on peut
+  comparer des essaims de tailles différentes.
+- **Dispersion** (*spread*) : l'éloignement des drones autour du centre de l'essaim (un
+  écart-type, la même valeur que la dispersion de cohésion de la démo en direct).
+- **Recouvrement** (*overlap*) : la part du fond fouillé qui l'a été plus d'une fois, sur la
+  grille de la couverture. Une cellule compte à nouveau quand un autre drone la balaie, ou quand
+  le même drone y revient plus tard.
+
+Seuls comptent les drones qui cherchent : ni les drones perdus, ni ceux qui descendent, remontent
+ou attendent en surface. Les drones sont mesurés toutes les 2 s de temps simulé, pour que le
+scoring reste rapide. Les valeurs sont calculées pour tous les modes de recherche : la tondeuse et
+les fourmis seules servent de référence pour juger les versions de Boids. Dans l'exemple, les
+drones sont mis à l'eau un par un et ne se retrouvent jamais : plus d'un kilomètre entre deux
+drones, et leurs sonars fouillent quand même le même fond un quart du temps.
+
 ### Trouver la meilleure flotte (optimiseur)
 
 L'**optimiseur** essaie beaucoup de configurations de flotte sur la même mission et en propose
@@ -451,7 +479,9 @@ Avant la première simulation, la commande écrit le nombre de configurations et
 elle ajoute un avertissement : le calcul sera long. Elle démarre quand même ; l'opérateur peut
 l'arrêter et raccourcir son plan.
 
-Toutes les flottes sont notées sur les mêmes scénarios, et la commande écrit une ligne par flotte. Dans un terminal, une barre
+Toutes les flottes sont notées sur les mêmes scénarios, et la commande écrit une ligne par
+flotte, suivie de la ligne du comportement de son essaim (voir plus haut) : c'est là que deux
+versions de Boids montrent en quoi leurs essaims diffèrent. Dans un terminal, une barre
 de progression en dessous compte les simulations de toutes les flottes et montre la flotte en cours.
 Parmi les flottes qui atteignent le seuil, elle propose **la plus sûre** (meilleure probabilité de
 réussite), **la plus rapide** (temps estimé le plus court) et **la plus économe** (le moins

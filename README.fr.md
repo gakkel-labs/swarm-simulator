@@ -434,7 +434,7 @@ Sur sa propre ligne, après le score, vient le **comportement de l'essaim** (#19
 
 ```
 Swarm behaviour - 300 simulations | closest neighbour 1254.1 m
-| near-collisions 0.1 per simulation, 0.00 per drone-hour | spread 2441.8 m | overlap 26.5 %
+| near-collisions 0.1 per simulation, 0.00 per drone-hour | spread 2441.8 m | overlap 26.2 %
 ```
 
 - **Plus proche voisin** (*closest neighbour*) : la distance moyenne entre chaque drone de

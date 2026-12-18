@@ -420,7 +420,7 @@ scores as it does, and never changes its score:
 
 ```
 Swarm behaviour - 300 simulations | closest neighbour 1254.1 m
-| near-collisions 0.1 per simulation, 0.00 per drone-hour | spread 2441.8 m | overlap 26.5 %
+| near-collisions 0.1 per simulation, 0.00 per drone-hour | spread 2441.8 m | overlap 26.2 %
 ```
 
 - **Closest neighbour**: the mean distance from each detection drone to its closest other drone.

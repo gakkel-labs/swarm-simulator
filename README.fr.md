@@ -509,6 +509,26 @@ le délai de réapparition après le prédateur), donc deux exécutions peuvent 
 le temps. Une horloge de simulation avec un moteur `step(dt)` est prévue avant
 l'optimiseur (étape 2).
 
+### Vérification rapide (plan smoke)
+
+Le plan d'évaluation complet prend plusieurs minutes. Pour vérifier en quelques secondes qu'un
+changement n'a rien cassé, lancez le **plan smoke** : une petite flotte (5 drones à sonar latéral
+sur `swarm-carrier`), chaque mode de recherche une fois avec ses réglages par défaut, 5 simulations
+chacun, sur une mission de 2 × 2 km
+([`examples/smoke-mission.json`](examples/smoke-mission.json),
+[`examples/smoke-plan.json`](examples/smoke-plan.json)) : 25 simulations.
+
+```bash
+SWARM_MISSION_FILE=examples/smoke-mission.json SWARM_EVALUATION_PLAN_FILE=examples/smoke-plan.json mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.OptimizerCommand"
+```
+
+Rien n'est cassé quand la commande écrit `5 fleet configurations x 5 simulations = 25
+simulations`, puis une ligne par mode de recherche, et se termine sans erreur. Ses chiffres ne
+sont pas un résultat : 5 simulations sont trop peu pour noter une flotte, et
+l'alerte « aucune flotte n'atteint le seuil de réussite » est normale ici. La même vérification
+tourne dans `mvn verify` (`SmokePlanTest`) : chaque mode de recherche doit faire ses 5 simulations
+et couvrir une partie du fond.
+
 ### Organisation du dépôt
 
 | Chemin           | Rôle                                                          |

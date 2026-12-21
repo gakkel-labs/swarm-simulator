@@ -9,6 +9,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneIdentity;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.TestIdentities;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneKnowledge;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneMessage;
 import java.util.List;
@@ -24,7 +25,7 @@ class PerfectKnowledgeTest {
     private final Agent third = drone(3, 30);
 
     private final Function<Agent, DroneIdentity> identities =
-            agent -> new DroneIdentity((int) agent.id().getLeastSignificantBits() - 1, 3,
+            agent -> TestIdentities.of((int) agent.id().getLeastSignificantBits() - 1, 3,
                     agent.specification().movement());
 
     private static Agent drone(long id, double east) {

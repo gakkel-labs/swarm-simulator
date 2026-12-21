@@ -22,7 +22,7 @@ class LawnmowerSearchPatternTest {
     private static final double DEPTH_Y = -50;
     /** The lines are at 42.5, 77.5, 162.5 and 197.5 m from the west side. */
     private static final SearchArea SEARCH_AREA = new SearchArea(240, 400);
-    private static final DroneIdentity ALONE = new DroneIdentity(0, 1, MOVEMENT);
+    private static final DroneIdentity ALONE = TestIdentities.of(0, 1, MOVEMENT);
 
     private final LawnmowerSearchPattern pattern =
             new LawnmowerSearchPattern(new LineSpacing(35, 85));
@@ -117,8 +117,8 @@ class LawnmowerSearchPatternTest {
 
     @Test
     void steer_twoDronesOfTheFleet_eachFollowsItsOwnBlock() {
-        DroneIdentity first = new DroneIdentity(0, 2, MOVEMENT);
-        DroneIdentity second = new DroneIdentity(1, 2, MOVEMENT);
+        DroneIdentity first = TestIdentities.of(0, 2, MOVEMENT);
+        DroneIdentity second = TestIdentities.of(1, 2, MOVEMENT);
 
         List<Vector3D> west = swim(first, at(120, 0), 0, 1000);
         List<Vector3D> east = swim(second, at(120, 0), 0, 1000);

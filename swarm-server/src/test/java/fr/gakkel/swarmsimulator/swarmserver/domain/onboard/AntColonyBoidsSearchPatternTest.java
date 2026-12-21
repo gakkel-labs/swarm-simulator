@@ -27,7 +27,7 @@ class AntColonyBoidsSearchPatternTest {
     private static final double CELL_METERS = 10;
     private static final BoidsConfig BOIDS = BoidsConfig.builder().build();
     private static final double MARK_WEIGHT = 2;
-    private static final DroneIdentity FIRST_OF_TWO = new DroneIdentity(0, 2, MOVEMENT);
+    private static final DroneIdentity FIRST_OF_TWO = TestIdentities.of(0, 2, MOVEMENT);
     private static final Vector3D NORTH = new Vector3D(0, 0, 1.5);
 
     private static AntColonyBoidsSearchPattern pattern(double markWeight, long seed) {
@@ -120,7 +120,7 @@ class AntColonyBoidsSearchPatternTest {
             for (double east = 540; east <= 980; east += 40) {
                 intentions.add(new DroneMessage.Position(sender++, 0, east, 0, 0, 10));
             }
-            DroneIdentity firstOfThirteen = new DroneIdentity(0, 13, MOVEMENT);
+            DroneIdentity firstOfThirteen = TestIdentities.of(0, 13, MOVEMENT);
             int pushedWest = 0;
             for (long seed : fiftySeeds()) {
                 Vector3D steer = pattern(seed).steer(new DroneKnowledge(firstOfThirteen,

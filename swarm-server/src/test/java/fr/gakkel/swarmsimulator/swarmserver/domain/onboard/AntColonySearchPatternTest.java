@@ -24,7 +24,7 @@ class AntColonySearchPatternTest {
     private static final SeenBand BAND = new SeenBand(0, 25);
     private static final double CELL_METERS = 10;
     private static final double MINIMUM_LEG_METERS = 200;
-    private static final DroneIdentity FIRST_OF_TWO = new DroneIdentity(0, 2, MOVEMENT);
+    private static final DroneIdentity FIRST_OF_TWO = TestIdentities.of(0, 2, MOVEMENT);
     private static final Vector3D NORTH = new Vector3D(0, 0, 1.5);
 
     private static AntColonySearchPattern pattern(long seed) {
@@ -230,7 +230,7 @@ class AntColonySearchPatternTest {
         for (double east = 540; east <= 980; east += 40) {
             intentions.add(new DroneMessage.Leg(sender++, 0, east, 0, east, 1000));
         }
-        DroneIdentity firstOfThirteen = new DroneIdentity(0, 13, MOVEMENT);
+        DroneIdentity firstOfThirteen = TestIdentities.of(0, 13, MOVEMENT);
         int headingWest = 0;
         for (long seed : fiftySeeds()) {
             Vector3D steer = pattern(seed).steer(new DroneKnowledge(firstOfThirteen,

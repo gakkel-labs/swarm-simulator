@@ -66,12 +66,12 @@ final class CarrierOperations implements DroneOperations {
         /** When it was back at the surface, or lost. */
         private double leftWaterAtSeconds;
 
-        private DroneState(PlannedDrone plan, Agent agent, int droneCount,
+        private DroneState(PlannedDrone plan, Agent agent, List<Double> swathWidthsMeters,
                            double headingRadians) {
             this.plan = plan;
             this.agent = agent;
-            this.identity = new DroneIdentity(plan.launchIndex(), droneCount,
-                    plan.specification().movement());
+            this.identity = new DroneIdentity(plan.launchIndex(), plan.specification().movement(),
+                    plan.specification().acousticModem().rangeMeters(), swathWidthsMeters);
             this.headingRadians = headingRadians;
         }
 
@@ -112,10 +112,14 @@ final class CarrierOperations implements DroneOperations {
         }
         this.dropPoint = Objects.requireNonNull(dropPoint, "dropPoint");
         this.recoveryStations = recoveryStations;
+        // Each drone knows the swath of every place of the fleet from the mission (#245).
+        List<Double> swathWidthsMeters = plan.drones().stream()
+                .map(planned -> planned.specification().searchSensor().swathWidthMeters())
+                .toList();
         List<DroneState> states = new ArrayList<>(onBoard.size());
         for (int index = 0; index < onBoard.size(); index++) {
             DroneState state = new DroneState(plan.drones().get(index), onBoard.get(index).agent(),
-                    onBoard.size(), onBoard.get(index).headingRadians());
+                    swathWidthsMeters, onBoard.get(index).headingRadians());
             states.add(state);
             byId.put(state.agent.id(), state);
         }

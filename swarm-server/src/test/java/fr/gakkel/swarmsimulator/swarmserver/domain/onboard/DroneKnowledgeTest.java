@@ -17,7 +17,7 @@ class DroneKnowledgeTest {
 
     private static final SearchArea SEARCH_AREA = new SearchArea(100, 50);
 
-    private static final DroneIdentity IDENTITY = new DroneIdentity(0, 1,
+    private static final DroneIdentity IDENTITY = TestIdentities.of(0, 1,
             new MovementLimits(1.5, 10, 1, 1.5, 15, 6000));
 
     private static Motion atRest(double east) {

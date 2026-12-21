@@ -19,7 +19,7 @@ class BoidsSearchPatternTest {
     private static final Motion NEIGHBOR = atRest(55);
     private static final Motion TOO_FAR = atRest(90);
 
-    private static final DroneIdentity IDENTITY = new DroneIdentity(0, 1,
+    private static final DroneIdentity IDENTITY = TestIdentities.of(0, 1,
             new MovementLimits(1.5, 10, 1, 1.5, 15, 6000));
 
     private static Motion atRest(double east) {

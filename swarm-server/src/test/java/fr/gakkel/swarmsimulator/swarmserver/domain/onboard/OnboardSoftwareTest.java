@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 class OnboardSoftwareTest {
 
     private static final DroneKnowledge KNOWLEDGE = new DroneKnowledge(
-            new DroneIdentity(0, 1, new MovementLimits(1.5, 10, 1, 1.5, 15, 6000)),
+            TestIdentities.of(0, 1, new MovementLimits(1.5, 10, 1, 1.5, 15, 6000)),
             new Motion(new Vector3D(50, -50, 25), Vector3D.ZERO), List.of(),
             new SearchArea(100, 50), 100, List.of(), Optional.empty(), 0, List.of());
 

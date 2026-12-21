@@ -24,6 +24,10 @@ import java.util.Set;
  * spacing of the lines stays the same. When its strip changes, it first sweeps the lines it has
  * not seen in this pass, then starts a new pass over its whole strip.
  *
+ * <p>The lines go south-north or west-east (#250). Each drone chooses the direction once, from the
+ * mission and the size of the fleet, like the lawnmower: every drone gets the same one, so the
+ * strip centers they tell each other are distances across the same lines.
+ *
  * <p>The same object steers every drone of a run, so it keeps the memory of each of them, by
  * place in the fleet. A drone never reads the memory of another one: it only hears messages.
  */
@@ -31,8 +35,9 @@ public final class SpreadLawnmowerSearchPattern implements SearchPattern {
 
     /** What one drone remembers during its search. */
     private static final class DroneMemory {
+        private final LineDirection lineDirection;
         private final KnownStrips strips;
-        private final List<Double> allLinesEastMeters;
+        private final List<Double> allLinesAcrossMeters;
         /** The lines of the strip, and the ones already swept in this pass. */
         private List<Double> ownLines;
         private final Set<Double> sweptLines = new HashSet<>();
@@ -42,14 +47,17 @@ public final class SpreadLawnmowerSearchPattern implements SearchPattern {
         private boolean leftoverTrack;
         private LawnmowerTrack track;
 
-        private DroneMemory(KnownStrips strips, List<Double> allLinesEastMeters) {
+        private DroneMemory(LineDirection lineDirection, KnownStrips strips,
+                            List<Double> allLinesAcrossMeters) {
+            this.lineDirection = lineDirection;
             this.strips = strips;
-            this.allLinesEastMeters = allLinesEastMeters;
+            this.allLinesAcrossMeters = allLinesAcrossMeters;
         }
     }
 
     private final LineSpacing lineSpacing;
     private final double silenceSeconds;
+    private final Optional<LineDirection> lineDirection;
     private final Map<Integer, DroneMemory> memoryByLaunchIndex = new HashMap<>();
 
     /**
@@ -57,8 +65,20 @@ public final class SpreadLawnmowerSearchPattern implements SearchPattern {
      *                                place
      */
     public SpreadLawnmowerSearchPattern(LineSpacing lineSpacing, Duration silenceBeforeForgetting) {
+        this(lineSpacing, silenceBeforeForgetting, Optional.empty());
+    }
+
+    /**
+     * @param silenceBeforeForgetting how long a drone stays silent before its neighbors take its
+     *                                place
+     * @param lineDirection           the way the lines go, or empty to choose it for each
+     *                                mission, like the lawnmower
+     */
+    public SpreadLawnmowerSearchPattern(LineSpacing lineSpacing, Duration silenceBeforeForgetting,
+                                        Optional<LineDirection> lineDirection) {
         this.lineSpacing = Objects.requireNonNull(lineSpacing, "lineSpacing");
         this.silenceSeconds = silenceBeforeForgetting.toMillis() / 1000.0;
+        this.lineDirection = Objects.requireNonNull(lineDirection, "lineDirection");
     }
 
     @Override
@@ -67,7 +87,7 @@ public final class SpreadLawnmowerSearchPattern implements SearchPattern {
                 knowledge.identity().launchIndex(), launchIndex -> startMemory(knowledge));
         memory.strips.hear(knowledge.messagesHeard(), knowledge.clockSeconds());
         List<Double> lines = linesIn(memory.strips.stripAt(knowledge.clockSeconds()),
-                memory.allLinesEastMeters, memory.strips.centerEastMeters());
+                memory.allLinesAcrossMeters, memory.strips.centerAcrossMeters());
         if (memory.track == null) {
             memory.ownLines = lines;
             startTrack(memory, lines, knowledge);
@@ -124,7 +144,7 @@ public final class SpreadLawnmowerSearchPattern implements SearchPattern {
     private static void startTrack(DroneMemory memory, List<Double> lines,
                                    DroneKnowledge knowledge) {
         memory.track = LawnmowerTrack.from(knowledge.estimatedPosition(), lines,
-                knowledge.searchArea(), LineDirection.SOUTH_NORTH);
+                knowledge.searchArea(), memory.lineDirection);
         memory.legsDone = 0;
         memory.lineBeingSwept = null;
     }
@@ -133,30 +153,32 @@ public final class SpreadLawnmowerSearchPattern implements SearchPattern {
     public Optional<DroneMessage> messageOf(DroneIdentity identity) {
         return Optional.ofNullable(memoryByLaunchIndex.get(identity.launchIndex()))
                 .map(memory -> new DroneMessage.StripCenter(identity.launchIndex(),
-                        memory.strips.centerEastMeters()));
+                        memory.strips.centerAcrossMeters()));
     }
 
     private DroneMemory startMemory(DroneKnowledge knowledge) {
         DroneIdentity identity = knowledge.identity();
-        SearchArea searchArea = knowledge.searchArea();
-        return new DroneMemory(
-                new KnownStrips(identity, searchArea, silenceSeconds, knowledge.clockSeconds()),
-                LawnmowerLines.over(searchArea, lineSpacing, identity.droneCount()).eastMeters());
+        LineDirection direction = lineDirection.orElseGet(() -> LawnmowerLines.fastestDirection(
+                knowledge.searchArea(), lineSpacing, identity.droneCount()));
+        SearchArea lineFrame = direction.swapIfWestEast(knowledge.searchArea());
+        return new DroneMemory(direction,
+                new KnownStrips(identity, lineFrame, silenceSeconds, knowledge.clockSeconds()),
+                LawnmowerLines.over(lineFrame, lineSpacing, identity.droneCount()).acrossMeters());
     }
 
     // The lines of the lawnmower in the strip. A strip narrower than the space between two lines
     // (never with the drones of a real fleet) still gets the line nearest its middle.
     private static List<Double> linesIn(KnownStrips.Strip strip, List<Double> allLines,
-                                        double centerEastMeters) {
+                                        double centerAcrossMeters) {
         List<Double> lines = allLines.stream()
-                .filter(line -> line >= strip.westMeters() && line < strip.eastMeters())
+                .filter(line -> line >= strip.fromMeters() && line < strip.toMeters())
                 .toList();
         if (!lines.isEmpty()) {
             return lines;
         }
         double nearest = allLines.getFirst();
         for (double line : allLines) {
-            if (Math.abs(line - centerEastMeters) < Math.abs(nearest - centerEastMeters)) {
+            if (Math.abs(line - centerAcrossMeters) < Math.abs(nearest - centerAcrossMeters)) {
                 nearest = line;
             }
         }

@@ -399,9 +399,7 @@ public final class JsonEvaluationPlanFile {
                 case "boids" -> boids(node, path)
                         .map(boids -> new SearchPatternVersion.Boids(name, boids)).orElse(null);
                 case "lawnmower" -> lawnmower(node, path, name);
-                case "lawnmowerSpread" -> lineSpacing(node, path)
-                        .map(spacing -> new SearchPatternVersion.SpreadLawnmower(name, spacing))
-                        .orElse(null);
+                case "lawnmowerSpread" -> spreadLawnmower(node, path, name);
                 case "antColony" -> markHalfLife(node, path)
                         .map(halfLife -> new SearchPatternVersion.AntColony(name, halfLife))
                         .orElse(null);
@@ -459,6 +457,16 @@ public final class JsonEvaluationPlanFile {
         }
 
         // "southNorth" or "westEast"; no field: chosen for each mission (#225).
+        private SearchPatternVersion spreadLawnmower(JsonNode node, String path,
+                                                     Optional<String> name) {
+            Optional<Optional<LineSpacing>> spacing = lineSpacing(node, path);
+            Optional<Optional<LineDirection>> direction = lineDirection(node, path);
+            if (spacing.isEmpty() || direction.isEmpty()) {
+                return null;
+            }
+            return new SearchPatternVersion.SpreadLawnmower(name, spacing.get(), direction.get());
+        }
+
         private Optional<Optional<LineDirection>> lineDirection(JsonNode node, String path) {
             JsonNode value = node.get(LINE_DIRECTION);
             if (value == null) {
@@ -693,7 +701,7 @@ public final class JsonEvaluationPlanFile {
         Map<String, Set<String>> fields = new LinkedHashMap<>();
         fields.put("boids", boids);
         fields.put("lawnmower", Set.of(NAME, LINE_SPACING, LINE_DIRECTION));
-        fields.put("lawnmowerSpread", Set.of(NAME, LINE_SPACING));
+        fields.put("lawnmowerSpread", Set.of(NAME, LINE_SPACING, LINE_DIRECTION));
         fields.put("antColony", Set.of(NAME, MARK_HALF_LIFE));
         fields.put("antColonyBoids", antColonyBoids);
         return fields;

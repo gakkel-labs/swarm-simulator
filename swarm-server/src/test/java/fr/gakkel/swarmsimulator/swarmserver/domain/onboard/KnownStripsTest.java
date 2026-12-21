@@ -45,9 +45,9 @@ class KnownStripsTest {
         middle.hear(plannedBut(2), 60);
         KnownStrips.Strip strip = middle.stripAt(60);
 
-        assertThat(strip.westMeters()).isCloseTo(400, within(1e-9));
-        assertThat(strip.eastMeters()).isCloseTo(600, within(1e-9));
-        assertThat(middle.centerEastMeters()).isCloseTo(500, within(1e-9));
+        assertThat(strip.fromMeters()).isCloseTo(400, within(1e-9));
+        assertThat(strip.toMeters()).isCloseTo(600, within(1e-9));
+        assertThat(middle.centerAcrossMeters()).isCloseTo(500, within(1e-9));
     }
 
     @Test
@@ -57,8 +57,8 @@ class KnownStripsTest {
         western.hear(plannedBut(0), 60);
         KnownStrips.Strip strip = western.stripAt(60);
 
-        assertThat(strip.westMeters()).isZero();
-        assertThat(strip.eastMeters()).isCloseTo(200, within(1e-9));
+        assertThat(strip.fromMeters()).isZero();
+        assertThat(strip.toMeters()).isCloseTo(200, within(1e-9));
     }
 
     @Test
@@ -69,7 +69,7 @@ class KnownStripsTest {
         second.hear(plannedBut(1, 2), 60 + SILENCE_SECONDS);
         KnownStrips.Strip strip = second.stripAt(60 + SILENCE_SECONDS);
 
-        assertThat(strip.eastMeters()).isCloseTo(400, within(1e-9));
+        assertThat(strip.toMeters()).isCloseTo(400, within(1e-9));
     }
 
     @Test
@@ -81,9 +81,9 @@ class KnownStripsTest {
         KnownStrips.Strip strip = second.stripAt(61 + SILENCE_SECONDS);
 
         // Middle between the drones 0 (100 m) and 3 (700 m).
-        assertThat(second.centerEastMeters()).isCloseTo(400, within(1e-9));
-        assertThat(strip.westMeters()).isCloseTo(250, within(1e-9));
-        assertThat(strip.eastMeters()).isCloseTo(550, within(1e-9));
+        assertThat(second.centerAcrossMeters()).isCloseTo(400, within(1e-9));
+        assertThat(strip.fromMeters()).isCloseTo(250, within(1e-9));
+        assertThat(strip.toMeters()).isCloseTo(550, within(1e-9));
     }
 
     @Test
@@ -96,7 +96,7 @@ class KnownStripsTest {
         second.hear(plannedBut(1), 62 + SILENCE_SECONDS);
         KnownStrips.Strip strip = second.stripAt(62 + SILENCE_SECONDS);
 
-        assertThat(strip.eastMeters()).isCloseTo(400, within(1e-9));
+        assertThat(strip.toMeters()).isCloseTo(400, within(1e-9));
     }
 
     @Test
@@ -107,7 +107,7 @@ class KnownStripsTest {
         western.hear(List.of(planned(1), planned(2)), 10 * SILENCE_SECONDS);
         western.stripAt(10 * SILENCE_SECONDS);
 
-        assertThat(western.centerEastMeters()).isCloseTo(100, within(1e-9));
+        assertThat(western.centerAcrossMeters()).isCloseTo(100, within(1e-9));
     }
 
     @Test
@@ -119,7 +119,7 @@ class KnownStripsTest {
         fourth.hear(plannedBut(3, 4), 61 + SILENCE_SECONDS);
         KnownStrips.Strip strip = fourth.stripAt(61 + SILENCE_SECONDS);
 
-        assertThat(strip.eastMeters()).isEqualTo(1000);
+        assertThat(strip.toMeters()).isEqualTo(1000);
     }
 
     @Test
@@ -131,7 +131,7 @@ class KnownStripsTest {
         second.hear(plannedBut(1, 2), 61 + SILENCE_SECONDS);
         second.stripAt(61 + SILENCE_SECONDS);
 
-        assertThat(second.centerEastMeters()).isCloseTo(400, within(1e-9));
+        assertThat(second.centerAcrossMeters()).isCloseTo(400, within(1e-9));
     }
 
     @Test
@@ -145,16 +145,16 @@ class KnownStripsTest {
         // They tell each other the middle of their strip at each step, until it settles.
         for (int step = 0; step < 100; step++) {
             now++;
-            western.hear(List.of(new DroneMessage.StripCenter(4, eastern.centerEastMeters())), now);
-            eastern.hear(List.of(new DroneMessage.StripCenter(0, western.centerEastMeters())), now);
+            western.hear(List.of(new DroneMessage.StripCenter(4, eastern.centerAcrossMeters())), now);
+            eastern.hear(List.of(new DroneMessage.StripCenter(0, western.centerAcrossMeters())), now);
             western.stripAt(now);
             eastern.stripAt(now);
         }
 
-        assertThat(western.stripAt(now).westMeters()).isZero();
-        assertThat(western.stripAt(now).eastMeters()).isCloseTo(500, within(1e-6));
-        assertThat(eastern.stripAt(now).westMeters()).isCloseTo(500, within(1e-6));
-        assertThat(eastern.stripAt(now).eastMeters()).isEqualTo(1000);
+        assertThat(western.stripAt(now).fromMeters()).isZero();
+        assertThat(western.stripAt(now).toMeters()).isCloseTo(500, within(1e-6));
+        assertThat(eastern.stripAt(now).fromMeters()).isCloseTo(500, within(1e-6));
+        assertThat(eastern.stripAt(now).toMeters()).isEqualTo(1000);
     }
 
     @Test
@@ -165,7 +165,7 @@ class KnownStripsTest {
         middle.hear(List.of(), 61 + SILENCE_SECONDS);
         KnownStrips.Strip strip = middle.stripAt(61 + SILENCE_SECONDS);
 
-        assertThat(strip.westMeters()).isZero();
-        assertThat(strip.eastMeters()).isEqualTo(1000);
+        assertThat(strip.fromMeters()).isZero();
+        assertThat(strip.toMeters()).isEqualTo(1000);
     }
 }

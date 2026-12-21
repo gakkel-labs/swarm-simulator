@@ -2,6 +2,7 @@ package fr.gakkel.swarmsimulator.swarmserver.domain.onboard;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import fr.gakkel.swarmsimulator.swarmserver.domain.LineDirection;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Motion;
 import fr.gakkel.swarmsimulator.swarmserver.domain.MovementLimits;
@@ -27,6 +28,12 @@ class SpreadLawnmowerSearchPatternTest {
     private static final Duration SILENCE = Duration.ofMinutes(5);
     private static final DroneIdentity WEST_OF_TWO = TestIdentities.of(0, 2, MOVEMENT);
     private static final DroneMessage EAST_DRONE_IN_PLACE = new DroneMessage.StripCenter(1, 180);
+    /**
+     * The same search area turned a quarter: for west-east lines, the lines are at 42.5, 77.5,
+     * 162.5 and 197.5 m from the south side.
+     */
+    private static final SearchArea WIDE_AREA = new SearchArea(400, 240);
+    private static final DroneMessage NORTH_DRONE_IN_PLACE = EAST_DRONE_IN_PLACE;
 
     private final SpreadLawnmowerSearchPattern pattern =
             new SpreadLawnmowerSearchPattern(PAIRS, SILENCE);
@@ -38,8 +45,14 @@ class SpreadLawnmowerSearchPatternTest {
     private static DroneKnowledge knowledge(DroneIdentity identity, Vector3D position,
                                             Vector3D velocity, double clockSeconds,
                                             List<DroneMessage> heard) {
+        return knowledge(identity, SEARCH_AREA, position, velocity, clockSeconds, heard);
+    }
+
+    private static DroneKnowledge knowledge(DroneIdentity identity, SearchArea searchArea,
+                                            Vector3D position, Vector3D velocity,
+                                            double clockSeconds, List<DroneMessage> heard) {
         return new DroneKnowledge(identity, new Motion(position, velocity), List.of(),
-                SEARCH_AREA, 100, List.of(), Optional.empty(), clockSeconds, heard);
+                searchArea, 100, List.of(), Optional.empty(), clockSeconds, heard);
     }
 
     /**
@@ -49,20 +62,28 @@ class SpreadLawnmowerSearchPatternTest {
     private static List<Vector3D> swim(SearchPattern searchPattern, DroneIdentity identity,
                                        Vector3D start, int seconds,
                                        IntFunction<List<DroneMessage>> heardAt) {
+        return swim(searchPattern, identity, SEARCH_AREA, start, seconds, heardAt);
+    }
+
+    private static List<Vector3D> swim(SearchPattern searchPattern, DroneIdentity identity,
+                                       SearchArea searchArea, Vector3D start, int seconds,
+                                       IntFunction<List<DroneMessage>> heardAt) {
         List<Vector3D> positions = new ArrayList<>(List.of(start));
         Vector3D position = start;
         double heading = Math.PI / 2;
         for (int second = 0; second < seconds; second++) {
             Vector3D velocity = new Vector3D(Math.cos(heading), 0, Math.sin(heading))
                     .scale(CRUISE_SPEED);
-            Vector3D wish = velocity.add(searchPattern.steer(
-                    knowledge(identity, position, velocity, second, heardAt.apply(second))));
+            Vector3D wish = velocity.add(searchPattern.steer(knowledge(identity, searchArea,
+                    position, velocity, second, heardAt.apply(second))));
             double turn = Math.IEEEremainder(
                     Math.atan2(wish.z(), wish.x()) - heading, 2 * Math.PI);
             heading += Math.clamp(turn, -MAX_TURN_PER_SECOND, MAX_TURN_PER_SECOND);
             position = at(
-                    Math.clamp(position.x() + Math.cos(heading) * CRUISE_SPEED, 0, 240),
-                    Math.clamp(position.z() + Math.sin(heading) * CRUISE_SPEED, 0, 400));
+                    Math.clamp(position.x() + Math.cos(heading) * CRUISE_SPEED, 0,
+                            searchArea.widthEastMeters()),
+                    Math.clamp(position.z() + Math.sin(heading) * CRUISE_SPEED, 0,
+                            searchArea.lengthNorthMeters()));
             positions.add(position);
         }
         return positions;
@@ -81,13 +102,20 @@ class SpreadLawnmowerSearchPatternTest {
         return lines;
     }
 
+    /** The west-east lines crossed at mid-length, in order: where the drone passes 200 m east. */
+    private static List<Long> westEastLinesSwum(List<Vector3D> positions) {
+        return linesSwum(positions.stream()
+                .map(position -> LineDirection.WEST_EAST.swapIfWestEast(position))
+                .toList());
+    }
+
     @Test
     void swim_aloneInTheFleet_followsTheSameLinesAsTheLawnmower() {
         DroneIdentity alone = TestIdentities.of(0, 1, MOVEMENT);
 
         List<Vector3D> spread = swim(pattern, alone, at(42.5, 0), 2500, second -> List.of());
-        List<Vector3D> lawnmower = swim(new LawnmowerSearchPattern(PAIRS, Optional.empty()), alone, at(42.5, 0),
-                2500, second -> List.of());
+        List<Vector3D> lawnmower = swim(new LawnmowerSearchPattern(PAIRS, Optional.empty()),
+                alone, at(42.5, 0), 2500, second -> List.of());
 
         assertThat(spread).isEqualTo(lawnmower);
     }
@@ -116,6 +144,54 @@ class SpreadLawnmowerSearchPatternTest {
 
         // Its two lines first, then the two lines of the lost drone, then a new pass over all.
         assertThat(linesSwum(positions)).startsWith(425L, 775L, 1625L, 1975L, 1975L, 1625L);
+    }
+
+    @Test
+    void swim_noDirectionInAWideArea_choosesTheSameWestEastLinesAsTheLawnmower() {
+        DroneIdentity alone = TestIdentities.of(0, 1, MOVEMENT);
+
+        List<Vector3D> spread = swim(pattern, alone, WIDE_AREA, at(0, 42.5), 2500,
+                second -> List.of());
+        List<Vector3D> lawnmower = swim(new LawnmowerSearchPattern(PAIRS, Optional.empty()),
+                alone, WIDE_AREA, at(0, 42.5), 2500, second -> List.of());
+
+        assertThat(spread).isEqualTo(lawnmower);
+        assertThat(westEastLinesSwum(spread)).containsOnly(425L, 775L, 1625L, 1975L);
+    }
+
+    @Test
+    void swim_westEastNeighborStillTalking_keepsToItsHalf() {
+        SpreadLawnmowerSearchPattern westEast = new SpreadLawnmowerSearchPattern(PAIRS, SILENCE,
+                Optional.of(LineDirection.WEST_EAST));
+
+        List<Vector3D> positions = swim(westEast, WEST_OF_TWO, WIDE_AREA, at(0, 42.5), 2500,
+                second -> List.of(NORTH_DRONE_IN_PLACE));
+
+        assertThat(westEastLinesSwum(positions)).containsOnly(425L, 775L);
+    }
+
+    @Test
+    void swim_westEastNeighborSilentLongerThanTheWait_sweepsItsLinesToo() {
+        SpreadLawnmowerSearchPattern westEast = new SpreadLawnmowerSearchPattern(PAIRS, SILENCE,
+                Optional.of(LineDirection.WEST_EAST));
+
+        List<Vector3D> positions = swim(westEast, WEST_OF_TWO, WIDE_AREA, at(0, 42.5), 2500,
+                second -> second < 60 ? List.of(NORTH_DRONE_IN_PLACE) : List.of());
+
+        assertThat(westEastLinesSwum(positions)).contains(1625L, 1975L);
+    }
+
+    @Test
+    void swim_southNorthAskedInAWideArea_keepsSouthNorthLines() {
+        SpreadLawnmowerSearchPattern southNorth = new SpreadLawnmowerSearchPattern(PAIRS,
+                SILENCE, Optional.of(LineDirection.SOUTH_NORTH));
+        DroneIdentity alone = TestIdentities.of(0, 1, MOVEMENT);
+
+        List<Vector3D> positions = swim(southNorth, alone, WIDE_AREA, at(0, 0), 3000,
+                second -> List.of());
+
+        // Four pairs 100 m wide over the 400 m from west to east: the first line of each pair.
+        assertThat(linesSwum(positions)).startsWith(325L).contains(1325L, 2325L, 3325L);
     }
 
     @Test

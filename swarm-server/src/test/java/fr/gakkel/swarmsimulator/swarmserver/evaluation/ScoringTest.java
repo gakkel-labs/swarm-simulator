@@ -28,9 +28,8 @@ class ScoringTest {
     private static final SearchArea SEARCH_AREA = new SearchArea(3000, 5000);
     private static final DroneCarrierSpecification CARRIER =
             new DroneCarrierSpecification("swarm-carrier", 20, 1, 1);
-    // Cohesion gathers the drones, so that some come closer than the safe distance (#246).
     private static final SearchPatternSettings BOIDS =
-            new SearchPatternSettings.Boids(BoidsConfig.builder().cohesionWeight(1.5).build());
+            new SearchPatternSettings.Boids(BoidsConfig.builder().build());
     private static final FleetConfiguration FLEET_WITHOUT_CARRIER =
             FleetConfiguration.ofOneModel(TestDrones.scoringDetectionDrone(), 3, BOIDS);
     private static final FleetConfiguration FLEET =

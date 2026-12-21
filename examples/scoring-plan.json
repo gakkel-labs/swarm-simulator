@@ -3,7 +3,7 @@
     { "groups": [ { "droneCarrier": "swarm-carrier", "drones": { "side-scan-drone": 10 } } ] }
   ],
   "searchPatterns": {
-    "boids": [ { "name": "default" } ]
+    "boids": [ { "name": "complet" } ]
   },
   "simulationCount": 300,
   "seed": 42

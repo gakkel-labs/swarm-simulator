@@ -43,7 +43,9 @@ public record ResilienceReport(int fleetDroneCount, Share withoutLoss,
      * @param brokenSuccesses        among the successes without loss, those that fail with it
      * @param fixedFailures          failures without loss that succeed with it, by chance: the
      *                               search took another path
-     * @param dropPerLostDronePoints the success lost, in points, divided by the drones lost
+     * @param dropPerLostDronePoints the success lost, in points, divided by the mean number of
+     *                               drones really lost: a loss that could not happen costs
+     *                               nothing; empty when no drone was lost
      * @param coverageLost           the coverage each block lost, in points (mean of the runs)
      * @param lossesNotPossible      losses that did not happen: no drone was in the water during
      *                               their window
@@ -122,11 +124,14 @@ public record ResilienceReport(int fleetDroneCount, Share withoutLoss,
         long lossesHappened = withLossRuns.stream()
                 .mapToLong(SimulationResult::forcedLossCount).sum();
         long lossesAsked = (long) lossCase.droneCount() * withLossRuns.size();
+        double meanDronesLost = (double) lossesHappened / withLossRuns.size();
         return new Row(lossCase, Optional.of(withLoss),
                 Optional.of(new Share(broken, successesWithoutLoss)), fixed,
                 OptionalDouble.of(meanCoverage(withLossRuns)),
-                OptionalDouble.of((withoutLoss.percent() - withLoss.percent())
-                        / lossCase.droneCount()),
+                meanDronesLost > 0
+                        ? OptionalDouble.of((withoutLoss.percent() - withLoss.percent())
+                                / meanDronesLost)
+                        : OptionalDouble.empty(),
                 meanMap(withoutLossRuns).flatMap(before ->
                         meanMap(withLossRuns).map(before::minus)),
                 lossesAsked - lossesHappened);
@@ -181,14 +186,14 @@ public record ResilienceReport(int fleetDroneCount, Share withoutLoss,
         Share broken = row.brokenSuccesses().orElseThrow();
         return String.format(Locale.ROOT, "%s (%.0f %% of the fleet): success %s, broken %d/%d"
                         + " (%.1f %%, margin of error: %.1f to %.1f %%), fixed %d,"
-                        + " mean coverage %.1f %%, drop %.1f points per lost drone,"
+                        + " mean coverage %.1f %%, drop %s points per lost drone,"
                         + " losses not possible %d",
                 what, 100.0 * lossCase.droneCount() / fleetDroneCount,
                 share(row.withLoss().orElseThrow()), broken.successCount(),
                 broken.scenarioCount(), broken.percent(), broken.lowestPercent(),
                 broken.highestPercent(), row.fixedFailures(),
                 row.meanCoveragePercent().orElseThrow(),
-                row.dropPerLostDronePoints().orElseThrow(), row.lossesNotPossible());
+                dropText(row.dropPerLostDronePoints()), row.lossesNotPossible());
     }
 
     // North at the top, as on a sea chart.
@@ -208,6 +213,12 @@ public record ResilienceReport(int fleetDroneCount, Share withoutLoss,
             map.append(System.lineSeparator());
         }
         return map.toString();
+    }
+
+    private static String dropText(OptionalDouble dropPoints) {
+        return dropPoints.isPresent()
+                ? String.format(Locale.ROOT, "%.1f", dropPoints.getAsDouble())
+                : "-";
     }
 
     private static char symbol(double dropPoints) {

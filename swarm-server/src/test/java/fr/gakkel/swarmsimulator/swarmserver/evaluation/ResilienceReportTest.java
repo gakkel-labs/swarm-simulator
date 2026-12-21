@@ -89,6 +89,29 @@ class ResilienceReportTest {
     }
 
     @Test
+    void of_lossesThatCouldNotHappen_divideTheDropByTheDronesReallyLost() {
+        // Two scenarios, both successes without loss. One drone really lost in only one of
+        // them, which fails: 50 points lost for 0.5 drone lost on average.
+        List<ScenarioResilience> scenarios = List.of(
+                scenario(result(true, 90, 0), result(true, 90, 0)),
+                scenario(result(true, 90, 0), result(false, 80, 1)));
+
+        ResilienceReport.Row row = report(scenarios).rows().get(0);
+
+        assertThat(row.dropPerLostDronePoints().orElseThrow()).isCloseTo(100.0, within(1e-9));
+    }
+
+    @Test
+    void of_noDroneReallyLost_hasNoDropPerLostDrone() {
+        List<ScenarioResilience> scenarios =
+                List.of(scenario(result(true, 90, 0), result(true, 90, 0)));
+
+        ResilienceReport.Row row = report(scenarios).rows().get(0);
+
+        assertThat(row.dropPerLostDronePoints()).isEmpty();
+    }
+
+    @Test
     void of_oneLoss_givesTheCoverageLostOnTheMap() {
         ResilienceReport.Row row = report(tenScenarios()).rows().get(0);
 

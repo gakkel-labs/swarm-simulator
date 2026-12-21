@@ -100,6 +100,14 @@ public record SimulationResult(RunEnded end, List<SimulationEvent> events,
     }
 
     /** How many drones the loss risk of the mission took during the run (ADR-0012). */
+    /** How many drones were lost on purpose in a resilience run (#234). */
+    public long forcedLossCount() {
+        return events.stream()
+                .filter(event -> event instanceof DroneLost lost
+                        && lost.cause() == LossCause.FORCED)
+                .count();
+    }
+
     public long lostDroneCount() {
         return events.stream()
                 .filter(event -> event instanceof DroneLost lost

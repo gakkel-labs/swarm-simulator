@@ -9,6 +9,8 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EndConditions;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
+import fr.gakkel.swarmsimulator.swarmserver.domain.ForcedLoss;
+import fr.gakkel.swarmsimulator.swarmserver.domain.ForcedLosses;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LossRiskLevel;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Obstacle;
@@ -42,6 +44,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.SensorMeasure;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.SpreadLawnmowerSearchPattern;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -102,6 +105,8 @@ public final class Simulation {
     private final SimulationClock clock = new SimulationClock();
     private final List<PendingRespawn> pendingRespawns = new ArrayList<>();
     private final List<UUID> lostDroneIds = new ArrayList<>();
+    // The forced losses still to come, by time (#234). Set once, before the first step.
+    private final List<ForcedLoss> pendingForcedLosses = new ArrayList<>();
     private RunEnded runEnd;
     private Optional<ThresholdReached> thresholdReached = Optional.empty();
     private OptionalDouble estimatedMissionEnd = OptionalDouble.empty();
@@ -199,6 +204,23 @@ public final class Simulation {
     public static Simulation create(FleetConfiguration fleet, Mission mission, Scenario scenario,
                                     EndConditions endConditions, DemoOptions demo,
                                     double safeDistanceMeters) {
+        return create(fleet, mission, scenario, endConditions, demo, safeDistanceMeters,
+                ForcedLosses.none());
+    }
+
+    /**
+     * The same, where the fleet also loses drones on purpose, to measure its resilience (#234).
+     * These losses draw nothing from the random streams of the run: with no forced loss, the run
+     * is exactly the scoring run of the same scenario.
+     */
+    public static Simulation create(FleetConfiguration fleet, Mission mission, Scenario scenario,
+                                    EndConditions endConditions, DemoOptions demo,
+                                    double safeDistanceMeters, ForcedLosses forcedLosses) {
+        Objects.requireNonNull(forcedLosses, "forcedLosses");
+        if (!forcedLosses.losses().isEmpty()
+                && !(endConditions instanceof EndConditions.MissionEnd)) {
+            throw new IllegalArgumentException("only a mission run can lose drones on purpose");
+        }
         if (endConditions instanceof EndConditions.MissionEnd && !demo.equals(DemoOptions.none())) {
             throw new IllegalArgumentException(
                     "a mission run has no demo option (predator, respawn), got " + demo);
@@ -252,6 +274,9 @@ public final class Simulation {
                 new Random(masterSeed ^ LOSS_RISK_SEED_SALT),
                 new Random(masterSeed ^ DETECTION_SEED_SALT), demo.respawnEatenDrones(),
                 endConditions, operations, safeDistanceMeters);
+        forcedLosses.losses().stream()
+                .sorted(Comparator.comparingDouble(ForcedLoss::atSeconds))
+                .forEach(simulation.pendingForcedLosses::add);
         // No random draw here: the same seed gives the same swarm with or without a wreck.
         scenario.wreckPosition().ifPresent(wreckPosition -> {
             if (!world.isInBounds(wreckPosition)) {
@@ -384,9 +409,10 @@ public final class Simulation {
      * Moves the world forward by {@code stepSeconds} of simulation time and returns what happened,
      * in order. The order inside a step: the drones that must come back up start their ascent,
      * drones move, the clock advances, drones reach the surface or are launched, some drones may
-     * be lost (loss risk), the demo predator hunts, the seabed seen by the sensors is added to
-     * the coverage, the swarm behaviour is sampled, the target is checked, the drones whose
-     * respawn delay is over come back, then the end conditions are checked.
+     * be lost (loss risk, then the forced losses of a resilience run), the demo predator hunts,
+     * the seabed seen by the sensors is added to the coverage, the swarm behaviour is sampled,
+     * the target is checked, the drones whose respawn delay is over come back, then the end
+     * conditions are checked.
      *
      * @throws IllegalStateException if the run is already over
      */
@@ -406,6 +432,7 @@ public final class Simulation {
         clock.advance(stepSeconds);
         operations.afterMove(world, clock.elapsedSeconds(), events);
         loseDronesAtRisk(stepSeconds, events);
+        loseForcedDrones(events);
         huntWithPredator(stepSeconds, events);
         // Only the drones still in the world, and whose sensor works: a drone lost in this step,
         // or still diving, cannot report the target.
@@ -461,6 +488,31 @@ public final class Simulation {
                 operations.droneLost(agent, clock.elapsedSeconds());
                 lostDroneIds.add(agent.id());
                 events.add(new DroneLost(agent.id(), LossCause.LOSS_RISK, clock.elapsedSeconds()));
+            }
+        }
+    }
+
+    // A loss whose time has come takes one of the drones in the water, picked by its draw in
+    // the sorted order of the world. With none in the water, it waits until the end of its
+    // window, then it is given up: the run counts fewer forced losses than asked.
+    private void loseForcedDrones(List<SimulationEvent> events) {
+        double nowSeconds = clock.elapsedSeconds();
+        Iterator<ForcedLoss> pending = pendingForcedLosses.iterator();
+        while (pending.hasNext()) {
+            ForcedLoss loss = pending.next();
+            if (loss.atSeconds() > nowSeconds) {
+                return;
+            }
+            List<Agent> inWater = List.copyOf(world.agents());
+            if (nowSeconds > loss.latestSeconds()) {
+                pending.remove();
+            } else if (!inWater.isEmpty()) {
+                Agent agent = inWater.get((int) (loss.droneDraw() * inWater.size()));
+                world.removeAgent(agent);
+                operations.droneLost(agent, nowSeconds);
+                lostDroneIds.add(agent.id());
+                events.add(new DroneLost(agent.id(), LossCause.FORCED, nowSeconds));
+                pending.remove();
             }
         }
     }

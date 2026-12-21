@@ -352,7 +352,7 @@ class JsonEvaluationPlanFileTest {
         void sameVersionTwice_isRefused_evenWithAnotherName() {
             assertThat(errorsOf(withPatterns("""
                     { "boids": [ { "name": "a" }, { "name": "b" }, { "name": "a",
-                                   "separationWeight": 3 } ] }
+                                   "separationWeight": 4 } ] }
                     """))).containsExactly(
                     "searchPatterns.boids[1]: has the same settings as searchPatterns.boids[0],"
                             + " it would be scored twice",

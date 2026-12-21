@@ -73,7 +73,7 @@ public record BoidsConfig(
 
     public static final class Builder {
 
-        private double separationWeight        = 1.8;
+        private double separationWeight        = 3.0;
         private double alignmentWeight         = 1.5;
         private double cohesionWeight          = 1.5;
         private double wanderWeight            = 0.0;

@@ -24,18 +24,25 @@ public final class BoidsRules {
         this.rng    = Objects.requireNonNull(rng, "rng");
     }
 
-    public Vector3D separation(Vector3D position, List<Motion> neighbors) {
+    /**
+     * Each neighbour pushes away with a strength from 1, when it touches the drone, down to 0 at
+     * the edge of the separation radius of the pair: (radius - distance) / radius. The pushes add
+     * up, and the result is never longer than 1, like the other rules (#246).
+     */
+    public Vector3D separation(Vector3D position, List<TooCloseNeighbor> neighbors) {
         if (neighbors.isEmpty()) return Vector3D.ZERO;
 
         Vector3D sum = Vector3D.ZERO;
-        for (Motion neighbor : neighbors) {
+        for (TooCloseNeighbor neighbor : neighbors) {
             Vector3D away = position.subtract(neighbor.position());
-            double dist = away.magnitude();
-            if (dist > MIN_SEPARATION_DISTANCE) {
-                sum = sum.add(away.scale(1.0 / (dist * dist)));
+            double distance = away.magnitude();
+            double radius = neighbor.separationRadiusMeters();
+            if (distance > MIN_SEPARATION_DISTANCE && distance < radius) {
+                double strength = (radius - distance) / radius;
+                sum = sum.add(away.scale(strength / distance));
             }
         }
-        return sum.normalize();
+        return sum.magnitude() > 1.0 ? sum.normalize() : sum;
     }
 
     public Vector3D alignment(List<Motion> neighbors) {
@@ -131,7 +138,7 @@ public final class BoidsRules {
 
     // package-private: classical Boids composition (separation + alignment + cohesion).
     // Public callers must use steer(knowledge) which adds environmental forces.
-    Vector3D steer(Vector3D position, List<Motion> tooClose, List<Motion> heard) {
+    Vector3D steer(Vector3D position, List<TooCloseNeighbor> tooClose, List<Motion> heard) {
         return separation(position, tooClose).scale(config.separationWeight())
                 .add(alignment(heard).scale(config.alignmentWeight()))
                 .add(cohesion(position, heard).scale(config.cohesionWeight()));
@@ -146,10 +153,10 @@ public final class BoidsRules {
         Vector3D position = knowledge.estimatedPosition();
         DroneIdentity identity = knowledge.identity();
         List<KnownDrone> heard = knowledge.neighborsWithin(identity.modemRangeMeters());
-        List<Motion> tooClose = heard.stream()
-                .filter(other -> isCloserThan(position, other,
+        List<TooCloseNeighbor> tooClose = heard.stream()
+                .map(other -> new TooCloseNeighbor(other.position(),
                         identity.separationRadiusWith(other.launchIndex())))
-                .map(KnownDrone::motion)
+                .filter(neighbor -> isCloserThan(position, neighbor))
                 .toList();
         List<Motion> heardMotions = heard.stream().map(KnownDrone::motion).toList();
         Vector3D result = steer(position, tooClose, heardMotions)
@@ -166,7 +173,8 @@ public final class BoidsRules {
     }
 
     // Squared distances: no square root in the loop the Boids run the most.
-    private static boolean isCloserThan(Vector3D position, KnownDrone other, double meters) {
-        return position.distanceSquaredTo(other.position()) <= meters * meters;
+    private static boolean isCloserThan(Vector3D position, TooCloseNeighbor neighbor) {
+        double radius = neighbor.separationRadiusMeters();
+        return position.distanceSquaredTo(neighbor.position()) < radius * radius;
     }
 }

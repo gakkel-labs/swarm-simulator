@@ -8,8 +8,8 @@
   ],
   "searchPatterns": {
     "boids": [
-      { "name": "default" },
-      { "name": "spread-out", "separationWeight": 3.0, "cohesionWeight": 0.5 }
+      { "name": "complet" },
+      { "name": "dispersion", "cohesionWeight": 0 }
     ],
     "lawnmower": [
       { "name": "fitted to the sonars" },

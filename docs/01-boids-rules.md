@@ -47,7 +47,7 @@ and losses of the modem come with #180.
 
 | # | Rule | Code | Reynolds? | Output |
 |---|------|------|-----------|--------|
-| 1 | Separation | `separation` | yes | unit vector |
+| 1 | Separation | `separation` | yes | length 0 to 1, grows as the neighbour gets closer |
 | 2 | Alignment | `alignment` | yes | unit vector |
 | 3 | Cohesion | `cohesion` | yes | unit vector |
 | 4 | Boundary repulsion | `boundaryRepulsion` | no | unit vector |
@@ -90,8 +90,9 @@ obstacles, predator) or at nothing (wander).
 **Goal:** don't get too close to your neighbours.
 
 **Principle:** each neighbour pushes the drone away. The push points away from the neighbour and
-its strength is **1/d**: a neighbour twice as close pushes twice as hard. The result is
-normalized.
+its strength is **(R − d) / R**, where R is the separation radius of the pair: 1 when the
+neighbour touches the drone, 0 at the edge of the radius. The pushes add up, and the result is
+never longer than 1 ([ADR-0024](adr/0024-graded-separation-and-three-boids-settings.md)).
 
 ```text
 function separation(agent, neighbours):
@@ -100,13 +101,14 @@ function separation(agent, neighbours):
     for each n in neighbours:                  # the neighbours closer than the separation radius
         away = agent.position - n.position
         d = |away|
-        if d > ε:
-            sum += away / d²                   # = unit(away) / d → strength 1/d
-    return normalize(sum)                      # (0, 0, 0) if sum is zero
+        R = n.separationRadius                 # the wider swath of the pair
+        if ε < d < R:
+            sum += (away / d) · (R − d) / R    # unit(away) · strength
+    return sum if |sum| ≤ 1 else normalize(sum)
 ```
 
 > Only the neighbours closer than the separation radius push: the wider swath of the pair, 100 m
-> between two side-scan drones. A neighbour at 100 m pushes 100 times less than one at 1 m.
+> between two side-scan drones. A neighbour at 25 m pushes with 0.75, one at 75 m with 0.25.
 > Alignment and cohesion use every neighbour the modem hears.
 
 ---
@@ -276,9 +278,9 @@ Default values (`BoidsConfig`). Each one can be changed at start with an environ
 
 | Parameter                  | Default           | Role                                                            | Effect if increased                          |
 | -------------------------- | ----------------- | --------------------------------------------------------------- | -------------------------------------------- |
-| `separationWeight`         | `1.8`             | Weight of separation                                            | Looser swarm, larger spacing                 |
+| `separationWeight`         | `3.0`             | Weight of separation                                            | Looser swarm, larger spacing                 |
 | `alignmentWeight`          | `1.5`             | Weight of alignment                                             | More parallel motion, "school" effect        |
-| `cohesionWeight`           | `1.5`             | Weight of cohesion                                              | Tighter, more compact swarm                  |
+| `cohesionWeight`           | `1.5`             | Weight of cohesion (0 in the dispersion Boids, ADR-0024)        | Tighter, more compact swarm                  |
 | `boundaryRepulsionRadius`  | `15.0` m          | Distance from a wall below which it pushes                      | Larger safety margin at the edges            |
 | `boundaryRepulsionWeight`  | `2.0`             | Weight of boundary repulsion                                    | Drones turn away from walls earlier          |
 | `obstacleAvoidanceRadius`  | `8.0` m           | Gap to a sphere surface below which it pushes                   | Drones go around obstacles from further away |
@@ -295,7 +297,13 @@ specification in the [drone catalog](drone-catalog.md) (#176). Other fixed value
 not configurable yet): respawn after 5 s at least 30 m from the predator (`Simulation`). The 5 s are simulation time, not real time.
 
 **Rules of thumb:**
-- `w_sep` a little higher than `w_align` and `w_coh` → no collisions, the swarm still holds.
+- Three settings (ADR-0024): the **full Boids** above, the default of the scoring; the
+  **dispersion Boids**, the same without cohesion (`cohesionWeight` 0), which searches better
+  because the drones do not sweep the same band of seabed again; and the **live demo**, with its
+  own weights in `application.properties` (separation 2.5, alignment 1.5, cohesion 1.0) for a
+  swarm that stays grouped in Unity.
+- With cohesion, the graded separation stops a drone at d = R × (1 − w_coh / w_sep): keep
+  `w_coh` well below `w_sep`.
 - `boundaryRepulsionWeight` > `cohesionWeight` → staying inside wins over staying grouped.
 - The radii of rules 1–3 are not settings: they come from the modem and the search sensor of each
   drone model (see §1).
@@ -344,8 +352,8 @@ search sensors for separation, the range of the acoustic modem for alignment and
 
 ### 13.3 No MAX_FORCE
 
-Reynolds caps each steering force at `MAX_FORCE`. Here, rules 1–4 return unit vectors, so their
-part of the sum is at most `1.8 + 1.5 + 1.5 + 2.0 = 6.8`. Rules 5 and 6 are not bounded on
+Reynolds caps each steering force at `MAX_FORCE`. Here, rules 1–4 return vectors no longer than
+1, so their part of the sum is at most `3.0 + 1.5 + 1.5 + 2.0 = 8.0` with the default weights. Rules 5 and 6 are not bounded on
 purpose (they must win when the drone is about to hit something). The only cap is `maxSpeed`
 on the velocity.
 

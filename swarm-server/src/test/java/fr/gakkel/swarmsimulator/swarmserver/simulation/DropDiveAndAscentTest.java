@@ -427,7 +427,9 @@ class DropDiveAndAscentTest {
          * detection stream. If a line changes, find why before updating the file. Updated in
          * #245: Boids hears the drones up to the modem range and keeps them apart by their swath,
          * so the drones move differently from 350 s, and the third drone finds the wreck 3 s
-         * sooner.
+         * sooner. Updated in #246: the separation grows as the neighbour gets closer, and the
+         * weights are separation 3, alignment 1.5, cohesion 1.5: the third drone still finds the
+         * wreck at 502 s.
          */
         private static final String SEED_42_SCORING_RUN =
                 "/golden-master/seed-42-scoring-run-events.txt";

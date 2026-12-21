@@ -32,8 +32,14 @@ class BoidsRulesTest {
         return new Motion(position, Vector3D.ZERO);
     }
 
+    private static TooCloseNeighbor tooClose(Vector3D position, double separationRadiusMeters) {
+        return new TooCloseNeighbor(position, separationRadiusMeters);
+    }
+
     @Nested
     class Separation {
+
+        private static final double RADIUS = 100.0;
 
         @Test
         void noNeighbors_returnsZero() {
@@ -42,26 +48,75 @@ class BoidsRulesTest {
 
         @Test
         void coLocatedNeighbor_returnsZero() {
-            var coLocated = atRest(new Vector3D(0, 0, 0));
+            var coLocated = tooClose(new Vector3D(0, 0, 0), RADIUS);
 
             assertEquals(Vector3D.ZERO, rules.separation(dronePosition, List.of(coLocated)));
         }
 
         @Test
-        void oneNeighbor_returnsVectorAwayFromNeighbor() {
-            var neighbor = atRest(new Vector3D(5, 0, 0));
+        void neighborAtHalfTheRadius_pushesAwayWithHalfTheStrength() {
+            var neighbor = tooClose(new Vector3D(50, 0, 0), RADIUS);
 
             var result = rules.separation(dronePosition, List.of(neighbor));
 
-            assertEquals(-1.0, result.x(), DELTA);
+            assertEquals(-0.5, result.x(), DELTA);
             assertEquals(0.0,  result.y(), DELTA);
             assertEquals(0.0,  result.z(), DELTA);
         }
 
         @Test
+        void closerNeighbor_pushesHarder() {
+            var close = rules.separation(dronePosition,
+                    List.of(tooClose(new Vector3D(25, 0, 0), RADIUS)));
+            var far = rules.separation(dronePosition,
+                    List.of(tooClose(new Vector3D(75, 0, 0), RADIUS)));
+
+            assertTrue(close.magnitude() > far.magnitude());
+        }
+
+        @Test
+        void neighborAtTheEdgeOfTheRadius_barelyPushes() {
+            var neighbor = tooClose(new Vector3D(99.9, 0, 0), RADIUS);
+
+            var result = rules.separation(dronePosition, List.of(neighbor));
+
+            assertTrue(result.magnitude() < 0.01);
+        }
+
+        @Test
+        void eachNeighborUsesTheRadiusOfItsPair() {
+            // 50 m inside a 100 m radius is half; inside a 200 m radius it is three quarters
+            var neighbor = tooClose(new Vector3D(50, 0, 0), 200.0);
+
+            var result = rules.separation(dronePosition, List.of(neighbor));
+
+            assertEquals(-0.75, result.x(), DELTA);
+        }
+
+        @Test
+        void twoNeighborsOnTheSameSide_addUp() {
+            var first  = tooClose(new Vector3D(75, 0, 0), RADIUS);
+            var second = tooClose(new Vector3D(75, 0, 0), RADIUS);
+
+            var result = rules.separation(dronePosition, List.of(first, second));
+
+            assertEquals(-0.5, result.x(), DELTA);
+        }
+
+        @Test
+        void manyCloseNeighbors_pushNoHarderThanOne() {
+            var first  = tooClose(new Vector3D(10, 0, 0), RADIUS);
+            var second = tooClose(new Vector3D(10, 0, 0), RADIUS);
+
+            var result = rules.separation(dronePosition, List.of(first, second));
+
+            assertEquals(-1.0, result.x(), DELTA);
+        }
+
+        @Test
         void twoSymmetricNeighbors_forcesCancel() {
-            var left  = atRest(new Vector3D(-5, 0, 0));
-            var right = atRest(new Vector3D( 5, 0, 0));
+            var left  = tooClose(new Vector3D(-5, 0, 0), RADIUS);
+            var right = tooClose(new Vector3D( 5, 0, 0), RADIUS);
 
             var result = rules.separation(dronePosition, List.of(left, right));
 
@@ -69,16 +124,15 @@ class BoidsRulesTest {
         }
 
         @Test
-        void twoAgentsTooClose_generateOpposingForces() {
-            // A at (0,0,0), B at (5,0,0) → A pushed -x, B pushed +x
-            var a = new Vector3D(0, 0, 0);
-            var b = new Vector3D(5, 0, 0);
+        void twoDronesTooClose_generateOpposingForces() {
+            var first  = new Vector3D(0, 0, 0);
+            var second = new Vector3D(50, 0, 0);
 
-            var forceOnA = rules.separation(a, List.of(atRest(b)));
-            var forceOnB = rules.separation(b, List.of(atRest(a)));
+            var forceOnFirst  = rules.separation(first, List.of(tooClose(second, RADIUS)));
+            var forceOnSecond = rules.separation(second, List.of(tooClose(first, RADIUS)));
 
-            assertEquals(-1.0, forceOnA.x(), DELTA);
-            assertEquals( 1.0, forceOnB.x(), DELTA);
+            assertEquals(-0.5, forceOnFirst.x(), DELTA);
+            assertEquals( 0.5, forceOnSecond.x(), DELTA);
         }
     }
 
@@ -166,10 +220,10 @@ class BoidsRulesTest {
         void onlySeparationActive_equalsWeightedSeparation() {
             var config = BoidsConfig.builder().separationWeight(2.0).alignmentWeight(0.0).cohesionWeight(0.0).boundaryRepulsionWeight(0.0).build();
             var separationOnlyRules = new BoidsRules(config, new Random(0L));
-            var neighbor = atRest(new Vector3D(5, 0, 0));
+            var neighbor = tooClose(new Vector3D(5, 0, 0), 10.0);
 
             var steer = separationOnlyRules.steer(dronePosition, List.of(neighbor),
-                    List.of(neighbor));
+                    List.of(atRest(neighbor.position())));
             var expected = separationOnlyRules.separation(dronePosition, List.of(neighbor)).scale(2.0);
 
             assertEquals(expected.x(), steer.x(), DELTA);
@@ -180,19 +234,20 @@ class BoidsRulesTest {
         @Test
         void steer_neighborTooCloseAndHeard_producesExpectedVector() {
             // agent at origin, neighbor at (5,0,0) moving up (0,1,0)
-            // separation → (-1,0,0)*1.8 = (-1.8, 0,0)
-            // alignment  → ( 0,1,0)*1.5 = ( 0.0,1.5,0)
-            // cohesion   → ( 1,0,0)*1.5 = ( 1.5, 0,0)
-            // steer      → (-0.3, 1.5, 0.0)
+            // separation → (-0.5,0,0)*1.8 = (-0.9, 0,0)  (5 m inside a 10 m radius)
+            // alignment  → ( 0,1,0)*1.5   = ( 0.0,1.5,0)
+            // cohesion   → ( 1,0,0)*1.5   = ( 1.5, 0,0)
+            // steer      → (0.6, 1.5, 0.0)
             var config = BoidsConfig.builder()
                     .separationWeight(1.8).alignmentWeight(1.5).cohesionWeight(1.5)
                     .boundaryRepulsionWeight(0.0).build();
             var fixedRules = new BoidsRules(config, new Random(0L));
             var neighbor = new Motion(new Vector3D(5, 0, 0), new Vector3D(0, 1, 0));
 
-            var steer = fixedRules.steer(dronePosition, List.of(neighbor), List.of(neighbor));
+            var steer = fixedRules.steer(dronePosition,
+                    List.of(tooClose(neighbor.position(), 10.0)), List.of(neighbor));
 
-            assertEquals(-0.3, steer.x(), DELTA);
+            assertEquals( 0.6, steer.x(), DELTA);
             assertEquals( 1.5, steer.y(), DELTA);
             assertEquals( 0.0, steer.z(), DELTA);
         }

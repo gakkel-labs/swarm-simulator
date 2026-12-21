@@ -1,6 +1,7 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain.onboard;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Motion;
@@ -96,7 +97,10 @@ class BoidsSearchPatternTest {
 
             Vector3D steer = steer(separationOnly, knowing(List.of(eastOf(OTHER_SIDE_SCAN, 60))));
 
-            assertThat(steer).isEqualTo(new Vector3D(-1, 0, 0));
+            // 60 m inside the 100 m swath: pushed with (100 - 60) / 100 (#246)
+            assertThat(steer.x()).isCloseTo(-0.4, within(1e-9));
+            assertThat(steer.y()).isZero();
+            assertThat(steer.z()).isZero();
         }
 
         @Test
@@ -116,7 +120,9 @@ class BoidsSearchPatternTest {
             // 150 m: farther than the 100 m of this drone, closer than the 217 m of the other.
             Vector3D steer = steer(separationOnly, knowing(List.of(eastOf(HOVERING, 150))));
 
-            assertThat(steer).isEqualTo(new Vector3D(-1, 0, 0));
+            assertThat(steer.x()).isNegative();
+            assertThat(steer.y()).isZero();
+            assertThat(steer.z()).isZero();
         }
     }
 

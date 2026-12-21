@@ -14,9 +14,37 @@ alignement, cohésion) et **4 règles ajoutées par Gakkel** pour son environnem
 zone de recherche, éviter les obstacles, fuir le prédateur, et errer un peu. Chaque règle donne un
 vecteur. Les vecteurs sont pondérés, additionnés, puis appliqués à la vitesse.
 
-**Principe clé :** un drone ne voit que ses **voisins proches**, dans un rayon de perception
-unique (`perceptionRadius`). Pas de vue globale, pas de chef. Le comportement de groupe naît de
-ces règles locales simples.
+**Principe clé :** un drone ne connaît que ses **voisins** : les drones que son modem acoustique
+entend. Pas de vue globale, pas de chef. Le comportement de groupe naît de ces règles locales
+simples.
+
+### Deux rayons, tirés du catalogue de drones (#245)
+
+Comme les zones de Couzin et al. (2002), chaque drone utilise deux rayons, et aucun n'est un
+réglage de Boids : les deux viennent du [catalogue de drones](drone-catalog.fr.md) de chaque
+modèle ([ADR-0023](adr/0023-boids-radii-from-the-modem-and-the-sonar.fr.md)).
+
+| Rayon | Règles | Valeur | D'où il vient |
+|---|---|---|---|
+| **Écoute** | alignement, cohésion | la portée du modem acoustique du drone : 1 000 m | `acousticModem.rangeMeters` |
+| **Séparation** | séparation | la plus grande des deux fauchées de la paire : 100 m entre deux drones à sonar latéral, 217 m avec un drone stationnaire, 20 m pour le drone de la démo | le capteur de recherche : 2 × la portée d'un côté pour un sonar latéral ; 2 × portée × sin(ouverture / 2) pour un sonar imageur avant |
+
+Plus près que sa fauchée, un drone voit une partie du fond que son voisin voit aussi : ils
+s'écartent. Plus loin, ils restent alignés et groupés, tant que le modem les entend. Un drone
+connaît la fauchée de chaque drone de la flotte grâce à la mission ; un message de position
+ne porte que la place de l'émetteur dans l'ordre de lancement, et le drone retrouve la fauchée
+de cette place. Les deux drones d'une paire prennent la plus grande fauchée : l'un ne poursuit
+jamais l'autre.
+
+Sources : deux études récentes de recherche à plusieurs drones gardent à peu près le même écart
+entre drones sous-marins : 100 m ([Li et al. 2025](https://doi.org/10.3390/jmse13112072)) et
+90 m ([Li et al. 2024](https://doi.org/10.3390/jmse12071194)). Les vrais modems acoustiques
+portent de 1 à 6 km ([EvoLogics S2C](https://evologics.de/acoustic-modems),
+[WHOI Micro-Modem](https://acomms.whoi.edu/wp-content/uploads/sites/20/2014/08/Micromodem1_2005.pdf)) ;
+en français, le compromis portée / débit est expliqué par
+[Lurton et al., *Acoustique & Techniques*](https://www.bruit.fr/revues/78_13284.PDF). Les poids
+restent notre choix : aucune étude ne donne de poids Boids pour des drones sous-marins. Les
+retards et les pertes du modem arrivent avec #180.
 
 > Dans le code, les règles ne reçoivent que ce que le drone sait (`DroneKnowledge`), jamais le monde simulé ([ADR-0016](adr/0016-what-the-engine-knows-and-what-a-drone-knows.fr.md)). Dans le pseudo-code ci-dessous, `agent` est ce drone, à sa position estimée. Le prédateur (`Predator`) n'existe que dans la démo en direct : les lots de simulations n'en ont pas, et la perte de drones y vient du [risque de perte](adr/0012-loss-risk-replaces-the-predator.fr.md).
 > Toutes les règles sont dans [`BoidsRules.java`](../swarm-server/src/main/java/fr/gakkel/swarmsimulator/swarmserver/domain/onboard/BoidsRules.java).
@@ -37,7 +65,7 @@ ces règles locales simples.
 
 ```mermaid
 flowchart LR
-    A[Drone i] --> P{Voisins<br/>dans perceptionRadius}
+    A[Drone i] --> P{Voisins<br/>entendus par le modem}
     P --> S[1 Séparation<br/>éviter les collisions]
     P --> AL[2 Alignement<br/>même cap]
     P --> C[3 Cohésion<br/>rester groupé]
@@ -72,7 +100,7 @@ drone connaît autour de lui (parois, obstacles, prédateur) ou rien du tout (er
 fonction separation(agent, voisins):
     si voisins est vide : retourner (0, 0, 0)
     somme = (0, 0, 0)
-    pour chaque n dans voisins:                # tous les voisins dans perceptionRadius
+    pour chaque n dans voisins:                # les voisins plus proches que le rayon de séparation
         away = agent.position - n.position
         d = |away|
         si d > ε:
@@ -80,8 +108,9 @@ fonction separation(agent, voisins):
     retourner normaliser(somme)                # (0, 0, 0) si la somme est nulle
 ```
 
-> Tous les voisins perçus sont pris en compte, pas seulement les très proches. Un voisin au bord
-> de `perceptionRadius` (25 m) pousse 25 fois moins qu'un voisin à 1 m.
+> Seuls les voisins plus proches que le rayon de séparation poussent : la plus grande fauchée
+> de la paire, 100 m entre deux drones à sonar latéral. Un voisin à 100 m pousse 100 fois moins
+> qu'un voisin à 1 m. L'alignement et la cohésion prennent tous les voisins que le modem entend.
 
 ---
 
@@ -250,7 +279,6 @@ d'environnement `SWARM_BOIDS_*` ou une propriété `swarm.boids.*` (voir le [REA
 
 | Paramètre                  | Défaut            | Rôle                                                            | Effet si on l'augmente                       |
 | -------------------------- | ----------------- | --------------------------------------------------------------- | -------------------------------------------- |
-| `perceptionRadius`         | `25.0` m          | Rayon dans lequel un drone voit ses voisins (règles 1–3)        | Voisinage plus large, comportement plus global |
 | `separationWeight`         | `1.8`             | Poids de la séparation                                          | Essaim plus lâche, plus d'espace             |
 | `alignmentWeight`          | `1.5`             | Poids de l'alignement                                           | Mouvement plus parallèle, effet « banc »     |
 | `cohesionWeight`           | `1.5`             | Poids de la cohésion                                            | Essaim plus serré                            |
@@ -272,7 +300,8 @@ fiche technique dans le [catalogue de drones](drone-catalog.fr.md) (#176). Autre
 **Repères :**
 - `w_sep` un peu plus grand que `w_align` et `w_coh` → pas de collision, l'essaim tient.
 - `boundaryRepulsionWeight` > `cohesionWeight` → rester dans la zone de recherche passe avant rester groupé.
-- Un `perceptionRadius` plus grand sans changer les poids fait agir l'essaim comme un seul bloc.
+- Les rayons des règles 1 à 3 ne sont pas des réglages : ils viennent du modem et du capteur de
+  recherche de chaque modèle de drone (voir §1).
 
 ---
 
@@ -309,11 +338,13 @@ n'est pas utile : la direction ne change pas.
 **Pourquoi :** chaque règle dit *où aller*, pas *comment accélérer*. Chaque règle se teste seule,
 sans vitesse courante.
 
-### 13.2 Un seul rayon pour toutes les règles
+### 13.2 Deux rayons, tirés du catalogue de drones
 
 Reynolds utilise deux rayons : un petit pour la séparation et un plus grand pour l'alignement et
-la cohésion. Ici il n'y a qu'un `perceptionRadius` ; la force 1/d de la séparation fait déjà que
-les voisins lointains poussent très peu.
+la cohésion. Gakkel fait pareil depuis #245, avec des valeurs du catalogue de drones : la fauchée
+des capteurs de recherche pour la séparation, la portée du modem acoustique pour
+l'alignement et la cohésion (voir §1). Avant #245, un seul rayon de 25 m servait aux trois règles,
+choisi pour la démo en direct.
 
 ### 13.3 Pas de MAX_FORCE
 
@@ -331,7 +362,7 @@ somme pure des 3 règles pour les tests unitaires.
 | Choix | Reynolds pur | Gakkel | Raison |
 |---|---|---|---|
 | Sortie d'une règle | `desired − velocity`, limitée | direction unitaire (règles 1–4, 7) | Chaque règle testée seule |
-| Rayons | 2 | 1 (`perceptionRadius`) | Un seul paramètre à régler |
+| Rayons | 2 | 2, tirés du catalogue de drones | Les vrais capteurs décident, pas un réglage |
 | MAX_FORCE | oui | non ; seulement `maxSpeed` | Les vecteurs unitaires sont déjà bornés |
 | Environnement | non traité | 4 règles ajoutées | Parois, obstacles, prédateur, errance |
 

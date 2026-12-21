@@ -164,7 +164,7 @@ du sonar...
 | `searchSensor.falseContactsPerSquareKilometer` | Faux contacts par km² de fond balayé |
 | `navigationSensors.altimeterMaxRangeMeters` | Plus grande distance au fond que l'altimètre mesure |
 | `navigationSensors.forwardSonar` | Cône d'évitement des obstacles : portée et largeur |
-| `acousticModem` | Portée, temps entre deux messages de position, part des messages perdus |
+| `acousticModem` | Portée, temps entre deux messages de position, part des messages perdus. Boids entend les drones dans cette portée (#245) |
 
 ### Sonar frontal imageur
 

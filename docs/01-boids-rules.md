@@ -14,9 +14,33 @@ cohesion) and **4 rules added by Gakkel** for its environment: stay inside the s
 avoid obstacles, flee the predator, and wander a little. Each rule gives a vector. The vectors are
 weighted, summed, then applied to the velocity.
 
-**Key principle:** a drone only sees its **close neighbours**, within one perception radius
-(`perceptionRadius`). No global knowledge, no leader. The group behaviour comes from these
-simple local rules.
+**Key principle:** a drone only knows its **neighbours**: the drones its acoustic modem hears.
+No global knowledge, no leader. The group behaviour comes from these simple local rules.
+
+### Two radii, from the drone catalog (#245)
+
+Like the zones of Couzin et al. (2002), each drone uses two radii, and neither is a Boids
+setting: both come from the [drone catalog](drone-catalog.md) of each model
+([ADR-0023](adr/0023-boids-radii-from-the-modem-and-the-sonar.md)).
+
+| Radius | Rules | Value | Where it comes from |
+|---|---|---|---|
+| **Hearing** | alignment, cohesion | the range of the acoustic modem of the drone: 1 000 m | `acousticModem.rangeMeters` |
+| **Separation** | separation | the wider of the two swaths of the pair: 100 m between two side-scan drones, 217 m with a hovering drone, 20 m for the demo drone | the search sensor: 2 × the range of one side of a side-scan sonar; 2 × range × sin(field of view / 2) for a forward imaging sonar |
+
+Closer than its swath, a drone sees part of the seabed its neighbour sees: they move apart.
+Farther, they still align and stay together, as long as the modem hears them. A drone knows the
+swath of every drone of the fleet from the mission; a position message only carries the place
+of its sender in the launch order, and the drone finds that place's swath. Both drones of a pair
+take the wider swath, so one never chases the other.
+
+Sources: two recent multi-drone search studies keep about the same distance between underwater
+drones: 100 m ([Li et al. 2025](https://doi.org/10.3390/jmse13112072)) and 90 m
+([Li et al. 2024](https://doi.org/10.3390/jmse12071194)). Real acoustic modems carry 1 to 6 km
+([EvoLogics S2C](https://evologics.de/acoustic-modems),
+[WHOI Micro-Modem](https://acomms.whoi.edu/wp-content/uploads/sites/20/2014/08/Micromodem1_2005.pdf)).
+The weights stay our own choice: no study gives Boids weights for underwater drones. The delays
+and losses of the modem come with #180.
 
 > In the code, the rules only receive what the drone knows (`DroneKnowledge`), never the simulated world ([ADR-0016](adr/0016-what-the-engine-knows-and-what-a-drone-knows.md)). In the pseudo-code below, `agent` is this drone, at its estimated position. The predator (`Predator`) only exists in the live demo: batch runs have none, and drones are lost there through the [loss risk](adr/0012-loss-risk-replaces-the-predator.md).
 > All rules are in [`BoidsRules.java`](../swarm-server/src/main/java/fr/gakkel/swarmsimulator/swarmserver/domain/onboard/BoidsRules.java).
@@ -37,7 +61,7 @@ simple local rules.
 
 ```mermaid
 flowchart LR
-    A[Drone i] --> P{Neighbours<br/>within perceptionRadius}
+    A[Drone i] --> P{Neighbours<br/>the modem hears}
     P --> S[1 Separation<br/>avoid collisions]
     P --> AL[2 Alignment<br/>match heading]
     P --> C[3 Cohesion<br/>stay grouped]
@@ -73,7 +97,7 @@ normalized.
 function separation(agent, neighbours):
     if neighbours is empty: return (0, 0, 0)
     sum = (0, 0, 0)
-    for each n in neighbours:                  # all neighbours within perceptionRadius
+    for each n in neighbours:                  # the neighbours closer than the separation radius
         away = agent.position - n.position
         d = |away|
         if d > ε:
@@ -81,8 +105,9 @@ function separation(agent, neighbours):
     return normalize(sum)                      # (0, 0, 0) if sum is zero
 ```
 
-> All perceived neighbours are used, not only the very close ones. A neighbour at the edge of
-> `perceptionRadius` (25 m) pushes 25 times less than one at 1 m.
+> Only the neighbours closer than the separation radius push: the wider swath of the pair, 100 m
+> between two side-scan drones. A neighbour at 100 m pushes 100 times less than one at 1 m.
+> Alignment and cohesion use every neighbour the modem hears.
 
 ---
 
@@ -251,7 +276,6 @@ Default values (`BoidsConfig`). Each one can be changed at start with an environ
 
 | Parameter                  | Default           | Role                                                            | Effect if increased                          |
 | -------------------------- | ----------------- | --------------------------------------------------------------- | -------------------------------------------- |
-| `perceptionRadius`         | `25.0` m          | Radius in which a drone sees its neighbours (rules 1–3)         | Larger neighbourhood, more global behaviour  |
 | `separationWeight`         | `1.8`             | Weight of separation                                            | Looser swarm, larger spacing                 |
 | `alignmentWeight`          | `1.5`             | Weight of alignment                                             | More parallel motion, "school" effect        |
 | `cohesionWeight`           | `1.5`             | Weight of cohesion                                              | Tighter, more compact swarm                  |
@@ -273,7 +297,8 @@ not configurable yet): respawn after 5 s at least 30 m from the predator (`Simul
 **Rules of thumb:**
 - `w_sep` a little higher than `w_align` and `w_coh` → no collisions, the swarm still holds.
 - `boundaryRepulsionWeight` > `cohesionWeight` → staying inside wins over staying grouped.
-- A larger `perceptionRadius` without new weights makes the swarm act as one block.
+- The radii of rules 1–3 are not settings: they come from the modem and the search sensor of each
+  drone model (see §1).
 
 ---
 
@@ -310,11 +335,12 @@ direction does not change.
 **Why:** each rule says *where to go*, not *how to accelerate*. Each rule can be tested on its
 own, without a current velocity.
 
-### 13.2 One radius for all rules
+### 13.2 Two radii, from the drone catalog
 
 Reynolds uses two radii: a small one for separation and a larger one for alignment and
-cohesion. Here there is one `perceptionRadius`; the 1/d strength of separation already makes
-far neighbours push very little.
+cohesion. Gakkel does the same since #245, with values from the drone catalog: the swath of the
+search sensors for separation, the range of the acoustic modem for alignment and cohesion
+(see §1). Until #245 there was one 25 m radius for the three rules, chosen for the live demo.
 
 ### 13.3 No MAX_FORCE
 
@@ -332,7 +358,7 @@ The `steer(position, neighbours)` method (package-private) keeps the pure
 | Choice | Pure Reynolds | Gakkel | Reason |
 |---|---|---|---|
 | Rule output | `desired − velocity`, clamped | unit direction (rules 1–4, 7) | Each rule tested on its own |
-| Radii | 2 | 1 (`perceptionRadius`) | One parameter to tune |
+| Radii | 2 | 2, from the drone catalog | Real sensors decide, not a setting |
 | MAX_FORCE | yes | no; `maxSpeed` only | Unit vectors are already bounded |
 | Environment | not handled | 4 added rules | Walls, obstacles, predator, wander |
 

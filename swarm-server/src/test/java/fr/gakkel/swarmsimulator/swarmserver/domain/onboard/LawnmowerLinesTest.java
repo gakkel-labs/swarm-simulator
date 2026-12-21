@@ -13,7 +13,6 @@ import org.junit.jupiter.api.Test;
 class LawnmowerLinesTest {
 
     private static final LineSpacing PAIRS = new LineSpacing(35, 85);
-    private static final double TURN_RADIUS_METERS = 20;
 
     private static LawnmowerLines lines(double widthEast, LineSpacing spacing, int droneCount) {
         return LawnmowerLines.over(new SearchArea(widthEast, 400), spacing, droneCount);
@@ -83,7 +82,7 @@ class LawnmowerLinesTest {
         // South-north: 118 lines of 2 km, 12 for the busiest drone, about 24.7 km.
         // West-east: 34 lines of 7 km, 4 for the busiest drone, about 28.2 km.
         LineDirection direction = LawnmowerLines.fastestDirection(new SearchArea(7000, 2000),
-                PAIRS, 10, TURN_RADIUS_METERS);
+                PAIRS, 10);
 
         assertThat(direction).isEqualTo(LineDirection.SOUTH_NORTH);
     }
@@ -91,7 +90,7 @@ class LawnmowerLinesTest {
     @Test
     void fastestDirection_longAreaAndOneDrone_choosesWestEastForFewerTurns() {
         LineDirection direction = LawnmowerLines.fastestDirection(new SearchArea(7000, 2000),
-                PAIRS, 1, TURN_RADIUS_METERS);
+                PAIRS, 1);
 
         assertThat(direction).isEqualTo(LineDirection.WEST_EAST);
     }
@@ -99,7 +98,7 @@ class LawnmowerLinesTest {
     @Test
     void fastestDirection_tallAreaAndOneDrone_choosesSouthNorth() {
         LineDirection direction = LawnmowerLines.fastestDirection(new SearchArea(2000, 7000),
-                PAIRS, 1, TURN_RADIUS_METERS);
+                PAIRS, 1);
 
         assertThat(direction).isEqualTo(LineDirection.SOUTH_NORTH);
     }
@@ -107,7 +106,7 @@ class LawnmowerLinesTest {
     @Test
     void fastestDirection_squareArea_keepsSouthNorth() {
         LineDirection direction = LawnmowerLines.fastestDirection(new SearchArea(4000, 4000),
-                PAIRS, 10, TURN_RADIUS_METERS);
+                PAIRS, 10);
 
         assertThat(direction).isEqualTo(LineDirection.SOUTH_NORTH);
     }

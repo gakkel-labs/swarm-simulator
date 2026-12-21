@@ -28,8 +28,10 @@ Fewer turns is not always faster. With fewer lines, the blocks are harder to sha
    has the shortest way:
    - the lines are drawn in both directions, for the number of drones of the fleet;
    - the busiest drone has `k = ceil(lines / drones)` lines;
-   - its way is `k x line length + (k - 1) x turn`, where a turn is the distance between two lines,
-     but at least half a circle of the turn radius of the drone (`pi x radius`);
+   - its way is `k x line length + (k - 1) x turn`, where a turn is the mean distance between two
+     lines;
+   - the turn radius of the drones is left out on purpose: in a fleet of several models, each
+     drone computes the rule on its own, and all must find the same lines;
    - the way to the first line is left out: it is about the same in both directions;
    - south-north when both ways are equal, so a square search area keeps the lines it always had,
      and the results of before stay the same.

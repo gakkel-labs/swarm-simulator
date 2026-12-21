@@ -55,26 +55,25 @@ record LawnmowerLines(List<Double> eastMeters, int droneCount) {
      * last one. South-north when both are as long, so a square search area keeps the lines it
      * always had.
      *
-     * @param turnRadiusMeters the tightest turn of the drones: a turn from a line to the next
-     *                         is at least a half circle
+     * <p>Only the mission and the size of the fleet count, never the data sheet of one drone:
+     * in a fleet of several models, every drone must choose the same lines.
      */
     static LineDirection fastestDirection(SearchArea searchArea, LineSpacing spacing,
-                                          int droneCount, double turnRadiusMeters) {
-        double southNorth = longestBlockMeters(searchArea, spacing, droneCount,
-                turnRadiusMeters);
+                                          int droneCount) {
+        double southNorth = longestBlockMeters(searchArea, spacing, droneCount);
         double westEast = longestBlockMeters(LineDirection.WEST_EAST.swapIfWestEast(searchArea),
-                spacing, droneCount, turnRadiusMeters);
+                spacing, droneCount);
         return westEast < southNorth ? LineDirection.WEST_EAST : LineDirection.SOUTH_NORTH;
     }
 
-    // The lines of the busiest drone and the turns between them, for south-north lines. The way
-    // to the first line is left out: it is about the same in both directions.
+    // The lines of the busiest drone and the turns between them, for south-north lines: a turn
+    // is the mean distance between two lines. The way to the first line is left out: it is about
+    // the same in both directions.
     private static double longestBlockMeters(SearchArea searchArea, LineSpacing spacing,
-                                             int droneCount, double turnRadiusMeters) {
+                                             int droneCount) {
         int lineCount = over(searchArea, spacing, droneCount).eastMeters().size();
         int busiestBlock = Math.ceilDiv(lineCount, droneCount);
-        double turnMeters = Math.max(searchArea.widthEastMeters() / lineCount,
-                Math.PI * turnRadiusMeters);
+        double turnMeters = searchArea.widthEastMeters() / lineCount;
         return busiestBlock * searchArea.lengthNorthMeters() + (busiestBlock - 1) * turnMeters;
     }
 

@@ -29,8 +29,9 @@ mission attend le dernier (#225).
    - les lignes sont tracées dans les deux directions, pour le nombre de drones de la flotte ;
    - le drone le plus chargé a `k = arrondi au-dessus (lignes / drones)` lignes ;
    - son chemin vaut `k × longueur d'une ligne + (k − 1) × demi-tour`, un demi-tour valant
-     l'écart entre deux lignes, mais au moins un demi-cercle du rayon de virage du drone
-     (`π × rayon`) ;
+     l'écart moyen entre deux lignes ;
+   - le rayon de virage des drones est laissé de côté exprès : dans une flotte de plusieurs
+     modèles, chaque drone calcule la règle seul, et tous doivent trouver les mêmes lignes ;
    - le trajet jusqu'à la première ligne est laissé de côté : il est à peu près le même dans les
      deux directions ;
    - sud-nord quand les deux chemins sont égaux : une zone de recherche carrée garde ses lignes

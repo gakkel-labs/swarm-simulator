@@ -3,6 +3,7 @@ package fr.gakkel.swarmsimulator.swarmserver.simulation;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.CoverageGoals;
+import fr.gakkel.swarmsimulator.swarmserver.domain.CoverageMap;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneGroup;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
@@ -98,6 +99,17 @@ class ForcedLossRunTest {
 
         assertThat(withoutLoss.end().reason()).isEqualTo(EndReason.STOP_COVERAGE_REACHED);
         assertThat(withLoss.coveragePercent()).isLessThan(withoutLoss.coveragePercent());
+    }
+
+    @Test
+    void runToEnd_lawnmowerLosingADrone_showsTheHoleOnTheCoverageMap() {
+        CoverageMap withoutLoss = run(ForcedLosses.none()).coverageMap().orElseThrow();
+
+        CoverageMap withLoss = run(oneLoss(600, LIMIT_SECONDS)).coverageMap().orElseThrow();
+
+        assertThat(withLoss.columns()).isEqualTo(CoverageMap.BLOCKS_PER_SIDE);
+        assertThat(withoutLoss.minus(withLoss).percents()).anySatisfy(drop ->
+                assertThat(drop).isGreaterThan(50));
     }
 
     @Test

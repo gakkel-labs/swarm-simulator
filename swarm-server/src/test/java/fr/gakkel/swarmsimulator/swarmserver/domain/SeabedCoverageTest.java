@@ -269,4 +269,44 @@ class SeabedCoverageTest {
             assertThat(coverage.overlapPercent()).isCloseTo(100.0 * 2 / 14, within(1e-9));
         }
     }
+
+    /** Where the seabed is covered, block by block, to show the holes a lost drone leaves (#234). */
+    @Nested
+    class BlockMap {
+
+        @Test
+        void map_sweepInTheSouth_leavesTheNorthBlocksEmpty() {
+            sweep(SIDE_SCAN, at(0, 30), at(40, 30), EAST);
+
+            CoverageMap map = coverage.map(2, 2);
+
+            assertThat(map.percentAt(0, 1)).isZero();
+            assertThat(map.percentAt(1, 1)).isZero();
+            assertThat(map.percentAt(0, 0)).isPositive();
+        }
+
+        @Test
+        void map_blocksOfTheSameSize_haveTheCoverageOfTheSearchAreaAsMean() {
+            sweep(SIDE_SCAN, at(0, 30), at(40, 30), EAST);
+            sweep(FORWARD, at(50, 150), at(90, 150), EAST);
+
+            CoverageMap map = coverage.map(2, 2);
+
+            assertThat(map.meanPercent()).isCloseTo(coverage.percent(), within(1e-9));
+        }
+
+        @Test
+        void map_moreBlocksThanCells_keepsOneBlockForEachCell() {
+            CoverageMap map = coverage.map(50, 4);
+
+            assertThat(map.columns()).isEqualTo(10);
+            assertThat(map.rows()).isEqualTo(4);
+        }
+
+        @Test
+        void map_noBlock_isRefused() {
+            assertThatThrownBy(() -> coverage.map(0, 2))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
 }

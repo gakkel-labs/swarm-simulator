@@ -2,6 +2,7 @@ package fr.gakkel.swarmsimulator.swarmserver.simulation;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.Agent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.AgentType;
+import fr.gakkel.swarmsimulator.swarmserver.domain.CoverageMap;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DronePose;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropAndRecoveryPlan;
@@ -356,7 +357,9 @@ public final class Simulation {
         }
         return new SimulationResult(runEnd, events, world.target() != null,
                 coveragePercent().orElseThrow(), thresholdReached, estimatedMissionEnd,
-                resourcesUsed, swarmBehaviour());
+                resourcesUsed, swarmBehaviour(),
+                coverage.map(covered -> covered.map(CoverageMap.BLOCKS_PER_SIDE,
+                        CoverageMap.BLOCKS_PER_SIDE)));
     }
 
     /** True once the run has ended: no more step is allowed. */

@@ -490,6 +490,25 @@ choices. The simulation still runs on the real clock (for example the respawn de
 after the predator), so two runs can drift apart over time. A simulation clock with a
 `step(dt)` engine is planned before the optimizer (Step 2).
 
+### Quick check (smoke plan)
+
+The full evaluation plan takes minutes. To check in a few seconds that nothing is broken after a
+change, run the **smoke plan**: one small fleet (5 side-scan drones on `swarm-carrier`), every
+search pattern once with its default settings, 5 simulations each, on a 2 x 2 km mission
+([`examples/smoke-mission.json`](examples/smoke-mission.json),
+[`examples/smoke-plan.json`](examples/smoke-plan.json)): 25 simulations.
+
+```bash
+SWARM_MISSION_FILE=examples/smoke-mission.json SWARM_EVALUATION_PLAN_FILE=examples/smoke-plan.json mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.OptimizerCommand"
+```
+
+Nothing is broken when the command logs `5 fleet configurations x 5 simulations = 25
+simulations`, then one line for each search pattern, and ends with no error. Do not read its
+numbers as a result: 5 simulations are too few to rate a fleet, and
+the warning that no fleet reaches the success threshold is expected. The same check runs in
+`mvn verify` (`SmokePlanTest`): every search pattern must run its 5 simulations and cover some of
+the seabed.
+
 ### Repository layout
 
 | Path             | Role                                                          |

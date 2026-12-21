@@ -246,6 +246,9 @@ threads, catalogue des messages).
 - [ADR-0026](docs/adr/0026-spread-lawnmower-line-direction.fr.md) : **Donner la même direction
   des lignes à la tondeuse auto-répartie** : ses bandes sont découpées en travers des lignes, dans
   le repère des lignes de l'ADR-0025 (proposée).
+- [ADR-0027](docs/adr/0027-fleet-resilience-with-forced-losses.fr.md) : **Mesurer la résilience
+  d'une flotte avec des pertes forcées** : des drones perdus exprès, comparés au run jumeau sans
+  perte (proposée).
 
 ### Configuration
 
@@ -377,6 +380,7 @@ les configurations du plan. Exemple pour un scoring,
 | `seed` | `42` | La graine des scénarios : la même graine redonne les mêmes scénarios |
 | `successThresholdPercent` | `80` | Pour l'optimiseur : la plus petite probabilité de réussite acceptée, les flottes en dessous ne sont pas proposées |
 | `safeDistanceMeters` | `10` | Pour le comportement de l'essaim : deux drones de détection plus proches que cette distance font une quasi-collision. La même pour toutes les flottes du plan, pour comparer leurs essaims à égalité. 10 m est notre propre choix : quelques longueurs de drone, bien moins que la fauchée qui écarte deux drones Boids (100 m pour le drone à sonar latéral). Nous n'avons trouvé aucun chiffre public pour les drones sous-marins |
+| `forcedLosses` | voir plus bas | Pour le test de résilience seulement : `minDrones`, `maxDrones`, `profiles`, `scenarioCount` ([Test de résilience](#test-de-résilience-drones-perdus-exprès), [ADR-0027](docs/adr/0027-fleet-resilience-with-forced-losses.fr.md)) |
 
 Chaque mode de recherche est une liste de **versions**, et chaque version est essayée telle quelle,
 sans croisement : trois versions de Boids donnent trois configurations par flotte. Une version peut
@@ -534,6 +538,33 @@ sont pas un résultat : 5 simulations sont trop peu pour noter une flotte, et
 l'alerte « aucune flotte n'atteint le seuil de réussite » est normale ici. La même vérification
 tourne dans `mvn verify` (`SmokePlanTest`) : chaque mode de recherche doit faire ses 5 simulations
 et couvrir une partie du fond.
+
+### Test de résilience (drones perdus exprès)
+
+Comment une configuration de flotte tient-elle quand elle perd des drones (#234,
+[ADR-0027](docs/adr/0027-fleet-resilience-with-forced-losses.fr.md)) ? La commande
+`ResilienceCommand` lit les mêmes fichiers de mission et de plan que l'optimiseur et teste chaque
+configuration du plan. Chaque scénario tourne une fois **sans perte**, puis une fois par **cas de
+perte**, avec la même seed : son **jumeau**. Les pertes tombent dans le temps de mission du run
+sans perte, et le risque de perte de la mission est mis à « aucun » pendant le test.
+
+La partie `forcedLosses` du plan règle le test (tous les champs sont facultatifs) :
+
+| Champ           | Par défaut   | Sens                                                                     |
+|-----------------|--------------|--------------------------------------------------------------------------|
+| `minDrones`     | 1            | le moins de drones perdus                                                |
+| `maxDrones`     | 3            | le plus de drones perdus ; une flotte qui ne garderait aucun drone saute le cas |
+| `profiles`      | `["spread"]` | quand : `start`, `middle`, `end` (un tiers de la mission) ou `spread` (une perte par tranche) |
+| `scenarioCount` | 100          | les scénarios du test                                                    |
+
+```bash
+SWARM_MISSION_FILE=examples/resilience-mission.json SWARM_EVALUATION_PLAN_FILE=examples/resilience-plan.json mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.ResilienceCommand"
+```
+
+Pour chaque cas, le rapport donne la probabilité de réussite avec sa marge d'erreur, les **succès
+cassés** (scénarios qui réussissent sans perte et échouent avec), la couverture moyenne, la
+**baisse par drone perdu** (en points de réussite) et une carte de la zone de recherche qui montre
+où la couverture a été perdue (le nord en haut).
 
 ### Organisation du dépôt
 

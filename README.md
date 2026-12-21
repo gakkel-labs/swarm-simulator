@@ -240,6 +240,9 @@ message catalogue).
 - [ADR-0026](docs/adr/0026-spread-lawnmower-line-direction.md) — **Give the spread lawnmower the
   same line direction**: its strips are cut across the lines, in the line frame of ADR-0025
   (proposed).
+- [ADR-0027](docs/adr/0027-fleet-resilience-with-forced-losses.md) — **Measure fleet resilience
+  with forced losses**: drones lost on purpose, compared with the twin run without loss
+  (proposed).
 
 ### Configuration
 
@@ -365,6 +368,7 @@ every configuration of the plan. An example for a scoring,
 | `seed` | `42` | The seed of the scenarios: the same seed gives the same scenarios again |
 | `successThresholdPercent` | `80` | For the optimizer: the lowest mission success probability accepted, fleets below it are not proposed |
 | `safeDistanceMeters` | `10` | For the swarm behaviour: two detection drones closer than this are a near-collision. The same for every fleet of the plan, so their swarms compare fairly. 10 m is our own choice: a few lengths of a drone, well under the swath that keeps two Boids drones apart (100 m for the side-scan drone). We found no public figure for underwater drones |
+| `forcedLosses` | see below | For the resilience test only: `minDrones`, `maxDrones`, `profiles`, `scenarioCount` ([Resilience test](#resilience-test-drones-lost-on-purpose), [ADR-0027](docs/adr/0027-fleet-resilience-with-forced-losses.md)) |
 
 Each search pattern is a list of **versions**, and each version is tried as it is, with no
 crossing: three versions of Boids give three configurations for each fleet. A version can have a
@@ -514,6 +518,33 @@ numbers as a result: 5 simulations are too few to rate a fleet, and
 the warning that no fleet reaches the success threshold is expected. The same check runs in
 `mvn verify` (`SmokePlanTest`): every search pattern must run its 5 simulations and cover some of
 the seabed.
+
+### Resilience test (drones lost on purpose)
+
+How well does a fleet configuration hold up when it loses drones (#234,
+[ADR-0027](docs/adr/0027-fleet-resilience-with-forced-losses.md))? The `ResilienceCommand` reads
+the same mission and plan files as the optimizer and tests every fleet configuration of the plan.
+Each scenario runs once **without loss**, then once for each **loss case**, with the same seed:
+its **twin**. The losses happen in the mission time of the run without loss, and the loss risk
+of the mission is set to none during the test.
+
+The `forcedLosses` part of the plan sets the test (all fields optional):
+
+| Field           | Default      | Meaning                                                                 |
+|-----------------|--------------|-------------------------------------------------------------------------|
+| `minDrones`     | 1            | the fewest drones lost                                                  |
+| `maxDrones`     | 3            | the most drones lost; a fleet that cannot keep one drone skips the case |
+| `profiles`      | `["spread"]` | when: `start`, `middle`, `end` (one third of the mission) or `spread` (one loss in each slice) |
+| `scenarioCount` | 100          | the scenarios of the test                                               |
+
+```bash
+SWARM_MISSION_FILE=examples/resilience-mission.json SWARM_EVALUATION_PLAN_FILE=examples/resilience-plan.json mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.ResilienceCommand"
+```
+
+For each case the report gives the success probability with its margin of error, the **broken
+successes** (scenarios that succeed without loss and fail with it), the mean coverage, the
+**drop per lost drone** (in points of success) and a map of the search area that shows where
+the coverage was lost (North at the top).
 
 ### Repository layout
 

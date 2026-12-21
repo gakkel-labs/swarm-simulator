@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * The resilience test of one fleet configuration (#234, ADR-0027). For each scenario of the
@@ -53,6 +54,11 @@ public final class ResilienceScoring {
         return new Mission(mission.searchArea(), mission.seabedDepthMeters(), LossRiskLevel.NONE,
                 mission.dropPoint(), mission.limitTime(), mission.coverageGoals(),
                 mission.noWreckSharePercent());
+    }
+
+    /** Why the fleet configuration cannot carry out the mission, or empty if it can. */
+    public Optional<String> whyNotPossible() {
+        return scoring.whyNotPossible();
     }
 
     /** How many scenarios the test runs, each one with several runs. */

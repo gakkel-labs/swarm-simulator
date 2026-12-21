@@ -1,6 +1,6 @@
-# ADR-0024 : Rendre la séparation de Boids plus forte quand le voisin se rapproche, et couper la cohésion par défaut
+# ADR-0024 : Rendre la séparation de Boids plus forte quand le voisin se rapproche, et garder trois réglages Boids
 
-[English](0024-graded-separation-and-no-cohesion-by-default.md)
+[English](0024-graded-separation-and-three-boids-settings.md)
 
 ## Status
 Proposed
@@ -19,16 +19,31 @@ de 100 m, la séparation poussait avec 1,8 ; au-delà, plus rien, alors que la c
 toujours avec 1,5 vers le centre du groupe. Les drones se calaient donc juste sous le rayon :
 91 m.
 
+Les mesures ci-dessous montrent que c'est la cohésion qui freine la recherche. La couper
+donnerait le meilleur score, mais ce ne serait plus le Boids complet de Reynolds, et la démo en
+direct doit toujours montrer un essaim.
+
 ## Décision
 1. **La séparation grandit quand le voisin se rapproche.** Chaque voisin plus proche que le rayon
    de séparation R de la paire pousse avec (R − d) / R : 1 quand il touche le drone, 0 au bord
    du rayon. Les poussées s'additionnent, et le résultat ne dépasse jamais 1, comme les autres
    règles. Le rayon reste celui de l'ADR-0023.
-2. **La cohésion est coupée par défaut** (`cohesionWeight` = 0). Les drones s'alignent toujours
-   (le banc) et gardent une fauchée d'écart (la séparation). La séparation (1,8) et l'alignement
-   (1,5) ne changent pas.
+2. **Trois réglages Boids, nommés et notés à part :**
 
-Le choix vient de l'optimiseur, sur `examples/mission.json` (7 × 7 km, 300 simulations,
+| Réglage | Séparation | Alignement | Cohésion | Où |
+|---|---|---|---|---|
+| **Boids complet** (`complet`), le défaut du scoring et de l'optimiseur | 3 | 1,5 | 1,5 | les défauts du code (`BoidsConfig`) |
+| **Boids dispersion** (`dispersion`) | 3 | 1,5 | 0 | une version d'un plan d'évaluation : `{ "name": "dispersion", "cohesionWeight": 0 }` |
+| **Démo en direct** | 2,5 | 1,5 | 1,0 | `application.properties`, lu seulement par la démo |
+
+   Le Boids complet prend une séparation de 3 au lieu de 1,8 : avec la séparation progressive et
+   une cohésion de 1,5, 1,8 serre les drones à 48 m, 3 les garde à environ 60 m, pour le même
+   score. Le Boids dispersion garde la même séparation, donc seule la cohésion change entre les
+   deux. Les poids de la démo gardent un essaim groupé dans Unity : le drone de démo a une
+   fauchée de 20 m, ses drones s'arrêtent donc vers 12 m. C'est un premier choix, à ajuster à
+   l'œil.
+
+Les scores viennent de l'optimiseur, sur `examples/mission.json` (7 × 7 km, 300 simulations,
 graine 42), avec la grille de `examples/boids-weights-plan.json` : séparation 1,8 / 3 / 5
 croisée avec cohésion 0 / 0,3 / 0,75 / 1,5, pour 10, 20 et 30 drones à sonar latéral. La marge
 d'erreur est d'environ ±5 points.
@@ -36,16 +51,16 @@ d'erreur est d'environ ±5 points.
 | Probabilité de succès (10 / 20 / 30 drones) | Séparation de longueur 1 | Séparation progressive |
 |---|---|---|
 | Séparation 1,8, cohésion 1,5 (ancien défaut) | 18,3 / 23,3 / 26,3 % | 17,3 / 20,7 / 23,0 % |
-| Séparation 1,8, cohésion 0,3 | 19,7 / 31,3 / 33,7 % | 16,3 / 21,0 / 27,3 % |
-| Séparation 1,8, cohésion 0 (nouveau défaut) | 23,3 / 40,3 / 46,7 % | 26,0 / 41,0 / 43,3 % |
+| Séparation 3, cohésion 1,5 (**Boids complet**) | 19,3 / 20,7 / 32,7 % | 16,3 / 20,7 / 25,0 % |
+| Séparation 3, cohésion 0 (**Boids dispersion**) | 25,3 / 37,0 / 42,0 % | 25,7 / 43,0 / 46,3 % |
 | Séparation 5, cohésion 0 | 27,0 / 40,3 / 47,7 % | 28,3 / 42,0 / 46,7 % |
 
-- C'est la cohésion qui freine la recherche. Sans elle, le voisin le plus proche passe de 91 m à
-  environ 150 m, et le chevauchement à 10 drones de 57 % à 41 %.
+- C'est la cohésion qui freine la recherche. Sans elle, le voisin le plus proche passe d'environ
+  60 m à environ 150 m, et le chevauchement à 10 drones de 73 % à 40 %.
 - Le poids de séparation ne change presque rien : les écarts restent dans la marge.
 - Sans cohésion, les deux formes font jeu égal. Avec de la cohésion, la séparation progressive
-  est moins bonne : un drone s'arrête là où la séparation égale la cohésion, à
-  d = R × (1 − w_coh / w_sep), donc l'essaim se resserre (48 à 95 m).
+  garde les drones plus près : un drone s'arrête là où la séparation égale la cohésion, à
+  d = R × (1 − w_coh / w_sep).
 
 Fourmis + Boids (#159) utilise les mêmes règles et gagne de la même façon : 23,3 / 28,7 / 34,7 %
 avec une cohésion de 1,5, 26,3 / 44,3 / 60,3 % sans, aussi bien que les fourmis seules
@@ -56,18 +71,23 @@ Un test rapide avec un sonar de 500 m par côté (une copie du catalogue, non ga
 99,0 %), contre 62,7 / 66,3 / 69,3 % avec une cohésion de 1,5.
 
 ## Conséquences
-- À 10 drones, Boids reste sous les 34,3 % d'avant l'ADR-0023 : une fauchée de 100 m est étroite
-  pour une zone de recherche de 7 × 7 km.
-- La démo en direct prend les mêmes défauts : ses drones ne se regroupent plus vers le centre du
-  groupe. On peut remettre la cohésion avec `SWARM_BOIDS_COHESION_WEIGHT`.
-- Si on remet de la cohésion, la garder bien plus petite que le poids de séparation, sinon les
-  drones se rapprochent à moins d'une fauchée.
+- Un résultat dit de quel Boids il s'agit : les plans d'exemple nomment les versions `complet`
+  et `dispersion`, et les deux scores sont donnés côte à côte.
+- Le scoring et l'optimiseur ne prennent plus les poids de la démo : un champ absent d'un plan
+  d'évaluation garde le Boids complet du code.
+- À 10 drones, aucun réglage Boids n'atteint les 34,3 % d'avant l'ADR-0023 : une fauchée de
+  100 m est étroite pour une zone de recherche de 7 × 7 km.
+- Garder la cohésion bien plus petite que le poids de séparation, sinon les drones se
+  rapprochent à moins d'une fauchée. Rien ne le vérifie encore.
 - La séparation reçoit le rayon de chaque voisin (`TooCloseNeighbor`), et non plus une simple
   liste de mouvements.
 
 ## Alternatives envisagées
-- **Garder la séparation de longueur 1 et couper la cohésion.** Même score. Écartée : la poussée
-  progressive est plus douce (pas de saut au bord du rayon), pour le même score.
+- **Une cohésion à 0 comme seul défaut.** Meilleur score, mais ce n'est plus le Boids complet,
+  et un score appelé « Boids » tromperait. Écartée ; gardée comme Boids dispersion, nommé.
+- **Garder la séparation de longueur 1.** Même score sans cohésion. Écartée : la poussée
+  progressive est plus douce (pas de saut au bord du rayon).
 - **Un choix de forme dans les réglages (`separationShape`).** Écarté : plus de code (le schéma
   du plan d'évaluation, les propriétés) pour un réglage qui ne change pas le score.
-- **Une cohésion faible (0,1).** Pas mesurée : 0,3 coûte déjà de 4 à 14 points.
+- **Les mêmes poids pour la démo et le scoring.** Écarté : la démo doit montrer un essaim
+  groupé, le scoring doit bien chercher.

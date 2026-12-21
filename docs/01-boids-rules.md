@@ -92,7 +92,7 @@ obstacles, predator) or at nothing (wander).
 **Principle:** each neighbour pushes the drone away. The push points away from the neighbour and
 its strength is **(R − d) / R**, where R is the separation radius of the pair: 1 when the
 neighbour touches the drone, 0 at the edge of the radius. The pushes add up, and the result is
-never longer than 1 ([ADR-0024](adr/0024-graded-separation-and-no-cohesion-by-default.md)).
+never longer than 1 ([ADR-0024](adr/0024-graded-separation-and-three-boids-settings.md)).
 
 ```text
 function separation(agent, neighbours):
@@ -278,9 +278,9 @@ Default values (`BoidsConfig`). Each one can be changed at start with an environ
 
 | Parameter                  | Default           | Role                                                            | Effect if increased                          |
 | -------------------------- | ----------------- | --------------------------------------------------------------- | -------------------------------------------- |
-| `separationWeight`         | `1.8`             | Weight of separation                                            | Looser swarm, larger spacing                 |
+| `separationWeight`         | `3.0`             | Weight of separation                                            | Looser swarm, larger spacing                 |
 | `alignmentWeight`          | `1.5`             | Weight of alignment                                             | More parallel motion, "school" effect        |
-| `cohesionWeight`           | `0.0`             | Weight of cohesion (off by default, ADR-0024)                   | Tighter, more compact swarm                  |
+| `cohesionWeight`           | `1.5`             | Weight of cohesion (0 in the dispersion Boids, ADR-0024)        | Tighter, more compact swarm                  |
 | `boundaryRepulsionRadius`  | `15.0` m          | Distance from a wall below which it pushes                      | Larger safety margin at the edges            |
 | `boundaryRepulsionWeight`  | `2.0`             | Weight of boundary repulsion                                    | Drones turn away from walls earlier          |
 | `obstacleAvoidanceRadius`  | `8.0` m           | Gap to a sphere surface below which it pushes                   | Drones go around obstacles from further away |
@@ -297,8 +297,11 @@ specification in the [drone catalog](drone-catalog.md) (#176). Other fixed value
 not configurable yet): respawn after 5 s at least 30 m from the predator (`Simulation`). The 5 s are simulation time, not real time.
 
 **Rules of thumb:**
-- Cohesion is off by default: with it, the drones gather and sweep the same band of seabed
-  again (ADR-0024). Alignment keeps the school; separation keeps one swath between drones.
+- Three settings (ADR-0024): the **full Boids** above, the default of the scoring; the
+  **dispersion Boids**, the same without cohesion (`cohesionWeight` 0), which searches better
+  because the drones do not sweep the same band of seabed again; and the **live demo**, with its
+  own weights in `application.properties` (separation 2.5, alignment 1.5, cohesion 1.0) for a
+  swarm that stays grouped in Unity.
 - With cohesion, the graded separation stops a drone at d = R × (1 − w_coh / w_sep): keep
   `w_coh` well below `w_sep`.
 - `boundaryRepulsionWeight` > `cohesionWeight` → staying inside wins over staying grouped.
@@ -350,7 +353,7 @@ search sensors for separation, the range of the acoustic modem for alignment and
 ### 13.3 No MAX_FORCE
 
 Reynolds caps each steering force at `MAX_FORCE`. Here, rules 1–4 return vectors no longer than
-1, so their part of the sum is at most `1.8 + 1.5 + 0 + 2.0 = 5.3` with the default weights. Rules 5 and 6 are not bounded on
+1, so their part of the sum is at most `3.0 + 1.5 + 1.5 + 2.0 = 8.0` with the default weights. Rules 5 and 6 are not bounded on
 purpose (they must win when the drone is about to hit something). The only cap is `maxSpeed`
 on the velocity.
 

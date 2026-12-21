@@ -96,7 +96,7 @@ drone connaît autour de lui (parois, obstacles, prédateur) ou rien du tout (er
 **Principe :** chaque voisin repousse le drone. La poussée part du voisin, et sa force vaut
 **(R − d) / R**, où R est le rayon de séparation de la paire : 1 quand le voisin touche le drone,
 0 au bord du rayon. Les poussées s'additionnent, et le résultat ne dépasse jamais 1
-([ADR-0024](adr/0024-graded-separation-and-no-cohesion-by-default.fr.md)).
+([ADR-0024](adr/0024-graded-separation-and-three-boids-settings.fr.md)).
 
 ```text
 fonction separation(agent, voisins):
@@ -282,9 +282,9 @@ d'environnement `SWARM_BOIDS_*` ou une propriété `swarm.boids.*` (voir le [REA
 
 | Paramètre                  | Défaut            | Rôle                                                            | Effet si on l'augmente                       |
 | -------------------------- | ----------------- | --------------------------------------------------------------- | -------------------------------------------- |
-| `separationWeight`         | `1.8`             | Poids de la séparation                                          | Essaim plus lâche, plus d'espace             |
+| `separationWeight`         | `3.0`             | Poids de la séparation                                          | Essaim plus lâche, plus d'espace             |
 | `alignmentWeight`          | `1.5`             | Poids de l'alignement                                           | Mouvement plus parallèle, effet « banc »     |
-| `cohesionWeight`           | `0.0`             | Poids de la cohésion (coupée par défaut, ADR-0024)              | Essaim plus serré                            |
+| `cohesionWeight`           | `1.5`             | Poids de la cohésion (0 dans le Boids dispersion, ADR-0024)     | Essaim plus serré                            |
 | `boundaryRepulsionRadius`  | `15.0` m          | Distance à une paroi en dessous de laquelle elle repousse       | Marge plus grande aux bords                  |
 | `boundaryRepulsionWeight`  | `2.0`             | Poids de la répulsion des limites                               | Les drones tournent plus tôt avant les parois |
 | `obstacleAvoidanceRadius`  | `8.0` m           | Écart à la surface d'une sphère en dessous duquel elle repousse | Les drones contournent de plus loin          |
@@ -301,9 +301,11 @@ fiche technique dans le [catalogue de drones](drone-catalog.fr.md) (#176). Autre
 (dans le code, pas encore réglables) : retour après 5 s à au moins 30 m du prédateur (`Simulation`). Ces 5 s sont du temps de simulation, pas du temps réel.
 
 **Repères :**
-- La cohésion est coupée par défaut : avec elle, les drones se regroupent et repassent sur la
-  même bande de fond (ADR-0024). L'alignement garde le banc, la séparation garde une fauchée
-  entre deux drones.
+- Trois réglages (ADR-0024) : le **Boids complet** ci-dessus, le défaut du scoring ; le
+  **Boids dispersion**, le même sans cohésion (`cohesionWeight` 0), qui cherche mieux car les
+  drones ne repassent pas sur la même bande de fond ; et la **démo en direct**, avec ses propres
+  poids dans `application.properties` (séparation 2,5, alignement 1,5, cohésion 1,0) pour un
+  essaim qui reste groupé dans Unity.
 - Avec de la cohésion, la séparation progressive arrête un drone à d = R × (1 − w_coh / w_sep) :
   garder `w_coh` bien plus petit que `w_sep`.
 - `boundaryRepulsionWeight` > `cohesionWeight` → rester dans la zone de recherche passe avant rester groupé.
@@ -356,7 +358,7 @@ choisi pour la démo en direct.
 ### 13.3 Pas de MAX_FORCE
 
 Reynolds limite chaque force de pilotage à `MAX_FORCE`. Ici, les règles 1–4 retournent des
-vecteurs de longueur 1 au plus : leur part de la somme vaut au plus `1,8 + 1,5 + 0 + 2,0 = 5,3`
+vecteurs de longueur 1 au plus : leur part de la somme vaut au plus `3,0 + 1,5 + 1,5 + 2,0 = 8,0`
 avec les poids par défaut. Les
 règles 5 et 6 ne sont pas bornées, exprès (elles doivent gagner quand le drone va heurter
 quelque chose). La seule limite est `maxSpeed` sur la vitesse.

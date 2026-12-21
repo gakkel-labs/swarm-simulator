@@ -4,6 +4,8 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.PlannedFleet;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan;
+import fr.gakkel.swarmsimulator.swarmserver.domain.ForcedLossProfile;
+import fr.gakkel.swarmsimulator.swarmserver.domain.ForcedLossSettings;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LineDirection;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
@@ -93,6 +95,25 @@ class JsonEvaluationPlanFileTest {
                     EvaluationPlan.DEFAULT_SIMULATION_COUNT, EvaluationPlan.DEFAULT_SEED,
                     EvaluationPlan.DEFAULT_SUCCESS_THRESHOLD_PERCENT,
                     EvaluationPlan.DEFAULT_SAFE_DISTANCE_METERS));
+        }
+
+        @Test
+        void forcedLosses_areTheOnesOfTheFile() {
+            EvaluationPlan plan = parse("{ " + CARRIERS + """
+                    , "searchPatterns": { "boids": [ {} ] },
+                      "forcedLosses": { "minDrones": 2, "maxDrones": 5,
+                                        "profiles": ["start", "spread"], "scenarioCount": 50 } }
+                    """);
+
+            assertThat(plan.forcedLosses()).isEqualTo(new ForcedLossSettings(2, 5,
+                    List.of(ForcedLossProfile.START, ForcedLossProfile.SPREAD), 50));
+        }
+
+        @Test
+        void forcedLossesNotWritten_areTheDefaults() {
+            EvaluationPlan plan = parse(withPatterns("{ \"boids\": [ {} ] }"));
+
+            assertThat(plan.forcedLosses()).isEqualTo(ForcedLossSettings.DEFAULT);
         }
 
         @Test
@@ -370,6 +391,32 @@ class JsonEvaluationPlanFileTest {
                     "seed: 4.2 is not valid, expected a whole number",
                     "successThresholdPercent: 120 is not valid, expected a percentage above 0"
                             + " and up to 100");
+        }
+
+        @Test
+        void wrongForcedLosses_areAllReported() {
+            assertThat(errorsOf("{ " + CARRIERS + """
+                    , "searchPatterns": { "boids": [ {} ] },
+                      "forcedLosses": { "minDrones": 0, "maxDrones": 2.5, "profiles": ["late"],
+                                        "scenarioCount": 0, "when": 1 } }
+                    """)).containsExactlyInAnyOrder(
+                    "forcedLosses.when: is not a field of the evaluation plan file",
+                    "forcedLosses.minDrones: 0 is not valid, expected a whole number of at"
+                            + " least 1",
+                    "forcedLosses.maxDrones: 2.5 is not valid, expected a whole number",
+                    "forcedLosses.profiles[0]: forced loss profile 'late' is unknown; expected"
+                            + " one of: start, middle, end, spread",
+                    "forcedLosses.scenarioCount: 0 is not valid, expected a whole number of at"
+                            + " least 1");
+        }
+
+        @Test
+        void forcedLossesMaximumBelowTheMinimum_isReported() {
+            assertThat(errorsOf("{ " + CARRIERS + """
+                    , "searchPatterns": { "boids": [ {} ] },
+                      "forcedLosses": { "minDrones": 3, "maxDrones": 2 } }
+                    """)).containsExactly("forcedLosses.maxDrones: 2 is not valid, expected"
+                    + " at least minDrones (3)");
         }
 
         @Test

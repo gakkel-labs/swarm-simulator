@@ -1,7 +1,9 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain;
 
+import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -173,6 +175,38 @@ public final class SeabedCoverage {
     /** The share of the search area covered so far, from 0 to 100. */
     public double percent() {
         return 100.0 * coveredCount / (columnCount * rowCount);
+    }
+
+    /**
+     * The coverage block by block (#234): the search area cut into {@code columns} x {@code rows}
+     * blocks of whole cells, fewer when the search area has fewer cells. Blocks get the same
+     * number of cells, give or take one row or column.
+     */
+    public CoverageMap map(int columns, int rows) {
+        if (columns < 1 || rows < 1) {
+            throw new IllegalArgumentException(
+                    "a coverage map needs at least one block, got " + columns + " x " + rows);
+        }
+        int mapColumns = Math.min(columns, columnCount);
+        int mapRows = Math.min(rows, rowCount);
+        int[] coveredByBlock = new int[mapColumns * mapRows];
+        int[] cellsByBlock = new int[mapColumns * mapRows];
+        for (int row = 0; row < rowCount; row++) {
+            int blockRow = (int) ((long) row * mapRows / rowCount);
+            for (int column = 0; column < columnCount; column++) {
+                int block = blockRow * mapColumns
+                        + (int) ((long) column * mapColumns / columnCount);
+                cellsByBlock[block]++;
+                if (coveredCells.get(row * columnCount + column)) {
+                    coveredByBlock[block]++;
+                }
+            }
+        }
+        List<Double> percents = new ArrayList<>(cellsByBlock.length);
+        for (int block = 0; block < cellsByBlock.length; block++) {
+            percents.add(100.0 * coveredByBlock[block] / cellsByBlock[block]);
+        }
+        return new CoverageMap(mapColumns, mapRows, percents);
     }
 
     /** True once the coverage is at least {@code goalPercent} of the search area. */

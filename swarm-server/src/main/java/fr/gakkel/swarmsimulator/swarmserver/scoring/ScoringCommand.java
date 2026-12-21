@@ -118,7 +118,7 @@ public final class ScoringCommand {
         return counts;
     }
 
-    private static String describe(SearchPatternSettings searchPattern) {
+    static String describe(SearchPatternSettings searchPattern) {
         return switch (searchPattern) {
             case SearchPatternSettings.Boids boids -> "Boids";
             case SearchPatternSettings.Lawnmower lawnmower -> "lawnmower (lines "

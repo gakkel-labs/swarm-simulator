@@ -85,6 +85,14 @@ class ParallelScoringTest {
     }
 
     @Test
+    void run_anyTask_givesTheResultsInTheOrderOfTheIndexes() {
+        List<Integer> squares = new ParallelScoring(3).run(5, index -> index * index,
+                doneSoFar -> { });
+
+        assertThat(squares).containsExactly(0, 1, 4, 9, 16);
+    }
+
+    @Test
     void constructor_noThread_throwsIllegalArgumentException() {
         assertThatThrownBy(() -> new ParallelScoring(0))
                 .isInstanceOf(IllegalArgumentException.class);

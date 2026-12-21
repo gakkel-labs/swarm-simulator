@@ -1,5 +1,6 @@
 package fr.gakkel.swarmsimulator.swarmserver.simulation;
 
+import fr.gakkel.swarmsimulator.swarmserver.domain.CoverageMap;
 import fr.gakkel.swarmsimulator.swarmserver.domain.ResourcesUsed;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.DroneLost;
@@ -42,7 +43,8 @@ public record SimulationResult(RunEnded end, List<SimulationEvent> events,
                                Optional<ThresholdReached> thresholdReached,
                                OptionalDouble estimatedMissionEndSeconds,
                                Optional<ResourcesUsed> resourcesUsed,
-                               Optional<SwarmBehaviour> swarmBehaviour) {
+                               Optional<SwarmBehaviour> swarmBehaviour,
+                               Optional<CoverageMap> coverageMap) {
 
     public SimulationResult {
         Objects.requireNonNull(end, "end");
@@ -52,6 +54,17 @@ public record SimulationResult(RunEnded end, List<SimulationEvent> events,
         Objects.requireNonNull(estimatedMissionEndSeconds, "estimatedMissionEndSeconds");
         Objects.requireNonNull(resourcesUsed, "resourcesUsed");
         Objects.requireNonNull(swarmBehaviour, "swarmBehaviour");
+        Objects.requireNonNull(coverageMap, "coverageMap");
+    }
+
+    /** A result without coverage map, as before #234. */
+    public SimulationResult(RunEnded end, List<SimulationEvent> events, boolean wreckPresent,
+                            double coveragePercent, Optional<ThresholdReached> thresholdReached,
+                            OptionalDouble estimatedMissionEndSeconds,
+                            Optional<ResourcesUsed> resourcesUsed,
+                            Optional<SwarmBehaviour> swarmBehaviour) {
+        this(end, events, wreckPresent, coveragePercent, thresholdReached,
+                estimatedMissionEndSeconds, resourcesUsed, swarmBehaviour, Optional.empty());
     }
 
     /**
@@ -100,6 +113,14 @@ public record SimulationResult(RunEnded end, List<SimulationEvent> events,
     }
 
     /** How many drones the loss risk of the mission took during the run (ADR-0012). */
+    /** How many drones were lost on purpose in a resilience run (#234). */
+    public long forcedLossCount() {
+        return events.stream()
+                .filter(event -> event instanceof DroneLost lost
+                        && lost.cause() == LossCause.FORCED)
+                .count();
+    }
+
     public long lostDroneCount() {
         return events.stream()
                 .filter(event -> event instanceof DroneLost lost

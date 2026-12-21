@@ -1,0 +1,13 @@
+{
+  "fleets": [
+    { "groups": [ { "droneCarrier": "swarm-carrier", "drones": { "side-scan-drone": 10 } } ] }
+  ],
+  "searchPatterns": {
+    "boids": [ { "name": "complet" } ],
+    "lawnmower": [ { "name": "fitted to the sonars" } ],
+    "lawnmowerSpread": [ { "name": "fitted to the sonars" } ],
+    "antColonyBoids": [ { "name": "default" } ]
+  },
+  "seed": 42,
+  "forcedLosses": { "minDrones": 1, "maxDrones": 3, "profiles": ["spread"], "scenarioCount": 100 }
+}

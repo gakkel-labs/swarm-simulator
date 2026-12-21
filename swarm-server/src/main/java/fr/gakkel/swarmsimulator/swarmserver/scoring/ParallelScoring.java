@@ -15,6 +15,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.IntConsumer;
+import java.util.function.IntFunction;
 
 /**
  * Runs the simulations of a scoring side by side, on a few threads of their own. It lives
@@ -61,14 +62,24 @@ public final class ParallelScoring {
      * progress must never cost a result.
      */
     public List<SimulationResult> simulate(Scoring scoring, IntConsumer onSimulationDone) {
+        return run(scoring.simulationCount(), scoring::simulate, onSimulationDone);
+    }
+
+    /**
+     * Runs {@code task} for each index from 0 to {@code simulationCount - 1} on the threads, and returns
+     * the results in the order of the indexes: any work made of independent simulations, such
+     * as the scenarios of a resilience test (#234).
+     */
+    public <T> List<T> run(int simulationCount, IntFunction<T> task,
+                           IntConsumer onSimulationDone) {
+        Objects.requireNonNull(task, "task");
         Objects.requireNonNull(onSimulationDone, "onSimulationDone");
-        int simulationCount = scoring.simulationCount();
         AtomicInteger doneCount = new AtomicInteger();
-        List<Callable<SimulationResult>> simulations = new ArrayList<>(simulationCount);
+        List<Callable<T>> simulations = new ArrayList<>(simulationCount);
         for (int index = 0; index < simulationCount; index++) {
             int simulationIndex = index;
             simulations.add(() -> {
-                SimulationResult result = scoring.simulate(simulationIndex);
+                T result = task.apply(simulationIndex);
                 int doneSoFar = doneCount.incrementAndGet();
                 try {
                     onSimulationDone.accept(doneSoFar);
@@ -85,13 +96,13 @@ public final class ParallelScoring {
             return thread;
         });
         try {
-            List<Future<SimulationResult>> futures = new ArrayList<>(simulationCount);
-            for (Callable<SimulationResult> simulation : simulations) {
+            List<Future<T>> futures = new ArrayList<>(simulationCount);
+            for (Callable<T> simulation : simulations) {
                 futures.add(executor.submit(simulation));
             }
             // The first failure stops the scoring: the finally block cancels the others.
-            List<SimulationResult> results = new ArrayList<>(simulationCount);
-            for (Future<SimulationResult> future : futures) {
+            List<T> results = new ArrayList<>(simulationCount);
+            for (Future<T> future : futures) {
                 results.add(future.get());
             }
             return results;

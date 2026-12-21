@@ -20,7 +20,9 @@ public sealed interface SimulationEvent {
         /** Lost to the loss risk of the mission (ADR-0012). It never comes back. */
         LOSS_RISK,
         /** Eaten by the predator of the live demo. It may respawn. */
-        DEMO_PREDATOR
+        DEMO_PREDATOR,
+        /** Lost on purpose in a resilience run (#234, ADR-0027). It never comes back. */
+        FORCED
     }
 
     /** Why a run ended. */

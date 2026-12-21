@@ -5,9 +5,9 @@ package fr.gakkel.swarmsimulator.swarmserver.domain;
  * the same values are the same loss.
  *
  * @param atSeconds     when the drone is lost, in simulation time
- * @param latestSeconds the end of the time window of the loss: if no drone is in the water from
+ * @param latestSeconds the end of the time window of the loss: if no drone searches from
  *                      {@code atSeconds} to it, the loss does not happen
- * @param droneDraw     from 0 (included) to 1 (excluded): which of the drones in the water at
+ * @param droneDraw     from 0 (included) to 1 (excluded): which of the drones that search at
  *                      that time is lost, the same draw for every fleet of a scenario
  */
 public record ForcedLoss(double atSeconds, double latestSeconds, double droneDraw) {

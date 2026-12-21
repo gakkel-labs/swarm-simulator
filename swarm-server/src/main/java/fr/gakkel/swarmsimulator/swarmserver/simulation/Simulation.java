@@ -495,9 +495,10 @@ public final class Simulation {
         }
     }
 
-    // A loss whose time has come takes one of the drones in the water, picked by its draw in
-    // the sorted order of the world. With none in the water, it waits until the end of its
-    // window, then it is given up: the run counts fewer forced losses than asked.
+    // A loss whose time has come takes one of the drones that search, picked by its draw in the
+    // sorted order of the world: a drone still diving or already coming back up costs no search.
+    // With none searching, it waits until the end of its window, then it is given up: the run
+    // counts fewer forced losses than asked. A window shorter than a step still gets its try.
     private void loseForcedDrones(List<SimulationEvent> events) {
         double nowSeconds = clock.elapsedSeconds();
         Iterator<ForcedLoss> pending = pendingForcedLosses.iterator();
@@ -506,15 +507,17 @@ public final class Simulation {
             if (loss.atSeconds() > nowSeconds) {
                 return;
             }
-            List<Agent> inWater = List.copyOf(world.agents());
-            if (nowSeconds > loss.latestSeconds()) {
-                pending.remove();
-            } else if (!inWater.isEmpty()) {
-                Agent agent = inWater.get((int) (loss.droneDraw() * inWater.size()));
+            List<Agent> searching = world.agents().stream()
+                    .filter(operations::canDetect)
+                    .toList();
+            if (!searching.isEmpty()) {
+                Agent agent = searching.get((int) (loss.droneDraw() * searching.size()));
                 world.removeAgent(agent);
                 operations.droneLost(agent, nowSeconds);
                 lostDroneIds.add(agent.id());
                 events.add(new DroneLost(agent.id(), LossCause.FORCED, nowSeconds));
+                pending.remove();
+            } else if (nowSeconds > loss.latestSeconds()) {
                 pending.remove();
             }
         }

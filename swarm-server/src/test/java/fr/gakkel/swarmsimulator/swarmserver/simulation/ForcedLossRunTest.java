@@ -2,6 +2,7 @@ package fr.gakkel.swarmsimulator.swarmserver.simulation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
 import fr.gakkel.swarmsimulator.swarmserver.domain.CoverageGoals;
 import fr.gakkel.swarmsimulator.swarmserver.domain.CoverageMap;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
@@ -17,7 +18,10 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.LossRiskLevel;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Scenario;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings.Lawnmower;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.AscentStarted;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.DroneLost;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.EndReason;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationEvent.LossCause;
@@ -125,6 +129,46 @@ class ForcedLossRunTest {
 
         assertThat(forcedLosses(result)).singleElement()
                 .satisfies(lost -> assertThat(lost.atSeconds()).isGreaterThan(0.5));
+    }
+
+    @Test
+    void runToEnd_lossWhenEveryDroneComesBackUp_losesNoDrone() {
+        // Boids on a large search area never reaches the stop coverage: the drones come back up
+        // before the limit time to be recovered. Just after the last one starts its ascent, they
+        // are all still in the water, but none searches any more.
+        Duration limit = Duration.ofHours(1);
+        Mission large = new Mission(new SearchArea(3000, 3000), 115, LossRiskLevel.NONE,
+                Optional.of(new DropPoint(1500, 1500)), Optional.of(limit), GOALS);
+        FleetConfiguration boids = FleetConfiguration.ofOneModel(
+                        TestDrones.scoringDetectionDrone(), 2,
+                        new SearchPatternSettings.Boids(BoidsConfig.builder().build()))
+                .withDroneCarrier(new DroneCarrierSpecification("swarm-carrier", 20, 1, 1));
+        EndConditions missionEnd = EndConditions.missionEnd(limit.toSeconds(), GOALS);
+        double lastAscentSeconds = Simulation.create(boids, large, Scenario.withoutWreck(SEED),
+                        missionEnd, DemoOptions.none())
+                .runToEnd(STEP_SECONDS).events().stream()
+                .filter(AscentStarted.class::isInstance)
+                .mapToDouble(SimulationEvent::atSeconds)
+                .max().orElseThrow();
+
+        SimulationResult result = Simulation.create(boids, large, Scenario.withoutWreck(SEED),
+                        missionEnd, DemoOptions.none(),
+                        EvaluationPlan.DEFAULT_SAFE_DISTANCE_METERS,
+                        oneLoss(lastAscentSeconds + 1, lastAscentSeconds + 5))
+                .runToEnd(STEP_SECONDS);
+
+        assertThat(result.forcedLossCount()).isZero();
+    }
+
+    @Test
+    void runToEnd_windowShorterThanAStep_stillLosesADrone() {
+        SimulationResult result = Simulation.create(FLEET, mission(LossRiskLevel.NONE),
+                        Scenario.withoutWreck(SEED),
+                        EndConditions.missionEnd(LIMIT_SECONDS, GOALS), DemoOptions.none(),
+                        EvaluationPlan.DEFAULT_SAFE_DISTANCE_METERS, oneLoss(1200.2, 1200.4))
+                .runToEnd(STEP_SECONDS);
+
+        assertThat(result.forcedLossCount()).isEqualTo(1);
     }
 
     @Test

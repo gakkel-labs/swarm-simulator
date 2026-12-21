@@ -47,8 +47,8 @@ public record ResilienceReport(int fleetDroneCount, Share withoutLoss,
      *                               drones really lost: a loss that could not happen costs
      *                               nothing; empty when no drone was lost
      * @param coverageLost           the coverage each block lost, in points (mean of the runs)
-     * @param lossesNotPossible      losses that did not happen: no drone was in the water during
-     *                               their window
+     * @param lossesNotPossible      losses that did not happen: no drone searched during their
+     *                               window
      */
     public record Row(LossCase lossCase, Optional<Share> withLoss,
                       Optional<Share> brokenSuccesses, long fixedFailures,

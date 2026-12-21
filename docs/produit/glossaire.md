@@ -86,6 +86,7 @@ More about the user: [`persona-operateur.md`](persona-operateur.md).
 | **Sonar** | The underwater sensor that "sees" with sound. Simulated later. | 🔜 |
 | **Side-scan sonar** | The search sensor of a detection drone. It sees a band of seabed on each side (50 m), not right under the drone (blind gap), and its detection chance falls with range. | ✅ (`SearchSensor.SideScanSonar`, #179) |
 | **Swath** | The band of seabed a search sensor sees as the drone moves. The lawnmower spaces its lines from it ([diagram](#diagram-swath-nadir-and-line-spacing)). Boids keeps two drones apart by the wider of their two swaths (#245). | ✅ (`LineSpacing`, `SearchSensor.swathWidthMeters`) |
+| **Line direction** | The way the lines of the lawnmower go over the search area: south-north or west-east. Without a choice of the operator, the one where the busiest drone has the shortest way (#225). See [ADR-0025](../adr/0025-lawnmower-line-direction.md). | ✅ (`LineDirection`) |
 | **Nadir** | The point of the seabed right under the drone. The side-scan sonar does not see around the nadir: this is the gap the next line must cover ([diagram](#diagram-swath-nadir-and-line-spacing)). | 🔜 |
 | **Working altitude** | The height above the seabed where a search sensor works well (15 m for the side-scan sonar). | 🔜 |
 | **Seabed following** | The drone keeps its working altitude: if the seabed rises, the drone rises. The search pattern only decides the horizontal moves. | 🔜 |

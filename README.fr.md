@@ -240,6 +240,9 @@ threads, catalogue des messages).
   d'évaluation et les réglages du serveur** : la mission dans un fichier JSON vérifié en entier
   avant toute simulation, les flottes à essayer dans un plan d'évaluation (#239), une seule source
   pour chaque valeur (proposée).
+- [ADR-0025](docs/adr/0025-lawnmower-line-direction.fr.md) : **Choisir la direction des lignes de
+  la tondeuse d'après le drone le plus chargé** : sud-nord ou ouest-est, celle où le drone qui a le
+  plus de lignes a le moins de chemin ; sud-nord à égalité (proposée).
 
 ### Configuration
 
@@ -379,7 +382,7 @@ avoir un `name`, affiché dans les résultats. Un réglage absent garde sa valeu
 | Mode | Champs d'une version | Sens |
 |------|----------------------|------|
 | `boids` | `separationWeight`, `alignmentWeight`, `cohesionWeight`, `wanderWeight`, `boundaryRepulsionWeight`, `obstacleAvoidanceWeight` (poids, au moins 0) ; `boundaryRepulsionRadiusMeters`, `obstacleAvoidanceRadiusMeters` (m, au-dessus de 0) | Boids ; les valeurs par défaut sont celles de la démo (`application.properties`). Les rayons de séparation, d'alignement et de cohésion n'y sont pas : ils viennent du catalogue de drones ([règles de Boids](docs/01-boids-rules.fr.md)) |
-| `lawnmower` | `lineSpacingMeters` | La tondeuse, en lignes parallèles ([ADR-0017](docs/adr/0017-lawnmower-lines-in-pairs.fr.md)) : `[35, 85]` donne des paires (35 m dans une paire, 85 m entre deux paires), `[46]` des lignes régulières ; sans ce champ, les écarts qui vont aux sonars de chaque flotte |
+| `lawnmower` | `lineSpacingMeters`, `lineDirection` | La tondeuse, en lignes parallèles ([ADR-0017](docs/adr/0017-lawnmower-lines-in-pairs.fr.md)) : `[35, 85]` donne des paires (35 m dans une paire, 85 m entre deux paires), `[46]` des lignes régulières ; sans ce champ, les écarts qui vont aux sonars de chaque flotte. `lineDirection` : `"southNorth"` ou `"westEast"` ; sans ce champ, la direction où le drone le plus chargé a le moins de chemin ([ADR-0025](docs/adr/0025-lawnmower-line-direction.fr.md)) |
 | `lawnmowerSpread` | `lineSpacingMeters` | Les mêmes lignes, en bandes qui s'écartent quand un drone manque ([ADR-0019](docs/adr/0019-spread-lawnmower-and-drone-messages.fr.md)) |
 | `antColony` | `markHalfLifeHours` | Colonie de fourmis : chaque drone évite les endroits qu'il croit déjà fouillés ([ADR-0020](docs/adr/0020-ant-colony-one-map-per-drone.fr.md)). Les marques « fouillé » baissent de moitié en ce nombre d'heures ; sans ce champ, elles ne s'effacent pas (une épave ne bouge pas) |
 | `antColonyBoids` | les champs de `boids`, `markWeight` (défaut `2`, au moins 0), `markHalfLifeHours` | Colonie de fourmis + Boids : les drones volent en Boids et les marques les poussent vers les endroits pas encore fouillés ([ADR-0021](docs/adr/0021-ant-colony-boids-marks-as-a-force.fr.md)) ; `markWeight` à `0` donne Boids seul |

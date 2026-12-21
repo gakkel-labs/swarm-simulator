@@ -206,7 +206,8 @@ public final class OptimizerCommand {
         return switch (pattern) {
             case SearchPatternSettings.Boids boids -> "Boids";
             case SearchPatternSettings.Lawnmower lawnmower -> "lawnmower, "
-                    + describe(lawnmower.lineSpacing());
+                    + describe(lawnmower.lineSpacing()) + lawnmower.lineDirection()
+                            .map(direction -> ", " + direction.label()).orElse("");
             case SearchPatternSettings.SpreadLawnmower spread -> "spread lawnmower, "
                     + describe(spread.lineSpacing());
             case SearchPatternSettings.AntColony antColony -> "ant colony";

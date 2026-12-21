@@ -3,6 +3,7 @@ package fr.gakkel.swarmsimulator.swarmserver.domain.onboard;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
+import fr.gakkel.swarmsimulator.swarmserver.domain.LineDirection;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Motion;
 import fr.gakkel.swarmsimulator.swarmserver.domain.MovementLimits;
@@ -25,7 +26,7 @@ class LawnmowerSearchPatternTest {
     private static final DroneIdentity ALONE = TestIdentities.of(0, 1, MOVEMENT);
 
     private final LawnmowerSearchPattern pattern =
-            new LawnmowerSearchPattern(new LineSpacing(35, 85));
+            new LawnmowerSearchPattern(new LineSpacing(35, 85), Optional.empty());
 
     private static Vector3D at(double east, double north) {
         return new Vector3D(east, DEPTH_Y, north);
@@ -71,6 +72,31 @@ class LawnmowerSearchPatternTest {
             }
         }
         return lines;
+    }
+
+    @Test
+    void steer_westEastLines_sweepsTheFirstLineTowardsTheEast() {
+        // From the south side, the first pair of lines is at 32.5 and 67.5 m.
+        LawnmowerSearchPattern westEast = new LawnmowerSearchPattern(new LineSpacing(35, 85),
+                Optional.of(LineDirection.WEST_EAST));
+
+        Vector3D steer = westEast.steer(new DroneKnowledge(ALONE,
+                new Motion(at(0, 32.5), Vector3D.ZERO), List.of(), SEARCH_AREA, 100, List.of(),
+                Optional.empty(), 0, List.of()));
+
+        assertThat(steer.x()).isCloseTo(CRUISE_SPEED, within(1e-9));
+        assertThat(steer.z()).isCloseTo(0, within(1e-9));
+    }
+
+    @Test
+    void steer_noDirectionOnAnAreaLongFromWestToEast_choosesWestEastLines() {
+        // West-east, the first line is at 42.5 m from the south side.
+        Vector3D steer = pattern.steer(new DroneKnowledge(ALONE,
+                new Motion(at(0, 42.5), Vector3D.ZERO), List.of(), new SearchArea(400, 240), 100,
+                List.of(), Optional.empty(), 0, List.of()));
+
+        assertThat(steer.x()).isCloseTo(CRUISE_SPEED, within(1e-9));
+        assertThat(steer.z()).isCloseTo(0, within(1e-9));
     }
 
     @Test

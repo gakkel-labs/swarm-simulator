@@ -1,10 +1,12 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain.onboard;
 
+import fr.gakkel.swarmsimulator.swarmserver.domain.LineDirection;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * The lawnmower: each drone sweeps its own block of parallel lines, back and forth (#156,
@@ -19,10 +21,18 @@ import java.util.Objects;
 public final class LawnmowerSearchPattern implements SearchPattern {
 
     private final LineSpacing lineSpacing;
+    private final Optional<LineDirection> lineDirection;
     private final Map<Integer, LawnmowerTrack> trackByLaunchIndex = new HashMap<>();
 
-    public LawnmowerSearchPattern(LineSpacing lineSpacing) {
+    /**
+     * The lawnmower with these lines.
+     *
+     * @param lineDirection the way the lines go, or empty to choose it from the search area and
+     *                      the number of drones
+     */
+    public LawnmowerSearchPattern(LineSpacing lineSpacing, Optional<LineDirection> lineDirection) {
         this.lineSpacing = Objects.requireNonNull(lineSpacing, "lineSpacing");
+        this.lineDirection = Objects.requireNonNull(lineDirection, "lineDirection");
     }
 
     @Override
@@ -34,9 +44,12 @@ public final class LawnmowerSearchPattern implements SearchPattern {
 
     private LawnmowerTrack startTrack(DroneKnowledge knowledge) {
         DroneIdentity identity = knowledge.identity();
-        LawnmowerLines lines = LawnmowerLines.over(knowledge.searchArea(), lineSpacing,
+        LineDirection direction = lineDirection.orElseGet(() -> LawnmowerLines.fastestDirection(
+                knowledge.searchArea(), lineSpacing, identity.droneCount()));
+        LawnmowerLines lines = LawnmowerLines.over(
+                direction.swapIfWestEast(knowledge.searchArea()), lineSpacing,
                 identity.droneCount());
         return LawnmowerTrack.from(knowledge.estimatedPosition(),
-                lines.blockOf(identity.launchIndex()), knowledge.searchArea());
+                lines.blockOf(identity.launchIndex()), knowledge.searchArea(), direction);
     }
 }

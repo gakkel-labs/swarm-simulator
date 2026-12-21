@@ -4,6 +4,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.PlannedFleet;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan;
+import fr.gakkel.swarmsimulator.swarmserver.domain.LineDirection;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternVersion;
@@ -149,6 +150,20 @@ class JsonEvaluationPlanFileTest {
         }
 
         @Test
+        void lawnmowerVersions_lineDirectionGivenOrChosenForEachMission() {
+            List<SearchPatternVersion> versions = versionsOf("""
+                    { "lawnmower": [ { "lineDirection": "southNorth" },
+                                     { "lineDirection": "westEast" } ] }
+                    """);
+
+            assertThat(versions).containsExactly(
+                    new SearchPatternVersion.Lawnmower(Optional.empty(), Optional.empty(),
+                            Optional.of(LineDirection.SOUTH_NORTH)),
+                    new SearchPatternVersion.Lawnmower(Optional.empty(), Optional.empty(),
+                            Optional.of(LineDirection.WEST_EAST)));
+        }
+
+        @Test
         void lawnmowerVersions_pairsRegularOrFittedToTheSonars() {
             List<SearchPatternVersion> versions = versionsOf("""
                     { "lawnmower": [ { "lineSpacingMeters": [35, 85] },
@@ -289,7 +304,8 @@ class JsonEvaluationPlanFileTest {
                     { "boids": [ { "separationWeight": -1, "boundaryRepulsionRadiusMeters": 0 } ],
                       "lawnmower": [ { "lineSpacingMeters": [85, 35] },
                                      { "lineSpacingMeters": [0.5] },
-                                     { "lineSpacingMeters": [10, 20, 30] } ],
+                                     { "lineSpacingMeters": [10, 20, 30] },
+                                     { "lineDirection": "diagonal" } ],
                       "antColony": [ { "markHalfLifeHours": 0 } ],
                       "antColonyBoids": [ { "markWeight": -2 } ] }
                     """))).containsExactly(
@@ -306,6 +322,9 @@ class JsonEvaluationPlanFileTest {
                     "searchPatterns.lawnmower[2].lineSpacingMeters: [10,20,30] is not valid,"
                             + " expected one distance, or two with the shortest first, each of at"
                             + " least 1 m",
+                    "searchPatterns.lawnmower[3].lineDirection: \"diagonal\" is not valid,"
+                            + " expected \"southNorth\" or \"westEast\", or no field to choose"
+                            + " it for each mission",
                     "searchPatterns.antColony[0].markHalfLifeHours: 0 is not valid, expected a"
                             + " number of hours above 0, or no field for marks that never fade",
                     "searchPatterns.antColonyBoids[0].markWeight: -2 is not valid, expected a"

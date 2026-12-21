@@ -123,7 +123,9 @@ public final class ScoringCommand {
             case SearchPatternSettings.Boids boids -> "Boids";
             case SearchPatternSettings.Lawnmower lawnmower -> "lawnmower (lines "
                     + format(lawnmower.lineSpacing().withinPairMeters()) + " m, then "
-                    + format(lawnmower.lineSpacing().betweenPairsMeters()) + " m apart)";
+                    + format(lawnmower.lineSpacing().betweenPairsMeters()) + " m apart"
+                    + lawnmower.lineDirection().map(direction -> ", " + direction.label())
+                            .orElse("") + ")";
             case SearchPatternSettings.SpreadLawnmower spread -> "spread lawnmower (lines "
                     + format(spread.lineSpacing().withinPairMeters()) + " m, then "
                     + format(spread.lineSpacing().betweenPairsMeters()) + " m apart, neighbors"

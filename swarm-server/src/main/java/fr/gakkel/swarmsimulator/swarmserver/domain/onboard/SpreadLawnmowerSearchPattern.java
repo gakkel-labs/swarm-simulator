@@ -1,5 +1,6 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain.onboard;
 
+import fr.gakkel.swarmsimulator.swarmserver.domain.LineDirection;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
@@ -91,7 +92,7 @@ public final class SpreadLawnmowerSearchPattern implements SearchPattern {
         }
         memory.legsDone = memory.track.legsDone();
         memory.lineBeingSwept = memory.track.isSweepingALine()
-                ? memory.track.lineSweptEastMeters() : null;
+                ? memory.track.lineSweptMeters() : null;
         return lineJustDone;
     }
 
@@ -123,7 +124,7 @@ public final class SpreadLawnmowerSearchPattern implements SearchPattern {
     private static void startTrack(DroneMemory memory, List<Double> lines,
                                    DroneKnowledge knowledge) {
         memory.track = LawnmowerTrack.from(knowledge.estimatedPosition(), lines,
-                knowledge.searchArea());
+                knowledge.searchArea(), LineDirection.SOUTH_NORTH);
         memory.legsDone = 0;
         memory.lineBeingSwept = null;
     }

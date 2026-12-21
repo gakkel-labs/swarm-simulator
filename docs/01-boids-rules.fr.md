@@ -51,7 +51,7 @@ retards et les pertes du modem arrivent avec #180.
 
 | # | Règle | Code | Reynolds ? | Sortie |
 |---|-------|------|------------|--------|
-| 1 | Séparation | `separation` | oui | vecteur unitaire |
+| 1 | Séparation | `separation` | oui | longueur de 0 à 1, plus forte quand le voisin se rapproche |
 | 2 | Alignement | `alignment` | oui | vecteur unitaire |
 | 3 | Cohésion | `cohesion` | oui | vecteur unitaire |
 | 4 | Répulsion des limites | `boundaryRepulsion` | non | vecteur unitaire |
@@ -94,7 +94,9 @@ drone connaît autour de lui (parois, obstacles, prédateur) ou rien du tout (er
 **But :** ne pas trop s'approcher de ses voisins.
 
 **Principe :** chaque voisin repousse le drone. La poussée part du voisin, et sa force vaut
-**1/d** : un voisin deux fois plus proche pousse deux fois plus fort. Le résultat est normalisé.
+**(R − d) / R**, où R est le rayon de séparation de la paire : 1 quand le voisin touche le drone,
+0 au bord du rayon. Les poussées s'additionnent, et le résultat ne dépasse jamais 1
+([ADR-0024](adr/0024-graded-separation-and-no-cohesion-by-default.fr.md)).
 
 ```text
 fonction separation(agent, voisins):
@@ -103,14 +105,15 @@ fonction separation(agent, voisins):
     pour chaque n dans voisins:                # les voisins plus proches que le rayon de séparation
         away = agent.position - n.position
         d = |away|
-        si d > ε:
-            somme += away / d²                 # = unitaire(away) / d → force 1/d
-    retourner normaliser(somme)                # (0, 0, 0) si la somme est nulle
+        R = n.rayonDeSeparation                # la plus grande fauchée de la paire
+        si ε < d < R:
+            somme += (away / d) · (R − d) / R  # unitaire(away) · force
+    retourner somme si |somme| ≤ 1, sinon normaliser(somme)
 ```
 
 > Seuls les voisins plus proches que le rayon de séparation poussent : la plus grande fauchée
-> de la paire, 100 m entre deux drones à sonar latéral. Un voisin à 100 m pousse 100 fois moins
-> qu'un voisin à 1 m. L'alignement et la cohésion prennent tous les voisins que le modem entend.
+> de la paire, 100 m entre deux drones à sonar latéral. Un voisin à 25 m pousse avec 0,75, un
+> voisin à 75 m avec 0,25. L'alignement et la cohésion prennent tous les voisins que le modem entend.
 
 ---
 
@@ -281,7 +284,7 @@ d'environnement `SWARM_BOIDS_*` ou une propriété `swarm.boids.*` (voir le [REA
 | -------------------------- | ----------------- | --------------------------------------------------------------- | -------------------------------------------- |
 | `separationWeight`         | `1.8`             | Poids de la séparation                                          | Essaim plus lâche, plus d'espace             |
 | `alignmentWeight`          | `1.5`             | Poids de l'alignement                                           | Mouvement plus parallèle, effet « banc »     |
-| `cohesionWeight`           | `1.5`             | Poids de la cohésion                                            | Essaim plus serré                            |
+| `cohesionWeight`           | `0.0`             | Poids de la cohésion (coupée par défaut, ADR-0024)              | Essaim plus serré                            |
 | `boundaryRepulsionRadius`  | `15.0` m          | Distance à une paroi en dessous de laquelle elle repousse       | Marge plus grande aux bords                  |
 | `boundaryRepulsionWeight`  | `2.0`             | Poids de la répulsion des limites                               | Les drones tournent plus tôt avant les parois |
 | `obstacleAvoidanceRadius`  | `8.0` m           | Écart à la surface d'une sphère en dessous duquel elle repousse | Les drones contournent de plus loin          |
@@ -298,7 +301,11 @@ fiche technique dans le [catalogue de drones](drone-catalog.fr.md) (#176). Autre
 (dans le code, pas encore réglables) : retour après 5 s à au moins 30 m du prédateur (`Simulation`). Ces 5 s sont du temps de simulation, pas du temps réel.
 
 **Repères :**
-- `w_sep` un peu plus grand que `w_align` et `w_coh` → pas de collision, l'essaim tient.
+- La cohésion est coupée par défaut : avec elle, les drones se regroupent et repassent sur la
+  même bande de fond (ADR-0024). L'alignement garde le banc, la séparation garde une fauchée
+  entre deux drones.
+- Avec de la cohésion, la séparation progressive arrête un drone à d = R × (1 − w_coh / w_sep) :
+  garder `w_coh` bien plus petit que `w_sep`.
 - `boundaryRepulsionWeight` > `cohesionWeight` → rester dans la zone de recherche passe avant rester groupé.
 - Les rayons des règles 1 à 3 ne sont pas des réglages : ils viennent du modem et du capteur de
   recherche de chaque modèle de drone (voir §1).
@@ -349,7 +356,8 @@ choisi pour la démo en direct.
 ### 13.3 Pas de MAX_FORCE
 
 Reynolds limite chaque force de pilotage à `MAX_FORCE`. Ici, les règles 1–4 retournent des
-vecteurs unitaires : leur part de la somme vaut au plus `1,8 + 1,5 + 1,5 + 2,0 = 6,8`. Les
+vecteurs de longueur 1 au plus : leur part de la somme vaut au plus `1,8 + 1,5 + 0 + 2,0 = 5,3`
+avec les poids par défaut. Les
 règles 5 et 6 ne sont pas bornées, exprès (elles doivent gagner quand le drone va heurter
 quelque chose). La seule limite est `maxSpeed` sur la vitesse.
 

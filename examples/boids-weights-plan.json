@@ -1,0 +1,102 @@
+{
+  "fleets": [
+    {
+      "groups": [
+        {
+          "droneCarrier": "swarm-carrier",
+          "drones": {
+            "side-scan-drone": 10
+          }
+        }
+      ]
+    },
+    {
+      "groups": [
+        {
+          "droneCarrier": "swarm-carrier",
+          "drones": {
+            "side-scan-drone": 20
+          }
+        }
+      ]
+    },
+    {
+      "groups": [
+        {
+          "droneCarrier": "large-swarm-carrier",
+          "drones": {
+            "side-scan-drone": 30
+          }
+        }
+      ]
+    }
+  ],
+  "searchPatterns": {
+    "boids": [
+      {
+        "name": "sep 1.8 coh 0",
+        "separationWeight": 1.8,
+        "cohesionWeight": 0
+      },
+      {
+        "name": "sep 3 coh 0",
+        "separationWeight": 3,
+        "cohesionWeight": 0
+      },
+      {
+        "name": "sep 5 coh 0",
+        "separationWeight": 5,
+        "cohesionWeight": 0
+      },
+      {
+        "name": "sep 1.8 coh 0.3",
+        "separationWeight": 1.8,
+        "cohesionWeight": 0.3
+      },
+      {
+        "name": "sep 3 coh 0.3",
+        "separationWeight": 3,
+        "cohesionWeight": 0.3
+      },
+      {
+        "name": "sep 5 coh 0.3",
+        "separationWeight": 5,
+        "cohesionWeight": 0.3
+      },
+      {
+        "name": "sep 1.8 coh 0.75",
+        "separationWeight": 1.8,
+        "cohesionWeight": 0.75
+      },
+      {
+        "name": "sep 3 coh 0.75",
+        "separationWeight": 3,
+        "cohesionWeight": 0.75
+      },
+      {
+        "name": "sep 5 coh 0.75",
+        "separationWeight": 5,
+        "cohesionWeight": 0.75
+      },
+      {
+        "name": "sep 1.8 coh 1.5",
+        "separationWeight": 1.8,
+        "cohesionWeight": 1.5
+      },
+      {
+        "name": "sep 3 coh 1.5",
+        "separationWeight": 3,
+        "cohesionWeight": 1.5
+      },
+      {
+        "name": "sep 5 coh 1.5",
+        "separationWeight": 5,
+        "cohesionWeight": 1.5
+      }
+    ]
+  },
+  "simulationCount": 300,
+  "seed": 42,
+  "successThresholdPercent": 80,
+  "safeDistanceMeters": 10
+}

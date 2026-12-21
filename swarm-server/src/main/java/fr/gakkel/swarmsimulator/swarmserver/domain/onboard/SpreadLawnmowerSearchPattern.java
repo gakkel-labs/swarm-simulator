@@ -32,7 +32,7 @@ public final class SpreadLawnmowerSearchPattern implements SearchPattern {
     /** What one drone remembers during its search. */
     private static final class DroneMemory {
         private final KnownStrips strips;
-        private final List<Double> allLinesEastMeters;
+        private final List<Double> allLinesAcrossMeters;
         /** The lines of the strip, and the ones already swept in this pass. */
         private List<Double> ownLines;
         private final Set<Double> sweptLines = new HashSet<>();
@@ -42,9 +42,9 @@ public final class SpreadLawnmowerSearchPattern implements SearchPattern {
         private boolean leftoverTrack;
         private LawnmowerTrack track;
 
-        private DroneMemory(KnownStrips strips, List<Double> allLinesEastMeters) {
+        private DroneMemory(KnownStrips strips, List<Double> allLinesAcrossMeters) {
             this.strips = strips;
-            this.allLinesEastMeters = allLinesEastMeters;
+            this.allLinesAcrossMeters = allLinesAcrossMeters;
         }
     }
 
@@ -67,7 +67,7 @@ public final class SpreadLawnmowerSearchPattern implements SearchPattern {
                 knowledge.identity().launchIndex(), launchIndex -> startMemory(knowledge));
         memory.strips.hear(knowledge.messagesHeard(), knowledge.clockSeconds());
         List<Double> lines = linesIn(memory.strips.stripAt(knowledge.clockSeconds()),
-                memory.allLinesEastMeters, memory.strips.centerEastMeters());
+                memory.allLinesAcrossMeters, memory.strips.centerAcrossMeters());
         if (memory.track == null) {
             memory.ownLines = lines;
             startTrack(memory, lines, knowledge);
@@ -133,7 +133,7 @@ public final class SpreadLawnmowerSearchPattern implements SearchPattern {
     public Optional<DroneMessage> messageOf(DroneIdentity identity) {
         return Optional.ofNullable(memoryByLaunchIndex.get(identity.launchIndex()))
                 .map(memory -> new DroneMessage.StripCenter(identity.launchIndex(),
-                        memory.strips.centerEastMeters()));
+                        memory.strips.centerAcrossMeters()));
     }
 
     private DroneMemory startMemory(DroneKnowledge knowledge) {
@@ -141,22 +141,22 @@ public final class SpreadLawnmowerSearchPattern implements SearchPattern {
         SearchArea searchArea = knowledge.searchArea();
         return new DroneMemory(
                 new KnownStrips(identity, searchArea, silenceSeconds, knowledge.clockSeconds()),
-                LawnmowerLines.over(searchArea, lineSpacing, identity.droneCount()).eastMeters());
+                LawnmowerLines.over(searchArea, lineSpacing, identity.droneCount()).acrossMeters());
     }
 
     // The lines of the lawnmower in the strip. A strip narrower than the space between two lines
     // (never with the drones of a real fleet) still gets the line nearest its middle.
     private static List<Double> linesIn(KnownStrips.Strip strip, List<Double> allLines,
-                                        double centerEastMeters) {
+                                        double centerAcrossMeters) {
         List<Double> lines = allLines.stream()
-                .filter(line -> line >= strip.westMeters() && line < strip.eastMeters())
+                .filter(line -> line >= strip.fromMeters() && line < strip.toMeters())
                 .toList();
         if (!lines.isEmpty()) {
             return lines;
         }
         double nearest = allLines.getFirst();
         for (double line : allLines) {
-            if (Math.abs(line - centerEastMeters) < Math.abs(nearest - centerEastMeters)) {
+            if (Math.abs(line - centerAcrossMeters) < Math.abs(nearest - centerAcrossMeters)) {
                 nearest = line;
             }
         }

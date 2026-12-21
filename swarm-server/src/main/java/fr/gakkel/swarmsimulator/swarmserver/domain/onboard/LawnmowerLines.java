@@ -8,18 +8,19 @@ import java.util.List;
 
 /**
  * The parallel lines of the lawnmower over a search area, and the block of neighboring lines of
- * each drone (#156, ADR-0017). The lines go from south to north, so each one is only its distance
- * from the west side.
+ * each drone (#156, ADR-0017). In the line frame of {@link LineDirection}, the lines go from south
+ * to north, so each one is only its distance across the lines.
  *
  * <p>A value object: every drone computes the same lines from the same mission, with no message.
  *
- * @param eastMeters the lines, from west to east
+ * @param acrossMeters the lines, as distances across them from the first side, in increasing
+ *                     order
  * @param droneCount how many drones share them
  */
-record LawnmowerLines(List<Double> eastMeters, int droneCount) {
+record LawnmowerLines(List<Double> acrossMeters, int droneCount) {
 
     LawnmowerLines {
-        eastMeters = List.copyOf(eastMeters);
+        acrossMeters = List.copyOf(acrossMeters);
         if (droneCount < 1) {
             throw new IllegalArgumentException("drone count must be >= 1, got " + droneCount);
         }
@@ -31,11 +32,11 @@ record LawnmowerLines(List<Double> eastMeters, int droneCount) {
      * than lines gets more lines: each drone has at least one.
      */
     static LawnmowerLines over(SearchArea searchArea, LineSpacing spacing, int droneCount) {
-        double widthEast = searchArea.widthEastMeters();
+        double widthAcross = searchArea.widthEastMeters();
         double widestPairWidth = spacing.withinPairMeters() + spacing.betweenPairsMeters();
-        int pairCount = (int) Math.max(Math.ceil(widthEast / widestPairWidth),
+        int pairCount = (int) Math.max(Math.ceil(widthAcross / widestPairWidth),
                 Math.ceil(droneCount / 2.0));
-        double pairWidth = widthEast / pairCount;
+        double pairWidth = widthAcross / pairCount;
         // In an area narrower than a pair (never a real mission), or with more drones than lines,
         // the two lines of a pair come closer too, to stay inside.
         double withinPair = Math.min(spacing.withinPairMeters(), pairWidth / 2);
@@ -71,7 +72,7 @@ record LawnmowerLines(List<Double> eastMeters, int droneCount) {
     // the same in both directions.
     private static double longestBlockMeters(SearchArea searchArea, LineSpacing spacing,
                                              int droneCount) {
-        int lineCount = over(searchArea, spacing, droneCount).eastMeters().size();
+        int lineCount = over(searchArea, spacing, droneCount).acrossMeters().size();
         int busiestBlock = Math.ceilDiv(lineCount, droneCount);
         double turnMeters = searchArea.widthEastMeters() / lineCount;
         return busiestBlock * searchArea.lengthNorthMeters() + (busiestBlock - 1) * turnMeters;
@@ -88,10 +89,10 @@ record LawnmowerLines(List<Double> eastMeters, int droneCount) {
             throw new IllegalArgumentException("launch index must be from 0 to "
                     + (droneCount - 1) + ", got " + launchIndex);
         }
-        return eastMeters.subList(firstLineOf(launchIndex), firstLineOf(launchIndex + 1));
+        return acrossMeters.subList(firstLineOf(launchIndex), firstLineOf(launchIndex + 1));
     }
 
     private int firstLineOf(int launchIndex) {
-        return (int) ((long) launchIndex * eastMeters.size() / droneCount);
+        return (int) ((long) launchIndex * acrossMeters.size() / droneCount);
     }
 }

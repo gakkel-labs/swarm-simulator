@@ -42,25 +42,26 @@ final class LawnmowerTrack {
                 lineDirection.swapIfWestEast(searchArea), lineDirection);
     }
 
-    private static LawnmowerTrack inLineFrame(Vector3D position, List<Double> linesEastMeters,
+    private static LawnmowerTrack inLineFrame(Vector3D position, List<Double> linesAcrossMeters,
                                               SearchArea searchArea,
                                               LineDirection lineDirection) {
-        boolean startsWest = Math.abs(linesEastMeters.getFirst() - position.x())
-                <= Math.abs(linesEastMeters.getLast() - position.x());
+        boolean startsOnFirstLine = Math.abs(linesAcrossMeters.getFirst() - position.x())
+                <= Math.abs(linesAcrossMeters.getLast() - position.x());
         boolean startsSouth = position.z() <= searchArea.lengthNorthMeters() / 2;
-        List<Double> orderedLines = startsWest ? linesEastMeters : linesEastMeters.reversed();
+        List<Double> orderedLines = startsOnFirstLine ? linesAcrossMeters
+                : linesAcrossMeters.reversed();
         List<Vector3D> path = new ArrayList<>(2 * orderedLines.size());
         boolean atSouthEnd = startsSouth;
-        for (double lineEast : orderedLines) {
-            path.add(endOfLine(lineEast, atSouthEnd, searchArea));
-            path.add(endOfLine(lineEast, !atSouthEnd, searchArea));
+        for (double lineAcross : orderedLines) {
+            path.add(endOfLine(lineAcross, atSouthEnd, searchArea));
+            path.add(endOfLine(lineAcross, !atSouthEnd, searchArea));
             atSouthEnd = !atSouthEnd;
         }
         return new LawnmowerTrack(lineDirection, List.copyOf(path), seenFromAbove(position));
     }
 
-    private static Vector3D endOfLine(double lineEast, boolean south, SearchArea searchArea) {
-        return new Vector3D(lineEast, 0, south ? 0 : searchArea.lengthNorthMeters());
+    private static Vector3D endOfLine(double lineAcross, boolean south, SearchArea searchArea) {
+        return new Vector3D(lineAcross, 0, south ? 0 : searchArea.lengthNorthMeters());
     }
 
     private static Vector3D seenFromAbove(Vector3D position) {

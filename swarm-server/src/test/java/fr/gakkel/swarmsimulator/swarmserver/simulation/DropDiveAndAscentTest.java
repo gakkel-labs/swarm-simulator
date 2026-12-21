@@ -66,7 +66,8 @@ class DropDiveAndAscentTest {
             LossRiskLevel.NONE, Optional.of(DROP_POINT), Optional.of(Duration.ofHours(2)));
     private static final FleetConfiguration FLEET = FleetConfiguration.ofOneModel(
                     TestDrones.scoringDetectionDrone(), 3,
-                    new SearchPatternSettings.Boids(BoidsConfig.builder().build()))
+                    new SearchPatternSettings.Boids(
+                            BoidsConfig.builder().cohesionWeight(1.5).build()))
             .withDroneCarrier(new DroneCarrierSpecification("swarm-carrier", 20, 1, 1));
 
     private static Simulation create(Scenario scenario) {
@@ -421,13 +422,15 @@ class DropDiveAndAscentTest {
         /**
          * Golden master of a scoring run with a wreck (#179): every event of the run with seed 42,
          * and every 10 s of simulated time the drones in the water (id, position, velocity), one
-         * per line. The run lasts 502 s of simulated time. The first drone's beam passes over
+         * per line. The run lasts 503 s of simulated time. The first drone's beam passes over
          * this wreck at 260 s with a chance of about 0.51 and misses it; the third drone finds it
-         * at 502 s. The file pins the moves, the shape of the sensor and the draws of the
+         * at 503 s. The file pins the moves, the shape of the sensor and the draws of the
          * detection stream. If a line changes, find why before updating the file. Updated in
          * #245: Boids hears the drones up to the modem range and keeps them apart by their swath,
          * so the drones move differently from 350 s, and the third drone finds the wreck 3 s
-         * sooner.
+         * sooner. Updated in #246: the separation grows as the neighbour gets closer, and the
+         * third drone finds the wreck at 503 s. The fleet keeps a cohesion of 1.5 (0 by default
+         * since #246): without it the drones spread out and no drone finds this wreck.
          */
         private static final String SEED_42_SCORING_RUN =
                 "/golden-master/seed-42-scoring-run-events.txt";

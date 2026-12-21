@@ -45,7 +45,9 @@ class FleetOptimizerTest {
                             Map.of(TestDrones.scoringDetectionDrone().model(), 2)),
                     new PlannedFleet(CARRIER.model(),
                             Map.of(TestDrones.scoringDetectionDrone().model(), 3))),
-            List.of(new SearchPatternVersion.Boids(Optional.empty(), BoidsConfig.builder().build()),
+            List.of(new SearchPatternVersion.Boids(Optional.empty(),
+                            // Cohesion gathers the drones, so some come close (#246).
+                            BoidsConfig.builder().cohesionWeight(1.5).build()),
                     new SearchPatternVersion.Lawnmower(Optional.empty(), Optional.empty()),
                     new SearchPatternVersion.Lawnmower(Optional.empty(), Optional.of(
                             LineSpacing.seenTwice(TestDrones.scoringDetectionDrone()

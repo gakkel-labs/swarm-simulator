@@ -140,7 +140,8 @@ class SimulationTest {
          * the CI (Linux), both with JDK 21. Updated in #206: the engine moved from
          * {@code Math} to {@code StrictMath}, which changed only the last digits. Updated in
          * #245: Boids hears the drones up to the modem range of their model (1 km) instead of
-         * 25 m, and keeps them apart by their swath (20 m for the demo drone).
+         * 25 m, and keeps them apart by their swath (20 m for the demo drone). Updated in #246:
+         * the separation grows as the neighbour gets closer, and cohesion is off by default.
          */
         private static final String SEED_42_GOLDEN_MASTER =
                 "/golden-master/seed-42-drones-after-30-s.txt";

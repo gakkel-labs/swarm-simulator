@@ -120,6 +120,31 @@ class EvaluationPlanTest {
     }
 
     @Test
+    void forcedLossesProblem_aFleetThatCanLoseTheMinimum_none() {
+        EvaluationPlan plan = plan(List.of(fleet("swarm-carrier", "side-scan-drone", 1),
+                fleet("swarm-carrier", "side-scan-drone", 2)), List.of(DEFAULT_BOIDS));
+
+        assertThat(plan.forcedLossesProblem()).isEmpty();
+    }
+
+    @Test
+    void forcedLossesProblem_noFleetCanLoseTheMinimumAndKeepADrone_isReported() {
+        EvaluationPlan plan = new EvaluationPlan(List.of(fleet("swarm-carrier",
+                "side-scan-drone", 3)), List.of(DEFAULT_BOIDS), 300, 42, 80, 10,
+                new ForcedLossSettings(3, 4, List.of(ForcedLossProfile.SPREAD), 100));
+
+        assertThat(plan.forcedLossesProblem()).hasValueSatisfying(problem ->
+                assertThat(problem).contains("no fleet of the plan can lose 3 drones"));
+    }
+
+    @Test
+    void forcedLossSettings_sameProfileTwice_isRefused() {
+        assertThatThrownBy(() -> new ForcedLossSettings(1, 3,
+                List.of(ForcedLossProfile.SPREAD, ForcedLossProfile.SPREAD), 100))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void plannedFleet_keepsTheOrderOfTheModels_andCountsTheDrones() {
         Map<String, Integer> drones = new LinkedHashMap<>();
         drones.put("side-scan-drone", 8);

@@ -5,6 +5,8 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.PlannedFleet;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan;
+import fr.gakkel.swarmsimulator.swarmserver.domain.ForcedLossProfile;
+import fr.gakkel.swarmsimulator.swarmserver.domain.ForcedLossSettings;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LineDirection;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
@@ -68,9 +70,17 @@ public final class JsonEvaluationPlanFile {
             "southNorth", LineDirection.SOUTH_NORTH, "westEast", LineDirection.WEST_EAST);
     private static final String MARK_HALF_LIFE = "markHalfLifeHours";
     private static final String MARK_WEIGHT = "markWeight";
+    private static final String FORCED_LOSSES = "forcedLosses";
+    private static final String MIN_DRONES = "minDrones";
+    private static final String MAX_DRONES = "maxDrones";
+    private static final String PROFILES = "profiles";
+    private static final String SCENARIO_COUNT = "scenarioCount";
 
     private static final Set<String> ROOT_FIELDS = Set.of(FLEETS, SEARCH_PATTERNS,
-            "simulationCount", "seed", "successThresholdPercent", "safeDistanceMeters");
+            "simulationCount", "seed", "successThresholdPercent", "safeDistanceMeters",
+            FORCED_LOSSES);
+    private static final Set<String> FORCED_LOSS_FIELDS =
+            Set.of(MIN_DRONES, MAX_DRONES, PROFILES, SCENARIO_COUNT);
     private static final Set<String> FLEET_FIELDS = Set.of(GROUPS);
     private static final Set<String> GROUP_FIELDS = Set.of(DRONE_CARRIER, DRONES);
     private static final String NOT_YET = " comes with #243";
@@ -162,12 +172,102 @@ public final class JsonEvaluationPlanFile {
             Optional<Double> safeDistance = optionalNumber("safeDistanceMeters",
                     EvaluationPlan.DEFAULT_SAFE_DISTANCE_METERS)
                     .filter(rule("safeDistanceMeters", EvaluationPlan::safeDistanceProblem));
+            Optional<ForcedLossSettings> forcedLosses = forcedLosses();
             if (!errors.isEmpty()) {
                 return null;
             }
             return new EvaluationPlan(fleets, versions,
                     Math.toIntExact(simulationCount.orElseThrow()), seed.orElseThrow(),
-                    threshold.orElseThrow(), safeDistance.orElseThrow());
+                    threshold.orElseThrow(), safeDistance.orElseThrow(),
+                    forcedLosses.orElseThrow());
+        }
+
+        // --- The resilience test (#234): only the resilience command uses it ---
+
+        private Optional<ForcedLossSettings> forcedLosses() {
+            JsonNode node = root.get(FORCED_LOSSES);
+            ForcedLossSettings defaults = ForcedLossSettings.DEFAULT;
+            if (node == null) {
+                return Optional.of(defaults);
+            }
+            if (!node.isObject()) {
+                errors.add(new InputError(FORCED_LOSSES, node + " is not valid, expected an"
+                        + " object"));
+                return Optional.empty();
+            }
+            refuseUnknownFields(node, FORCED_LOSSES, FORCED_LOSS_FIELDS);
+            Optional<Long> minDrones = wholeNumberIn(node, MIN_DRONES, defaults.minDrones())
+                    .filter(count -> noProblem(FORCED_LOSSES + "." + MIN_DRONES,
+                            ForcedLossSettings.minDronesProblem(count)));
+            Optional<Long> maxDrones = wholeNumberIn(node, MAX_DRONES, defaults.maxDrones());
+            if (minDrones.isPresent() && maxDrones.isPresent()) {
+                maxDrones = maxDrones.filter(count -> noProblem(FORCED_LOSSES + "." + MAX_DRONES,
+                        ForcedLossSettings.maxDronesProblem(minDrones.get(), count)));
+            }
+            Optional<List<ForcedLossProfile>> profiles = profiles(node, defaults.profiles());
+            Optional<Long> scenarioCount =
+                    wholeNumberIn(node, SCENARIO_COUNT, defaults.scenarioCount())
+                            .filter(count -> noProblem(FORCED_LOSSES + "." + SCENARIO_COUNT,
+                                    EvaluationPlan.simulationCountProblem(count)));
+            if (minDrones.isEmpty() || maxDrones.isEmpty() || profiles.isEmpty()
+                    || scenarioCount.isEmpty()) {
+                return Optional.empty();
+            }
+            return Optional.of(new ForcedLossSettings(Math.toIntExact(minDrones.get()),
+                    Math.toIntExact(maxDrones.get()), profiles.get(),
+                    Math.toIntExact(scenarioCount.get())));
+        }
+
+        private Optional<List<ForcedLossProfile>> profiles(JsonNode node,
+                                                           List<ForcedLossProfile> defaults) {
+            if (node.get(PROFILES) == null) {
+                return Optional.of(defaults);
+            }
+            String path = FORCED_LOSSES + "." + PROFILES;
+            Optional<JsonNode> array = requiredArray(node, path, "profile");
+            if (array.isEmpty()) {
+                return Optional.empty();
+            }
+            List<ForcedLossProfile> profiles = new ArrayList<>();
+            boolean valid = true;
+            for (int index = 0; index < array.get().size(); index++) {
+                String itemPath = path + "[" + index + "]";
+                JsonNode item = array.get().get(index);
+                if (!item.isString()) {
+                    errors.add(new InputError(itemPath, item + " is not valid, expected one of: "
+                            + ForcedLossProfile.settingNames()));
+                    valid = false;
+                    continue;
+                }
+                try {
+                    ForcedLossProfile profile = ForcedLossProfile.fromSetting(item.stringValue());
+                    if (profiles.contains(profile)) {
+                        errors.add(new InputError(itemPath, "is written twice"));
+                        valid = false;
+                    }
+                    profiles.add(profile);
+                } catch (IllegalArgumentException unknown) {
+                    errors.add(new InputError(itemPath, unknown.getMessage()));
+                    valid = false;
+                }
+            }
+            return valid ? Optional.of(profiles) : Optional.empty();
+        }
+
+        // The node's field path is FORCED_LOSSES.field: an error names the whole path.
+        private Optional<Long> wholeNumberIn(JsonNode node, String field, long defaultValue) {
+            JsonNode value = node.get(field);
+            String path = FORCED_LOSSES + "." + field;
+            if (value == null) {
+                logDefault(path, defaultValue);
+                return Optional.of(defaultValue);
+            }
+            if (!value.isIntegralNumber() || !value.canConvertToLong()) {
+                errors.add(new InputError(path, value + " is not valid, expected a whole"
+                        + " number"));
+                return Optional.empty();
+            }
+            return Optional.of(value.longValue());
         }
 
         // --- The fleets, each a list of groups: a drone carrier and its drones ---

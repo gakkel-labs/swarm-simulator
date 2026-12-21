@@ -26,11 +26,13 @@ import java.util.Optional;
  * @param successThresholdPercent the lowest mission success probability the operator accepts
  * @param safeDistanceMeters      two drones closer than this are a near-collision (#195): the
  *                                same for every fleet tried, so their swarms compare fairly
+ * @param forcedLosses            the resilience test: the drones each fleet loses on purpose
+ *                                (#234)
  */
 public record EvaluationPlan(List<PlannedFleet> fleets,
                              List<SearchPatternVersion> searchPatternVersions,
                              int simulationCount, long seed, double successThresholdPercent,
-                             double safeDistanceMeters) {
+                             double safeDistanceMeters, ForcedLossSettings forcedLosses) {
 
     /** How many simulations each fleet configuration gets when none is set (Step 2). */
     public static final int DEFAULT_SIMULATION_COUNT = 300;
@@ -70,6 +72,16 @@ public record EvaluationPlan(List<PlannedFleet> fleets,
         safeDistanceProblem(safeDistanceMeters).ifPresent(problem -> {
             throw new IllegalArgumentException("safeDistanceMeters " + problem);
         });
+        Objects.requireNonNull(forcedLosses, "forcedLosses");
+    }
+
+    /** A plan with the default resilience test. */
+    public EvaluationPlan(List<PlannedFleet> fleets,
+                          List<SearchPatternVersion> searchPatternVersions,
+                          int simulationCount, long seed, double successThresholdPercent,
+                          double safeDistanceMeters) {
+        this(fleets, searchPatternVersions, simulationCount, seed, successThresholdPercent,
+                safeDistanceMeters, ForcedLossSettings.DEFAULT);
     }
 
     /** A plan with the default safe distance. */
@@ -109,6 +121,20 @@ public record EvaluationPlan(List<PlannedFleet> fleets,
     }
 
     /** The number of candidate fleet configurations: every fleet with every version. */
+    /**
+     * Why the resilience test of this plan cannot run, or empty: a fleet must be able to lose the
+     * fewest drones and keep one. A fleet too small for some cases only skips them (#234).
+     */
+    public Optional<String> forcedLossesProblem() {
+        int minDrones = forcedLosses.minDrones();
+        if (fleets.stream().anyMatch(fleet -> fleet.droneCount() > minDrones)) {
+            return Optional.empty();
+        }
+        return Optional.of("no fleet of the plan can lose " + minDrones
+                + (minDrones == 1 ? " drone" : " drones") + " and keep one: lower minDrones"
+                + " or add drones");
+    }
+
     public int configurationCount() {
         return Math.multiplyExact(fleets.size(), searchPatternVersions.size());
     }

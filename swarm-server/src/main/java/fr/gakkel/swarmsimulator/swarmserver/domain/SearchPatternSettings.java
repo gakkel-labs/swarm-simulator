@@ -26,12 +26,21 @@ public sealed interface SearchPatternSettings {
     /**
      * Parallel lines, back and forth (#156, ADR-0017).
      *
-     * @param lineSpacing the distances between the lines
+     * @param lineSpacing   the distances between the lines
+     * @param lineDirection the way the lines go (#225), or empty to choose it from the search
+     *                      area and the number of drones
      */
-    record Lawnmower(LineSpacing lineSpacing) implements SearchPatternSettings {
+    record Lawnmower(LineSpacing lineSpacing, Optional<LineDirection> lineDirection)
+            implements SearchPatternSettings {
 
         public Lawnmower {
             Objects.requireNonNull(lineSpacing, "lineSpacing");
+            Objects.requireNonNull(lineDirection, "lineDirection");
+        }
+
+        /** The lawnmower with these lines, in the direction chosen for each mission. */
+        public Lawnmower(LineSpacing lineSpacing) {
+            this(lineSpacing, Optional.empty());
         }
 
         /**

@@ -86,7 +86,7 @@ class SpreadLawnmowerSearchPatternTest {
         DroneIdentity alone = TestIdentities.of(0, 1, MOVEMENT);
 
         List<Vector3D> spread = swim(pattern, alone, at(42.5, 0), 2500, second -> List.of());
-        List<Vector3D> lawnmower = swim(new LawnmowerSearchPattern(PAIRS), alone, at(42.5, 0),
+        List<Vector3D> lawnmower = swim(new LawnmowerSearchPattern(PAIRS, Optional.empty()), alone, at(42.5, 0),
                 2500, second -> List.of());
 
         assertThat(spread).isEqualTo(lawnmower);

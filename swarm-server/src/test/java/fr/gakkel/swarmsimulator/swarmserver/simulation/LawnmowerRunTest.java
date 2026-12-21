@@ -9,6 +9,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DropPoint;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EndConditions;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
+import fr.gakkel.swarmsimulator.swarmserver.domain.LineDirection;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LossRiskLevel;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Mission;
@@ -34,10 +35,16 @@ class LawnmowerRunTest {
 
     private static SimulationResult run(DroneSpecification drone, LineSpacing spacing,
                                         LossRiskLevel lossRisk, long seed) {
+        return run(drone, spacing, Optional.empty(), lossRisk, seed);
+    }
+
+    private static SimulationResult run(DroneSpecification drone, LineSpacing spacing,
+                                        Optional<LineDirection> lineDirection,
+                                        LossRiskLevel lossRisk, long seed) {
         Mission mission = new Mission(MISSION.searchArea(), MISSION.seabedDepthMeters(), lossRisk,
                 MISSION.dropPoint(), MISSION.limitTime(), GOALS);
         FleetConfiguration fleet = new FleetConfiguration(List.of(new DroneGroup(drone, 2)),
-                new Lawnmower(spacing))
+                new Lawnmower(spacing, lineDirection))
                 .withDroneCarrier(new DroneCarrierSpecification("swarm-carrier", 20, 1, 1));
         return Simulation.create(fleet, mission, Scenario.withoutWreck(seed),
                 EndConditions.missionEnd(LIMIT_TIME.toSeconds(), GOALS), DemoOptions.none())
@@ -87,5 +94,19 @@ class LawnmowerRunTest {
         SimulationResult second = run(drone, spacing, LossRiskLevel.EXTREME, 7L);
 
         assertThat(second).usingRecursiveComparison().isEqualTo(first);
+    }
+
+    @Test
+    void runToEnd_westEastLines_coverTheSearchAreaTheSameWayWithTheSameSeed() {
+        DroneSpecification drone = TestDrones.scoringDetectionDrone();
+        LineSpacing spacing = LineSpacing.forSensor(drone.searchSensor());
+        Optional<LineDirection> westEast = Optional.of(LineDirection.WEST_EAST);
+
+        SimulationResult first = run(drone, spacing, westEast, LossRiskLevel.EXTREME, 7L);
+        SimulationResult second = run(drone, spacing, westEast, LossRiskLevel.EXTREME, 7L);
+        SimulationResult safe = run(drone, spacing, westEast, LossRiskLevel.NONE, 42L);
+
+        assertThat(second).usingRecursiveComparison().isEqualTo(first);
+        assertThat(safe.end().reason()).isEqualTo(EndReason.STOP_COVERAGE_REACHED);
     }
 }

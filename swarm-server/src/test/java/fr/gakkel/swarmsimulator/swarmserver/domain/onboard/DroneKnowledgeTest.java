@@ -24,11 +24,15 @@ class DroneKnowledgeTest {
         return new Motion(new Vector3D(east, -50, 25), Vector3D.ZERO);
     }
 
-    private static DroneKnowledge knowledge(Motion own, List<Motion> otherDrones) {
+    private static KnownDrone known(int launchIndex, double east) {
+        return new KnownDrone(launchIndex, atRest(east));
+    }
+
+    private static DroneKnowledge knowledge(Motion own, List<KnownDrone> otherDrones) {
         return knowledge(own, otherDrones, 0, List.of());
     }
 
-    private static DroneKnowledge knowledge(Motion own, List<Motion> otherDrones,
+    private static DroneKnowledge knowledge(Motion own, List<KnownDrone> otherDrones,
                                             double clockSeconds, List<DroneMessage> heard) {
         return new DroneKnowledge(IDENTITY, own, otherDrones, SEARCH_AREA, 100, List.of(),
                 Optional.empty(), clockSeconds, heard);
@@ -40,18 +44,18 @@ class DroneKnowledgeTest {
         @Test
         void neighborsWithin_returnsTheDronesInTheRadius_inTheirOrder() {
             DroneKnowledge knowledge =
-                    knowledge(atRest(50), List.of(atRest(55), atRest(90), atRest(45)));
+                    knowledge(atRest(50), List.of(known(1, 55), known(2, 90), known(3, 45)));
 
-            List<Motion> neighbors = knowledge.neighborsWithin(10.0);
+            List<KnownDrone> neighbors = knowledge.neighborsWithin(10.0);
 
-            assertThat(neighbors).containsExactly(atRest(55), atRest(45));
+            assertThat(neighbors).containsExactly(known(1, 55), known(3, 45));
         }
 
         @Test
         void neighborsWithin_droneExactlyOnTheRadius_isANeighbor() {
-            DroneKnowledge knowledge = knowledge(atRest(50), List.of(atRest(60)));
+            DroneKnowledge knowledge = knowledge(atRest(50), List.of(known(1, 60)));
 
-            assertThat(knowledge.neighborsWithin(10.0)).containsExactly(atRest(60));
+            assertThat(knowledge.neighborsWithin(10.0)).containsExactly(known(1, 60));
         }
 
         @Test
@@ -65,12 +69,12 @@ class DroneKnowledgeTest {
 
     @Test
     void create_listChangedAfterwards_keepsWhatTheDroneKnew() {
-        List<Motion> otherDrones = new ArrayList<>(List.of(atRest(55)));
+        List<KnownDrone> otherDrones = new ArrayList<>(List.of(known(1, 55)));
         DroneKnowledge knowledge = knowledge(atRest(50), otherDrones);
 
         otherDrones.clear();
 
-        assertThat(knowledge.otherDrones()).containsExactly(atRest(55));
+        assertThat(knowledge.otherDrones()).containsExactly(known(1, 55));
     }
 
     @Test

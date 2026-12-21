@@ -140,7 +140,9 @@ public final class BoidsRules {
     /** Every rule together, from what the drone knows. It flocks with the drones it perceives. */
     public Vector3D steer(DroneKnowledge knowledge) {
         Vector3D position = knowledge.estimatedPosition();
-        Vector3D result = steer(position, knowledge.neighborsWithin(config.perceptionRadius()))
+        List<Motion> neighbors = knowledge.neighborsWithin(config.perceptionRadius()).stream()
+                .map(KnownDrone::motion).toList();
+        Vector3D result = steer(position, neighbors)
                 .add(boundaryRepulsion(position, knowledge.searchArea(),
                         knowledge.seabedDepthMeters()).scale(config.boundaryRepulsionWeight()))
                 .add(obstacleAvoidance(position, knowledge.obstacles())

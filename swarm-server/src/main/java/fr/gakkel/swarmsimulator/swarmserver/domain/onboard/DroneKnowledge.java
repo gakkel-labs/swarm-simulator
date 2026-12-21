@@ -18,8 +18,8 @@ import java.util.Optional;
  *
  * @param identity          which drone it is in the fleet, and how it can move
  * @param estimatedMotion   where the drone thinks it is, and its speed
- * @param otherDrones       where the drone thinks the other drones it knows are, and their
- *                          speed, always in the same order (ADR-0010)
+ * @param otherDrones       the other drones it knows: their place in the fleet, where the drone
+ *                          thinks they are and their speed, always in the same order (ADR-0010)
  * @param searchArea        the search area of the mission
  * @param seabedDepthMeters the depth of the flat seabed, from the mission
  * @param obstacles         the obstacles it knows
@@ -31,7 +31,7 @@ import java.util.Optional;
 public record DroneKnowledge(
         DroneIdentity identity,
         Motion estimatedMotion,
-        List<Motion> otherDrones,
+        List<KnownDrone> otherDrones,
         SearchArea searchArea,
         double seabedDepthMeters,
         List<Obstacle> obstacles,
@@ -58,7 +58,7 @@ public record DroneKnowledge(
     }
 
     /** The other drones at most {@code radius} meters away, in the order of the known drones. */
-    public List<Motion> neighborsWithin(double radius) {
+    public List<KnownDrone> neighborsWithin(double radius) {
         if (radius < 0) {
             throw new IllegalArgumentException("radius must be >= 0, got " + radius);
         }

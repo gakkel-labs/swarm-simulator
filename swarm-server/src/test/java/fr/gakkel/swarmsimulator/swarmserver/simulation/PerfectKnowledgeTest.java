@@ -9,9 +9,10 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneIdentity;
-import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.TestIdentities;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneKnowledge;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneMessage;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.KnownDrone;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.TestIdentities;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
@@ -41,8 +42,8 @@ class PerfectKnowledgeTest {
 
         assertThat(knowledge).extracting(DroneKnowledge::estimatedMotion)
                 .containsExactly(first.motion(), second.motion(), third.motion());
-        assertThat(knowledge.get(1).otherDrones())
-                .containsExactly(first.motion(), third.motion());
+        assertThat(knowledge.get(1).otherDrones()).containsExactly(
+                new KnownDrone(0, first.motion()), new KnownDrone(2, third.motion()));
     }
 
     @Test

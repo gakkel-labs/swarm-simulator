@@ -52,7 +52,7 @@ class AntColonyBoidsSearchPatternTest {
     }
 
     private static DroneKnowledge knowledge(Vector3D position, double clockSeconds,
-                                            List<Motion> others, List<DroneMessage> heard) {
+                                            List<KnownDrone> others, List<DroneMessage> heard) {
         return new DroneKnowledge(FIRST_OF_TWO, new Motion(position, NORTH), others,
                 SEARCH_AREA, 100, List.of(), Optional.empty(), clockSeconds, heard);
     }
@@ -88,7 +88,8 @@ class AntColonyBoidsSearchPatternTest {
 
         @Test
         void markWeightZero_steersLikeBoidsAlone() {
-            Motion neighbor = new Motion(at(510, 505), new Vector3D(1, 0, 0));
+            KnownDrone neighbor =
+                    new KnownDrone(1, new Motion(at(510, 505), new Vector3D(1, 0, 0)));
             DroneKnowledge withANeighbor = knowledge(at(500, 500), 0, List.of(neighbor),
                     searchedBySecondDrone(520, 1000));
 

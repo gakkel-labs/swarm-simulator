@@ -8,6 +8,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.MovementLimits;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Obstacle;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
@@ -32,7 +33,11 @@ class BoidsSearchPatternTest {
 
     private static DroneKnowledge knowing(List<Motion> otherDrones, List<Obstacle> obstacles,
                                           Optional<Vector3D> threatPosition) {
-        return new DroneKnowledge(IDENTITY, IN_THE_MIDDLE, otherDrones,
+        List<KnownDrone> known = new ArrayList<>();
+        for (int index = 0; index < otherDrones.size(); index++) {
+            known.add(new KnownDrone(index + 1, otherDrones.get(index)));
+        }
+        return new DroneKnowledge(IDENTITY, IN_THE_MIDDLE, known,
                 new SearchArea(100, 50), 100, obstacles, threatPosition, 0, List.of());
     }
 

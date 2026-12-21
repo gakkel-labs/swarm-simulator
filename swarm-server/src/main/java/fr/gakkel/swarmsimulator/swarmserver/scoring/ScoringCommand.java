@@ -131,7 +131,8 @@ public final class ScoringCommand {
                     + format(spread.lineSpacing().betweenPairsMeters()) + " m apart, neighbors"
                     + " forgotten after "
                     + format(spread.silenceBeforeForgetting().toMillis() / 60_000.0)
-                    + " min of silence)";
+                    + " min of silence" + spread.lineDirection()
+                            .map(direction -> ", " + direction.label()).orElse("") + ")";
             case SearchPatternSettings.AntColony antColony -> "ant colony (cells of "
                     + format(antColony.cellMeters()) + " m, legs of at least "
                     + format(antColony.minimumLegMeters()) + " m, " + describeFading(

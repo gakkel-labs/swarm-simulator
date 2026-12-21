@@ -233,7 +233,7 @@ public final class Simulation {
                             lawnmower.lineDirection());
             case SearchPatternSettings.SpreadLawnmower spread ->
                     new SpreadLawnmowerSearchPattern(spread.lineSpacing(),
-                            spread.silenceBeforeForgetting());
+                            spread.silenceBeforeForgetting(), spread.lineDirection());
             case SearchPatternSettings.AntColony antColony ->
                     new AntColonySearchPattern(antColony.cellMeters(), antColony.seenBand(),
                             antColony.minimumLegMeters(), antColony.markHalfLife(),

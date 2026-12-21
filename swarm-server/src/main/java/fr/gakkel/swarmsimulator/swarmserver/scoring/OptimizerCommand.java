@@ -209,7 +209,8 @@ public final class OptimizerCommand {
                     + describe(lawnmower.lineSpacing()) + lawnmower.lineDirection()
                             .map(direction -> ", " + direction.label()).orElse("");
             case SearchPatternSettings.SpreadLawnmower spread -> "spread lawnmower, "
-                    + describe(spread.lineSpacing());
+                    + describe(spread.lineSpacing()) + spread.lineDirection()
+                            .map(direction -> ", " + direction.label()).orElse("");
             case SearchPatternSettings.AntColony antColony -> "ant colony";
             case SearchPatternSettings.AntColonyBoids antColonyBoids ->
                     "ant colony + Boids, marks weigh " + antColonyBoids.markWeight();

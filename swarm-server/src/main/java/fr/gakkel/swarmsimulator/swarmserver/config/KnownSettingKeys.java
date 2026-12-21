@@ -31,9 +31,9 @@ final class KnownSettingKeys {
             "swarm.diag.dispersal-limit-fraction", "swarm.diag.flocking-lost-fraction",
             "swarm.diag.stability-tolerance", "swarm.diag.stability-samples",
             // The settings of the search patterns.
-            "swarm.boids.perception-radius", "swarm.boids.separation-weight",
-            "swarm.boids.alignment-weight", "swarm.boids.cohesion-weight",
-            "swarm.boids.wander-weight", "swarm.boids.boundary-repulsion-radius",
+            "swarm.boids.separation-weight", "swarm.boids.alignment-weight",
+            "swarm.boids.cohesion-weight", "swarm.boids.wander-weight",
+            "swarm.boids.boundary-repulsion-radius",
             "swarm.boids.boundary-repulsion-weight", "swarm.boids.obstacle-avoidance-radius",
             "swarm.boids.obstacle-avoidance-weight", "swarm.boids.threat-flee-radius",
             "swarm.boids.threat-flee-weight",
@@ -50,7 +50,8 @@ final class KnownSettingKeys {
             "swarm.scoring.search-area.width", "swarm.scoring.search-area.length",
             "swarm.scoring.seabed.depth", "swarm.scoring.drop-point",
             "swarm.scoring.limit-time-hours", "swarm.scoring.coverage-threshold-percent",
-            "swarm.scoring.stop-coverage-percent", "swarm.scoring.no-wreck-share-percent");
+            "swarm.scoring.stop-coverage-percent", "swarm.scoring.no-wreck-share-percent",
+            "swarm.boids.perception-radius");
 
     static final Set<String> VARIABLES = PROPERTIES.stream()
             .map(KnownSettingKeys::variableOf)

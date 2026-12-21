@@ -146,6 +146,7 @@ public record Settings(
         int port = intValue(env, props, "SWARM_PORT", "swarm.port", DEFAULT_PORT);
         int agentCount = intValue(env, props, "SWARM_AGENT_COUNT", "swarm.agent-count", SimulationConstants.DEFAULT_AGENT_COUNT);
         refuseRenamedWorldKeys(env, props);
+        refuseRemovedPerceptionRadius(env, props);
         SearchArea demoSearchArea = new SearchArea(
                 doubleValue(env, props, "SWARM_DEMO_SEARCH_AREA_WIDTH",
                         "swarm.demo.search-area.width",
@@ -205,6 +206,25 @@ public record Settings(
     }
 
     /**
+     * Why the perception radius of Boids was removed, for the settings and the evaluation plan
+     * file (#245).
+     */
+    static final String PERCEPTION_RADIUS_REMOVED = "was removed: Boids hears the drones in the"
+            + " range of the acoustic modem of each model, and keeps them apart by the swath of"
+            + " their search sensors, both from the drone catalog (#245)";
+
+    // Left in a file, the radius would be ignored without a word: the demo would not be the one
+    // asked for.
+    private static void refuseRemovedPerceptionRadius(Map<String, String> env, Properties props) {
+        if (raw(env, props, "SWARM_BOIDS_PERCEPTION_RADIUS", "swarm.boids.perception-radius")
+                .isPresent()) {
+            throw new IllegalArgumentException(
+                    "SWARM_BOIDS_PERCEPTION_RADIUS / swarm.boids.perception-radius "
+                            + PERCEPTION_RADIUS_REMOVED);
+        }
+    }
+
+    /**
      * Reads {@code model:count,model:count}; spaces around the parts are allowed.
      * {@code key} names the setting in the error messages.
      */
@@ -235,7 +255,6 @@ public record Settings(
 
     static BoidsConfig resolveBoids(Map<String, String> env, Properties props) {
         BoidsConfig.Builder b = BoidsConfig.builder();
-        applyDouble(env, props, "SWARM_BOIDS_PERCEPTION_RADIUS",        "swarm.boids.perception-radius",        b::perceptionRadius);
         applyDouble(env, props, "SWARM_BOIDS_SEPARATION_WEIGHT",        "swarm.boids.separation-weight",        b::separationWeight);
         applyDouble(env, props, "SWARM_BOIDS_ALIGNMENT_WEIGHT",         "swarm.boids.alignment-weight",         b::alignmentWeight);
         applyDouble(env, props, "SWARM_BOIDS_COHESION_WEIGHT",          "swarm.boids.cohesion-weight",          b::cohesionWeight);

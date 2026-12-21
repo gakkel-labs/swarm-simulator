@@ -377,6 +377,18 @@ class SettingsTest {
         }
 
         @Test
+        void perceptionRadius_stopsTheStartWithWhereTheRadiiComeFromNow() {
+            // The radius would be ignored without a word: Boids reads the catalog now.
+            assertThatThrownBy(() -> load(Map.of("SWARM_BOIDS_PERCEPTION_RADIUS", "30"),
+                    props("swarm.boids.perception-radius", "30")))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("SWARM_BOIDS_PERCEPTION_RADIUS / swarm.boids.perception-radius"
+                            + " was removed: Boids hears the drones in the range of the acoustic"
+                            + " modem of each model, and keeps them apart by the swath of their"
+                            + " search sensors, both from the drone catalog (#245)");
+        }
+
+        @Test
         void oldWorldEnvironmentVariable_stopsTheStartWithTheNewName() {
             assertThatThrownBy(() -> load(Map.of("SWARM_WORLD_WIDTH", "200"), new Properties()))
                     .isInstanceOf(IllegalArgumentException.class)

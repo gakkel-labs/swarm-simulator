@@ -168,7 +168,8 @@ class BoidsRulesTest {
             var separationOnlyRules = new BoidsRules(config, new Random(0L));
             var neighbor = atRest(new Vector3D(5, 0, 0));
 
-            var steer = separationOnlyRules.steer(dronePosition, List.of(neighbor));
+            var steer = separationOnlyRules.steer(dronePosition, List.of(neighbor),
+                    List.of(neighbor));
             var expected = separationOnlyRules.separation(dronePosition, List.of(neighbor)).scale(2.0);
 
             assertEquals(expected.x(), steer.x(), DELTA);
@@ -177,7 +178,7 @@ class BoidsRulesTest {
         }
 
         @Test
-        void steer_twoArg_withNeighbors_producesExpectedVector() {
+        void steer_neighborTooCloseAndHeard_producesExpectedVector() {
             // agent at origin, neighbor at (5,0,0) moving up (0,1,0)
             // separation → (-1,0,0)*1.8 = (-1.8, 0,0)
             // alignment  → ( 0,1,0)*1.5 = ( 0.0,1.5,0)
@@ -189,11 +190,27 @@ class BoidsRulesTest {
             var fixedRules = new BoidsRules(config, new Random(0L));
             var neighbor = new Motion(new Vector3D(5, 0, 0), new Vector3D(0, 1, 0));
 
-            var steer = fixedRules.steer(dronePosition, List.of(neighbor));
+            var steer = fixedRules.steer(dronePosition, List.of(neighbor), List.of(neighbor));
 
             assertEquals(-0.3, steer.x(), DELTA);
             assertEquals( 1.5, steer.y(), DELTA);
             assertEquals( 0.0, steer.z(), DELTA);
+        }
+
+        @Test
+        void steer_neighborHeardButNotTooClose_onlyAlignsAndJoins() {
+            var config = BoidsConfig.builder()
+                    .separationWeight(1.8).alignmentWeight(1.5).cohesionWeight(1.5)
+                    .boundaryRepulsionWeight(0.0).build();
+            var fixedRules = new BoidsRules(config, new Random(0L));
+            var neighbor = new Motion(new Vector3D(5, 0, 0), new Vector3D(0, 1, 0));
+
+            var steer = fixedRules.steer(dronePosition, List.of(), List.of(neighbor));
+
+            // alignment (0, 1.5, 0) + cohesion (1.5, 0, 0), no separation
+            assertEquals(1.5, steer.x(), DELTA);
+            assertEquals(1.5, steer.y(), DELTA);
+            assertEquals(0.0, steer.z(), DELTA);
         }
     }
 

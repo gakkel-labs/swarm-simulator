@@ -42,8 +42,9 @@ public record EvaluationPlan(List<PlannedFleet> fleets,
     public static final double DEFAULT_SUCCESS_THRESHOLD_PERCENT = 80.0;
 
     /**
-     * The safe distance when none is set (#195). Our own choice, with no real source: shorter than
-     * the perception radius of Boids (25 m), a few lengths of a drone.
+     * The safe distance when none is set (#195). Our own choice, with no real source: a few
+     * lengths of a drone, well under the swath that keeps two Boids drones apart (100 m for the
+     * side-scan drone, #245).
      */
     public static final double DEFAULT_SAFE_DISTANCE_METERS = 10.0;
 

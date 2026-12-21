@@ -131,18 +131,28 @@ public final class BoidsRules {
 
     // package-private: classical Boids composition (separation + alignment + cohesion).
     // Public callers must use steer(knowledge) which adds environmental forces.
-    Vector3D steer(Vector3D position, List<Motion> neighbors) {
-        return separation(position, neighbors).scale(config.separationWeight())
-                .add(alignment(neighbors).scale(config.alignmentWeight()))
-                .add(cohesion(position, neighbors).scale(config.cohesionWeight()));
+    Vector3D steer(Vector3D position, List<Motion> tooClose, List<Motion> heard) {
+        return separation(position, tooClose).scale(config.separationWeight())
+                .add(alignment(heard).scale(config.alignmentWeight()))
+                .add(cohesion(position, heard).scale(config.cohesionWeight()));
     }
 
-    /** Every rule together, from what the drone knows. It flocks with the drones it perceives. */
+    /**
+     * Every rule together, from what the drone knows. It aligns with and joins the drones its
+     * modem hears, and moves away from those closer than the wider of their two swaths: closer,
+     * their sonars would see the same seabed (#245, the zones of Couzin et al. 2002).
+     */
     public Vector3D steer(DroneKnowledge knowledge) {
         Vector3D position = knowledge.estimatedPosition();
-        List<Motion> neighbors = knowledge.neighborsWithin(config.perceptionRadius()).stream()
-                .map(KnownDrone::motion).toList();
-        Vector3D result = steer(position, neighbors)
+        DroneIdentity identity = knowledge.identity();
+        List<KnownDrone> heard = knowledge.neighborsWithin(identity.modemRangeMeters());
+        List<Motion> tooClose = heard.stream()
+                .filter(other -> isCloserThan(position, other,
+                        identity.separationRadiusWith(other.launchIndex())))
+                .map(KnownDrone::motion)
+                .toList();
+        List<Motion> heardMotions = heard.stream().map(KnownDrone::motion).toList();
+        Vector3D result = steer(position, tooClose, heardMotions)
                 .add(boundaryRepulsion(position, knowledge.searchArea(),
                         knowledge.seabedDepthMeters()).scale(config.boundaryRepulsionWeight()))
                 .add(obstacleAvoidance(position, knowledge.obstacles())
@@ -153,5 +163,10 @@ public final class BoidsRules {
         }
         result = result.add(wander().scale(config.wanderWeight()));
         return result;
+    }
+
+    // Squared distances: no square root in the loop the Boids run the most.
+    private static boolean isCloserThan(Vector3D position, KnownDrone other, double meters) {
+        return position.distanceSquaredTo(other.position()) <= meters * meters;
     }
 }

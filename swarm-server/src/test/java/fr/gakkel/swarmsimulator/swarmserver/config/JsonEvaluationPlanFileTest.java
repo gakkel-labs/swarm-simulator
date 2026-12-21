@@ -140,12 +140,12 @@ class JsonEvaluationPlanFileTest {
         void boidsVersion_aMissingWeightKeepsItsDefault() {
             List<SearchPatternVersion> versions = versionsOf("""
                     { "boids": [ { "name": "spread-out", "separationWeight": 3.0,
-                                   "cohesionWeight": 0.5, "perceptionRadiusMeters": 30 } ] }
+                                   "cohesionWeight": 0.5, "boundaryRepulsionRadiusMeters": 30 } ] }
                     """);
 
             assertThat(versions).containsExactly(new SearchPatternVersion.Boids(
                     Optional.of("spread-out"), BoidsConfig.builder().separationWeight(3.0)
-                            .cohesionWeight(0.5).perceptionRadius(30).build()));
+                            .cohesionWeight(0.5).boundaryRepulsionRadius(30).build()));
         }
 
         @Test
@@ -268,9 +268,25 @@ class JsonEvaluationPlanFileTest {
         }
 
         @Test
+        void perceptionRadius_isRefusedWithWhereTheRadiiComeFromNow() {
+            assertThat(errorsOf(withPatterns("""
+                    { "boids": [ { "perceptionRadiusMeters": 30 } ],
+                      "antColonyBoids": [ { "perceptionRadiusMeters": 30 } ] }
+                    """))).containsExactly(
+                    "searchPatterns.boids[0].perceptionRadiusMeters: was removed: Boids hears the"
+                            + " drones in the range of the acoustic modem of each model, and keeps"
+                            + " them apart by the swath of their search sensors, both from the"
+                            + " drone catalog (#245)",
+                    "searchPatterns.antColonyBoids[0].perceptionRadiusMeters: was removed: Boids"
+                            + " hears the drones in the range of the acoustic modem of each model,"
+                            + " and keeps them apart by the swath of their search sensors, both"
+                            + " from the drone catalog (#245)");
+        }
+
+        @Test
         void wrongSettingsOfTheVersions_areAllReported() {
             assertThat(errorsOf(withPatterns("""
-                    { "boids": [ { "separationWeight": -1, "perceptionRadiusMeters": 0 } ],
+                    { "boids": [ { "separationWeight": -1, "boundaryRepulsionRadiusMeters": 0 } ],
                       "lawnmower": [ { "lineSpacingMeters": [85, 35] },
                                      { "lineSpacingMeters": [0.5] },
                                      { "lineSpacingMeters": [10, 20, 30] } ],
@@ -279,8 +295,8 @@ class JsonEvaluationPlanFileTest {
                     """))).containsExactly(
                     "searchPatterns.boids[0].separationWeight: -1 is not valid, expected a"
                             + " weight of at least 0",
-                    "searchPatterns.boids[0].perceptionRadiusMeters: 0 is not valid, expected a"
-                            + " radius in metres above 0",
+                    "searchPatterns.boids[0].boundaryRepulsionRadiusMeters: 0 is not valid,"
+                            + " expected a radius in metres above 0",
                     "searchPatterns.lawnmower[0].lineSpacingMeters: [85,35] is not valid,"
                             + " expected one distance, or two with the shortest first, each of at"
                             + " least 1 m",

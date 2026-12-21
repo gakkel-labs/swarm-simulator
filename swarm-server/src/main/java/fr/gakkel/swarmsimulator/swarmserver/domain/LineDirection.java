@@ -9,8 +9,19 @@ package fr.gakkel.swarmsimulator.swarmserver.domain;
  * starting point again, so the same method goes in and out of the line frame.
  */
 public enum LineDirection {
-    SOUTH_NORTH,
-    WEST_EAST;
+    SOUTH_NORTH("south-north"),
+    WEST_EAST("west-east");
+
+    private final String label;
+
+    LineDirection(String label) {
+        this.label = label;
+    }
+
+    /** For example "west-east", in the results of the scoring and the optimizer. */
+    public String label() {
+        return label;
+    }
 
     /** A point or a direction, from the search area to the line frame, or back. */
     public Vector3D swapIfWestEast(Vector3D vector) {

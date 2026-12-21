@@ -5,6 +5,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.PlannedFleet;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan;
 import fr.gakkel.swarmsimulator.swarmserver.domain.FleetConfiguration;
+import fr.gakkel.swarmsimulator.swarmserver.domain.LineDirection;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternVersion;
@@ -38,6 +39,14 @@ class OptimizerCommandTest {
         assertThat(OptimizerCommand.describe(tenSideScanDrones(
                 new SearchPatternSettings.Lawnmower(new LineSpacing(35, 85)))))
                 .endsWith(", lawnmower, lines in pairs 35 / 85 m");
+    }
+
+    @Test
+    void describe_lawnmowerWithItsLineDirection_namesTheDirection() {
+        assertThat(OptimizerCommand.describe(tenSideScanDrones(
+                new SearchPatternSettings.Lawnmower(new LineSpacing(35, 85),
+                        Optional.of(LineDirection.WEST_EAST)))))
+                .endsWith(", lawnmower, lines in pairs 35 / 85 m, west-east");
     }
 
     @Test

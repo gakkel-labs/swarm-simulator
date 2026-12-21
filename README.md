@@ -234,6 +234,9 @@ message catalogue).
 - [ADR-0022](docs/adr/0022-mission-file-and-evaluation-plan.md) — **Split the mission, the
   evaluation plan and the server settings**: the mission in a JSON file fully checked before any
   simulation, the fleets to try in an evaluation plan (#239), one source for each value (proposed).
+- [ADR-0025](docs/adr/0025-lawnmower-line-direction.md) — **Choose the direction of the
+  lawnmower lines from the busiest drone**: south-north or west-east, the one where the drone with
+  the most lines has the shortest way; south-north when equal (proposed).
 
 ### Configuration
 

@@ -240,6 +240,9 @@ threads, catalogue des messages).
   d'évaluation et les réglages du serveur** : la mission dans un fichier JSON vérifié en entier
   avant toute simulation, les flottes à essayer dans un plan d'évaluation (#239), une seule source
   pour chaque valeur (proposée).
+- [ADR-0025](docs/adr/0025-lawnmower-line-direction.fr.md) : **Choisir la direction des lignes de
+  la tondeuse d'après le drone le plus chargé** : sud-nord ou ouest-est, celle où le drone qui a le
+  plus de lignes a le moins de chemin ; sud-nord à égalité (proposée).
 
 ### Configuration
 

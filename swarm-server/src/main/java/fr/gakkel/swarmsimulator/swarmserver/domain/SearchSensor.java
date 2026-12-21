@@ -23,6 +23,13 @@ public sealed interface SearchSensor {
     double maxRangeMeters();
 
     /**
+     * How wide a strip of seabed the sensor sees across the track of the drone, at its range
+     * (#245). Two drones closer than this see part of the same seabed: Boids keeps them apart by
+     * this width.
+     */
+    double swathWidthMeters();
+
+    /**
      * A side-scan sonar: a strip of seabed on each side of the drone, with a gap right under it.
      *
      * @param rangePerSideMeters              the range of one side
@@ -58,6 +65,12 @@ public sealed interface SearchSensor {
         public double maxRangeMeters() {
             return rangePerSideMeters;
         }
+
+        /** Both sides: the gap under the drone is between them, inside the swath. */
+        @Override
+        public double swathWidthMeters() {
+            return 2 * rangePerSideMeters;
+        }
     }
 
     /**
@@ -79,6 +92,7 @@ public sealed interface SearchSensor {
             double falseContactsPerSquareKilometer) implements SearchSensor {
 
         private static final double FULL_TURN_DEGREES = 360.0;
+        private static final double QUARTER_TURN_DEGREES = 90.0;
 
         public ForwardImagingSonar {
             requirePositive("rangeMeters", rangeMeters);
@@ -99,6 +113,16 @@ public sealed interface SearchSensor {
         @Override
         public double maxRangeMeters() {
             return rangeMeters;
+        }
+
+        /**
+         * The width of the fan at its range. A fan wider than a half turn is as wide as two
+         * ranges: what it sees behind the drone is not wider.
+         */
+        @Override
+        public double swathWidthMeters() {
+            double halfFanDegrees = Math.min(fieldOfViewDegrees / 2, QUARTER_TURN_DEGREES);
+            return 2 * rangeMeters * StrictMath.sin(Math.toRadians(halfFanDegrees));
         }
     }
 }

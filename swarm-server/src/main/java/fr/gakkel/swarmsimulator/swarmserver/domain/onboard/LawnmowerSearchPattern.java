@@ -1,5 +1,6 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain.onboard;
 
+import fr.gakkel.swarmsimulator.swarmserver.domain.LineDirection;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import java.util.HashMap;
@@ -37,6 +38,7 @@ public final class LawnmowerSearchPattern implements SearchPattern {
         LawnmowerLines lines = LawnmowerLines.over(knowledge.searchArea(), lineSpacing,
                 identity.droneCount());
         return LawnmowerTrack.from(knowledge.estimatedPosition(),
-                lines.blockOf(identity.launchIndex()), knowledge.searchArea());
+                lines.blockOf(identity.launchIndex()), knowledge.searchArea(),
+                LineDirection.SOUTH_NORTH);
     }
 }

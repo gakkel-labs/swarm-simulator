@@ -3,6 +3,7 @@ package fr.gakkel.swarmsimulator.swarmserver.domain.onboard;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import fr.gakkel.swarmsimulator.swarmserver.domain.LineDirection;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import java.util.ArrayList;
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.Test;
 class LawnmowerLinesTest {
 
     private static final LineSpacing PAIRS = new LineSpacing(35, 85);
+    private static final double TURN_RADIUS_METERS = 20;
 
     private static LawnmowerLines lines(double widthEast, LineSpacing spacing, int droneCount) {
         return LawnmowerLines.over(new SearchArea(widthEast, 400), spacing, droneCount);
@@ -74,5 +76,39 @@ class LawnmowerLinesTest {
     void over_noDrone_throwsIllegalArgumentException() {
         assertThatThrownBy(() -> lines(600, PAIRS, 0))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void fastestDirection_longAreaAndTenDrones_keepsSouthNorthBecause34LinesShareBadly() {
+        // South-north: 118 lines of 2 km, 12 for the busiest drone, about 24.7 km.
+        // West-east: 34 lines of 7 km, 4 for the busiest drone, about 28.2 km.
+        LineDirection direction = LawnmowerLines.fastestDirection(new SearchArea(7000, 2000),
+                PAIRS, 10, TURN_RADIUS_METERS);
+
+        assertThat(direction).isEqualTo(LineDirection.SOUTH_NORTH);
+    }
+
+    @Test
+    void fastestDirection_longAreaAndOneDrone_choosesWestEastForFewerTurns() {
+        LineDirection direction = LawnmowerLines.fastestDirection(new SearchArea(7000, 2000),
+                PAIRS, 1, TURN_RADIUS_METERS);
+
+        assertThat(direction).isEqualTo(LineDirection.WEST_EAST);
+    }
+
+    @Test
+    void fastestDirection_tallAreaAndOneDrone_choosesSouthNorth() {
+        LineDirection direction = LawnmowerLines.fastestDirection(new SearchArea(2000, 7000),
+                PAIRS, 1, TURN_RADIUS_METERS);
+
+        assertThat(direction).isEqualTo(LineDirection.SOUTH_NORTH);
+    }
+
+    @Test
+    void fastestDirection_squareArea_keepsSouthNorth() {
+        LineDirection direction = LawnmowerLines.fastestDirection(new SearchArea(4000, 4000),
+                PAIRS, 10, TURN_RADIUS_METERS);
+
+        assertThat(direction).isEqualTo(LineDirection.SOUTH_NORTH);
     }
 }

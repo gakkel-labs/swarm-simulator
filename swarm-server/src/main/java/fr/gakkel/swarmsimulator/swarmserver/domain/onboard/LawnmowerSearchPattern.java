@@ -44,7 +44,9 @@ public final class LawnmowerSearchPattern implements SearchPattern {
 
     private LawnmowerTrack startTrack(DroneKnowledge knowledge) {
         DroneIdentity identity = knowledge.identity();
-        LineDirection direction = lineDirection.orElse(LineDirection.SOUTH_NORTH);
+        LineDirection direction = lineDirection.orElseGet(() -> LawnmowerLines.fastestDirection(
+                knowledge.searchArea(), lineSpacing, identity.droneCount(),
+                identity.turnRadiusMeters()));
         LawnmowerLines lines = LawnmowerLines.over(
                 direction.swapIfWestEast(knowledge.searchArea()), lineSpacing,
                 identity.droneCount());

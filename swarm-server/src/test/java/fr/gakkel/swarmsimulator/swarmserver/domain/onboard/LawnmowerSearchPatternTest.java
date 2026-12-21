@@ -89,6 +89,17 @@ class LawnmowerSearchPatternTest {
     }
 
     @Test
+    void steer_noDirectionOnAnAreaLongFromWestToEast_choosesWestEastLines() {
+        // West-east, the first line is at 42.5 m from the south side.
+        Vector3D steer = pattern.steer(new DroneKnowledge(ALONE,
+                new Motion(at(0, 42.5), Vector3D.ZERO), List.of(), new SearchArea(400, 240), 100,
+                List.of(), Optional.empty(), 0, List.of()));
+
+        assertThat(steer.x()).isCloseTo(CRUISE_SPEED, within(1e-9));
+        assertThat(steer.z()).isCloseTo(0, within(1e-9));
+    }
+
+    @Test
     void steer_start_goesToTheNearestCornerOfItsBlock() {
         Vector3D steer = steer(ALONE, at(197.5, 100), Vector3D.ZERO);
 

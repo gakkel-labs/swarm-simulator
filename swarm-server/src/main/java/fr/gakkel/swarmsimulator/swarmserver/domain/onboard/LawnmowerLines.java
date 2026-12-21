@@ -1,5 +1,6 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain.onboard;
 
+import fr.gakkel.swarmsimulator.swarmserver.domain.LineDirection;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import java.util.ArrayList;
@@ -45,6 +46,36 @@ record LawnmowerLines(List<Double> eastMeters, int droneCount) {
             lines.add(firstLine + withinPair);
         }
         return new LawnmowerLines(lines, droneCount);
+    }
+
+    /**
+     * The default direction of the lines (#225): the one where the drone with the most lines
+     * has the shortest way to go. Fewer, longer lines mean fewer turns, but they are harder to
+     * share: 34 lines for 10 drones give 4 lines to some of them, and the mission waits for the
+     * last one. South-north when both are as long, so a square search area keeps the lines it
+     * always had.
+     *
+     * @param turnRadiusMeters the tightest turn of the drones: a turn from a line to the next
+     *                         is at least a half circle
+     */
+    static LineDirection fastestDirection(SearchArea searchArea, LineSpacing spacing,
+                                          int droneCount, double turnRadiusMeters) {
+        double southNorth = longestBlockMeters(searchArea, spacing, droneCount,
+                turnRadiusMeters);
+        double westEast = longestBlockMeters(LineDirection.WEST_EAST.swapIfWestEast(searchArea),
+                spacing, droneCount, turnRadiusMeters);
+        return westEast < southNorth ? LineDirection.WEST_EAST : LineDirection.SOUTH_NORTH;
+    }
+
+    // The lines of the busiest drone and the turns between them, for south-north lines. The way
+    // to the first line is left out: it is about the same in both directions.
+    private static double longestBlockMeters(SearchArea searchArea, LineSpacing spacing,
+                                             int droneCount, double turnRadiusMeters) {
+        int lineCount = over(searchArea, spacing, droneCount).eastMeters().size();
+        int busiestBlock = Math.ceilDiv(lineCount, droneCount);
+        double turnMeters = Math.max(searchArea.widthEastMeters() / lineCount,
+                Math.PI * turnRadiusMeters);
+        return busiestBlock * searchArea.lengthNorthMeters() + (busiestBlock - 1) * turnMeters;
     }
 
     /**

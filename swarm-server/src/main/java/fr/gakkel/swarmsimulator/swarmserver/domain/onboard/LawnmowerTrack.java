@@ -1,5 +1,6 @@
 package fr.gakkel.swarmsimulator.swarmserver.domain.onboard;
 
+import fr.gakkel.swarmsimulator.swarmserver.domain.LineDirection;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import java.util.ArrayList;
@@ -11,44 +12,56 @@ import java.util.List;
  * turn. Once the last one is reached, the drone goes back the other way: a torpedo cannot stop,
  * and a second look gives another chance to see the wreck.
  *
- * <p>Seen from above only: the points have no depth (y is 0).
+ * <p>Seen from above only: the points have no depth (y is 0). The path is kept in the line frame
+ * of {@link LineDirection}, where the lines always go from south to north.
  */
 final class LawnmowerTrack {
 
     private static final double REACHED_TOLERANCE_METERS = 1e-6;
 
+    private final LineDirection lineDirection;
     private List<Vector3D> path;
     private int nextPoint;
     private Vector3D legStart;
     private int legsDone;
 
-    private LawnmowerTrack(List<Vector3D> path, Vector3D start) {
+    private LawnmowerTrack(LineDirection lineDirection, List<Vector3D> path, Vector3D start) {
+        this.lineDirection = lineDirection;
         this.path = path;
         this.legStart = start;
     }
 
     /**
-     * The path over {@code linesEastMeters} (from west to east) that starts at the corner the
-     * nearest to {@code position}.
+     * The path over {@code lines} that starts at the corner the nearest to {@code position}. Each
+     * line is its distance from the west side for south-north lines, from the south side for
+     * west-east lines, in increasing order.
      */
-    static LawnmowerTrack from(Vector3D position, List<Double> linesEastMeters,
-                               SearchArea searchArea) {
-        boolean startsWest = Math.abs(linesEastMeters.getFirst() - position.x())
-                <= Math.abs(linesEastMeters.getLast() - position.x());
-        boolean startsSouth = position.z() <= searchArea.lengthNorthMeters() / 2;
-        List<Double> lines = startsWest ? linesEastMeters : linesEastMeters.reversed();
-        List<Vector3D> path = new ArrayList<>(2 * lines.size());
-        boolean atSouthEnd = startsSouth;
-        for (double lineEast : lines) {
-            path.add(endOfLine(lineEast, atSouthEnd, searchArea));
-            path.add(endOfLine(lineEast, !atSouthEnd, searchArea));
-            atSouthEnd = !atSouthEnd;
-        }
-        return new LawnmowerTrack(List.copyOf(path), seenFromAbove(position));
+    static LawnmowerTrack from(Vector3D position, List<Double> lines, SearchArea searchArea,
+                               LineDirection lineDirection) {
+        return inLineFrame(lineDirection.swapIfWestEast(position), lines,
+                lineDirection.swapIfWestEast(searchArea), lineDirection);
     }
 
-    private static Vector3D endOfLine(double lineEast, boolean south, SearchArea searchArea) {
-        return new Vector3D(lineEast, 0, south ? 0 : searchArea.lengthNorthMeters());
+    private static LawnmowerTrack inLineFrame(Vector3D position, List<Double> linesAcrossMeters,
+                                              SearchArea searchArea,
+                                              LineDirection lineDirection) {
+        boolean startsOnFirstLine = Math.abs(linesAcrossMeters.getFirst() - position.x())
+                <= Math.abs(linesAcrossMeters.getLast() - position.x());
+        boolean startsSouth = position.z() <= searchArea.lengthNorthMeters() / 2;
+        List<Double> orderedLines = startsOnFirstLine ? linesAcrossMeters
+                : linesAcrossMeters.reversed();
+        List<Vector3D> path = new ArrayList<>(2 * orderedLines.size());
+        boolean atSouthEnd = startsSouth;
+        for (double lineAcross : orderedLines) {
+            path.add(endOfLine(lineAcross, atSouthEnd, searchArea));
+            path.add(endOfLine(lineAcross, !atSouthEnd, searchArea));
+            atSouthEnd = !atSouthEnd;
+        }
+        return new LawnmowerTrack(lineDirection, List.copyOf(path), seenFromAbove(position));
+    }
+
+    private static Vector3D endOfLine(double lineAcross, boolean south, SearchArea searchArea) {
+        return new Vector3D(lineAcross, 0, south ? 0 : searchArea.lengthNorthMeters());
     }
 
     private static Vector3D seenFromAbove(Vector3D position) {
@@ -61,7 +74,7 @@ final class LawnmowerTrack {
      * smoothly, and a drone on its line follows it.
      */
     Vector3D directionFrom(Vector3D position, double lookAheadMeters) {
-        Vector3D drone = seenFromAbove(position);
+        Vector3D drone = seenFromAbove(lineDirection.swapIfWestEast(position));
         while (isNextPointReachedBy(drone)) {
             goToNextLeg();
         }
@@ -70,7 +83,7 @@ final class LawnmowerTrack {
         Vector3D aimedPoint = aimedMeters >= leg.magnitude()
                 ? path.get(nextPoint)
                 : legStart.add(leg.normalize().scale(aimedMeters));
-        return aimedPoint.subtract(drone).normalize();
+        return lineDirection.swapIfWestEast(aimedPoint.subtract(drone).normalize());
     }
 
     /**
@@ -91,8 +104,11 @@ final class LawnmowerTrack {
         return legsDone;
     }
 
-    /** The line the drone sweeps now, as its distance from the west side. */
-    double lineSweptEastMeters() {
+    /**
+     * The line the drone sweeps now, as its distance from the west side (south-north lines) or
+     * from the south side (west-east lines).
+     */
+    double lineSweptMeters() {
         if (!isSweepingALine()) {
             throw new IllegalStateException("the drone sweeps no line now");
         }

@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.within;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings.AntColony;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings.AntColonyBoids;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings.Lawnmower;
+import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings.SpreadLawnmower;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -23,6 +24,21 @@ class SearchPatternSettingsTest {
     void lawnmowerFittedTo_oneModel_usesTheSpacingOfItsSensor() {
         assertThat(Lawnmower.fittedTo(List.of(SIDE_SCAN)))
                 .isEqualTo(new Lawnmower(new LineSpacing(35, 85)));
+    }
+
+    @Test
+    void spreadLawnmowerVersionFittedTo_directionGiven_keepsItWithTheSpacingOfTheSonars() {
+        SearchPatternVersion version = new SearchPatternVersion.SpreadLawnmower(Optional.empty(),
+                Optional.empty(), Optional.of(LineDirection.WEST_EAST));
+
+        assertThat(version.fittedTo(List.of(SIDE_SCAN))).isEqualTo(new SpreadLawnmower(
+                new LineSpacing(35, 85), SpreadLawnmower.DEFAULT_SILENCE,
+                Optional.of(LineDirection.WEST_EAST)));
+    }
+
+    @Test
+    void spreadLawnmowerFittedTo_noDirection_leavesItToEachMission() {
+        assertThat(SpreadLawnmower.fittedTo(List.of(SIDE_SCAN)).lineDirection()).isEmpty();
     }
 
     @Test

@@ -18,17 +18,18 @@ public sealed interface DroneMessage {
      *
      * <p>A value object: no id of its own, never changes.
      *
-     * @param senderLaunchIndex    the place of the sender in the launch order, from 0
-     * @param stripCenterEastMeters the middle of the strip of the sender, from the west side
+     * @param senderLaunchIndex       the place of the sender in the launch order, from 0
+     * @param stripCenterAcrossMeters the middle of the strip of the sender, across the lines (see
+     *                                {@link KnownStrips})
      */
-    record StripCenter(int senderLaunchIndex, double stripCenterEastMeters)
+    record StripCenter(int senderLaunchIndex, double stripCenterAcrossMeters)
             implements DroneMessage {
 
         public StripCenter {
             requireSender(senderLaunchIndex);
-            if (!Double.isFinite(stripCenterEastMeters)) {
+            if (!Double.isFinite(stripCenterAcrossMeters)) {
                 throw new IllegalArgumentException(
-                        "strip center must be a finite distance, got " + stripCenterEastMeters);
+                        "strip center must be a finite distance, got " + stripCenterAcrossMeters);
             }
         }
     }

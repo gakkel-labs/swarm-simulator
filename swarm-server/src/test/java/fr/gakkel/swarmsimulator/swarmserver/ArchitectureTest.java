@@ -16,6 +16,7 @@ import com.tngtech.archunit.junit.ArchTests;
 import com.tngtech.archunit.lang.ArchRule;
 import fr.gakkel.swarmsimulator.swarmserver.domain.BoidsConfig;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneSpecification;
+import fr.gakkel.swarmsimulator.swarmserver.domain.LineDirection;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Motion;
 import fr.gakkel.swarmsimulator.swarmserver.domain.MovementLimits;
@@ -119,7 +120,8 @@ class ArchitectureTest {
             JavaClass.Predicates.resideInAnyPackage(ONBOARD, "java..")
                     .or(JavaClass.Predicates.belongToAnyOf(
                             Vector3D.class, Motion.class, SearchArea.class, Obstacle.class,
-                            BoidsConfig.class, LineSpacing.class, SeenBand.class,
+                            BoidsConfig.class, LineSpacing.class, LineDirection.class,
+                            SeenBand.class,
                             // The plan from the drone carrier, and the drone's own data sheet.
                             PlannedDrone.class, DroneSpecification.class,
                             MovementLimits.class))

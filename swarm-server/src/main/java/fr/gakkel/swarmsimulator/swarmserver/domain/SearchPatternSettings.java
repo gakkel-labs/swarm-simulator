@@ -26,12 +26,21 @@ public sealed interface SearchPatternSettings {
     /**
      * Parallel lines, back and forth (#156, ADR-0017).
      *
-     * @param lineSpacing the distances between the lines
+     * @param lineSpacing   the distances between the lines
+     * @param lineDirection the way the lines go (#225), or empty to choose it from the search
+     *                      area and the number of drones
      */
-    record Lawnmower(LineSpacing lineSpacing) implements SearchPatternSettings {
+    record Lawnmower(LineSpacing lineSpacing, Optional<LineDirection> lineDirection)
+            implements SearchPatternSettings {
 
         public Lawnmower {
             Objects.requireNonNull(lineSpacing, "lineSpacing");
+            Objects.requireNonNull(lineDirection, "lineDirection");
+        }
+
+        /** The lawnmower with these lines, in the direction chosen for each mission. */
+        public Lawnmower(LineSpacing lineSpacing) {
+            this(lineSpacing, Optional.empty());
         }
 
         /**
@@ -55,8 +64,11 @@ public sealed interface SearchPatternSettings {
      * @param lineSpacing             the distances between the lines
      * @param silenceBeforeForgetting how long a drone stays silent before its neighbors take its
      *                                place
+     * @param lineDirection           the way the lines go (#250), or empty to choose it like
+     *                                the lawnmower does
      */
-    record SpreadLawnmower(LineSpacing lineSpacing, Duration silenceBeforeForgetting)
+    record SpreadLawnmower(LineSpacing lineSpacing, Duration silenceBeforeForgetting,
+                           Optional<LineDirection> lineDirection)
             implements SearchPatternSettings {
 
         /**
@@ -68,10 +80,16 @@ public sealed interface SearchPatternSettings {
         public SpreadLawnmower {
             Objects.requireNonNull(lineSpacing, "lineSpacing");
             Objects.requireNonNull(silenceBeforeForgetting, "silenceBeforeForgetting");
+            Objects.requireNonNull(lineDirection, "lineDirection");
             if (silenceBeforeForgetting.isNegative() || silenceBeforeForgetting.isZero()) {
                 throw new IllegalArgumentException("the wait before forgetting a drone must be"
                         + " positive, got " + silenceBeforeForgetting);
             }
+        }
+
+        /** The spread lawnmower with these lines, in the direction chosen for each mission. */
+        public SpreadLawnmower(LineSpacing lineSpacing, Duration silenceBeforeForgetting) {
+            this(lineSpacing, silenceBeforeForgetting, Optional.empty());
         }
 
         /**

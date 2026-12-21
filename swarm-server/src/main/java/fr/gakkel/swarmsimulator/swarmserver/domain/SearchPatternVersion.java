@@ -57,54 +57,70 @@ public sealed interface SearchPatternVersion {
     /**
      * The lawnmower (#156).
      *
-     * @param lineSpacing the distances between the lines, or empty for the ones that fit the
-     *                    sonars of each fleet
+     * @param lineSpacing   the distances between the lines, or empty for the ones that fit the
+     *                      sonars of each fleet
+     * @param lineDirection the way the lines go (#225), or empty to choose it for each mission
      */
-    record Lawnmower(Optional<String> name, Optional<LineSpacing> lineSpacing)
-            implements SearchPatternVersion {
+    record Lawnmower(Optional<String> name, Optional<LineSpacing> lineSpacing,
+                     Optional<LineDirection> lineDirection) implements SearchPatternVersion {
 
         public Lawnmower {
             checkName(name);
             Objects.requireNonNull(lineSpacing, "lineSpacing");
+            Objects.requireNonNull(lineDirection, "lineDirection");
+        }
+
+        /** The lawnmower with the line direction chosen for each mission. */
+        public Lawnmower(Optional<String> name, Optional<LineSpacing> lineSpacing) {
+            this(name, lineSpacing, Optional.empty());
         }
 
         @Override
         public SearchPatternVersion withoutName() {
-            return new Lawnmower(Optional.empty(), lineSpacing);
+            return new Lawnmower(Optional.empty(), lineSpacing, lineDirection);
         }
 
         @Override
         public SearchPatternSettings fittedTo(List<DroneGroup> groups) {
-            return lineSpacing.map(SearchPatternSettings.Lawnmower::new)
-                    .orElseGet(() -> SearchPatternSettings.Lawnmower.fittedTo(groups));
+            LineSpacing spacing = lineSpacing.orElseGet(
+                    () -> SearchPatternSettings.Lawnmower.fittedTo(groups).lineSpacing());
+            return new SearchPatternSettings.Lawnmower(spacing, lineDirection);
         }
     }
 
     /**
      * The spread lawnmower (#233).
      *
-     * @param lineSpacing the distances between the lines, or empty for the ones that fit the
-     *                    sonars of each fleet
+     * @param lineSpacing   the distances between the lines, or empty for the ones that fit the
+     *                      sonars of each fleet
+     * @param lineDirection the way the lines go (#250), or empty to choose it for each mission
      */
-    record SpreadLawnmower(Optional<String> name, Optional<LineSpacing> lineSpacing)
+    record SpreadLawnmower(Optional<String> name, Optional<LineSpacing> lineSpacing,
+                           Optional<LineDirection> lineDirection)
             implements SearchPatternVersion {
 
         public SpreadLawnmower {
             checkName(name);
             Objects.requireNonNull(lineSpacing, "lineSpacing");
+            Objects.requireNonNull(lineDirection, "lineDirection");
+        }
+
+        /** The spread lawnmower with the line direction chosen for each mission. */
+        public SpreadLawnmower(Optional<String> name, Optional<LineSpacing> lineSpacing) {
+            this(name, lineSpacing, Optional.empty());
         }
 
         @Override
         public SearchPatternVersion withoutName() {
-            return new SpreadLawnmower(Optional.empty(), lineSpacing);
+            return new SpreadLawnmower(Optional.empty(), lineSpacing, lineDirection);
         }
 
         @Override
         public SearchPatternSettings fittedTo(List<DroneGroup> groups) {
-            return lineSpacing
-                    .map(spacing -> new SearchPatternSettings.SpreadLawnmower(spacing,
-                            SearchPatternSettings.SpreadLawnmower.DEFAULT_SILENCE))
-                    .orElseGet(() -> SearchPatternSettings.SpreadLawnmower.fittedTo(groups));
+            LineSpacing spacing = lineSpacing.orElseGet(
+                    () -> SearchPatternSettings.Lawnmower.fittedTo(groups).lineSpacing());
+            return new SearchPatternSettings.SpreadLawnmower(spacing,
+                    SearchPatternSettings.SpreadLawnmower.DEFAULT_SILENCE, lineDirection);
         }
     }
 

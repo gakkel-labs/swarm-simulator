@@ -10,7 +10,7 @@ import java.util.Objects;
  * strip is (#233, ADR-0019). It is the memory of the drone during a spread lawnmower search.
  *
  * <p>The rule is the separation of Boids, used alone (a dispersion): the middle of my strip goes
- * halfway between the middles of my nearest west and east neighbors that are still there. A side
+ * halfway between the middles of my nearest neighbors on each side that are still there. A side
  * of the search area acts as a mirror. With every drone there, the strips have the same width.
  * When a drone is gone, its two neighbors move apart and share its width, with no rule about who
  * takes over.
@@ -22,21 +22,25 @@ import java.util.Objects;
  * of a fleet are launched one after the other and dive the same way, so it should search a few
  * minutes later. A fleet that mixes slow and fast divers may need a longer wait.
  *
+ * <p>All the distances are "across the lines", in the line frame of {@link
+ * fr.gakkel.swarmsimulator.swarmserver.domain.LineDirection}: from the west side for south-north
+ * lines, from the south side for west-east lines. Every drone of a fleet uses the same frame.
+ *
  * <p>Only the drone that owns it reads and writes it, on the simulation thread.
  */
 final class KnownStrips {
 
     /**
-     * Where a drone searches: the band of the search area between two distances from the west
-     * side.
+     * Where a drone searches: the band of the search area between two distances across the
+     * lines, {@code fromMeters} below {@code toMeters}.
      */
-    record Strip(double westMeters, double eastMeters) {
+    record Strip(double fromMeters, double toMeters) {
     }
 
     private final int ownLaunchIndex;
-    private final double widthEastMeters;
+    private final double widthAcrossMeters;
     private final double silenceSeconds;
-    private final double[] centerEastMeters;
+    private final double[] centerAcrossMeters;
     /** When each drone was last heard, NaN when never. */
     private final double[] heardAtSeconds;
     /**
@@ -47,7 +51,7 @@ final class KnownStrips {
 
     /**
      * The strips planned at {@code startSeconds}, when the drone starts to search: the search
-     * area cut in equal strips, in the launch order from west to east.
+     * area cut in equal strips, in the launch order across the lines.
      */
     KnownStrips(DroneIdentity identity, SearchArea searchArea, double silenceSeconds,
                 double startSeconds) {
@@ -57,13 +61,13 @@ final class KnownStrips {
                     "the wait before forgetting a drone must be > 0 s, got " + silenceSeconds);
         }
         this.ownLaunchIndex = identity.launchIndex();
-        this.widthEastMeters = searchArea.widthEastMeters();
+        this.widthAcrossMeters = searchArea.widthEastMeters();
         this.silenceSeconds = silenceSeconds;
         int droneCount = identity.droneCount();
-        double plannedWidth = widthEastMeters / droneCount;
-        this.centerEastMeters = new double[droneCount];
+        double plannedWidth = widthAcrossMeters / droneCount;
+        this.centerAcrossMeters = new double[droneCount];
         for (int launchIndex = 0; launchIndex < droneCount; launchIndex++) {
-            centerEastMeters[launchIndex] = (launchIndex + 0.5) * plannedWidth;
+            centerAcrossMeters[launchIndex] = (launchIndex + 0.5) * plannedWidth;
         }
         this.heardAtSeconds = new double[droneCount];
         Arrays.fill(heardAtSeconds, Double.NaN);
@@ -79,10 +83,10 @@ final class KnownStrips {
                 continue;
             }
             int sender = stripCenter.senderLaunchIndex();
-            if (sender == ownLaunchIndex || sender >= centerEastMeters.length) {
+            if (sender == ownLaunchIndex || sender >= centerAcrossMeters.length) {
                 continue;
             }
-            centerEastMeters[sender] = stripCenter.stripCenterEastMeters();
+            centerAcrossMeters[sender] = stripCenter.stripCenterAcrossMeters();
             heardAtSeconds[sender] = nowSeconds;
             searches(sender, nowSeconds);
         }
@@ -104,34 +108,34 @@ final class KnownStrips {
      * {@code nowSeconds}, and gives my strip.
      */
     Strip stripAt(double nowSeconds) {
-        int west = nearestThere(ownLaunchIndex - 1, -1, nowSeconds);
-        int east = nearestThere(ownLaunchIndex + 1, 1, nowSeconds);
+        int before = nearestThere(ownLaunchIndex - 1, -1, nowSeconds);
+        int after = nearestThere(ownLaunchIndex + 1, 1, nowSeconds);
         double center;
         // A side acts as a mirror: the neighbor I do not have is as far behind it as I am in
         // front of it. Solved for the middle of my strip, it gives these three cases.
-        if (west < 0 && east < 0) {
-            center = widthEastMeters / 2;
-        } else if (west < 0) {
-            center = centerEastMeters[east] / 3;
-        } else if (east < 0) {
-            center = (centerEastMeters[west] + 2 * widthEastMeters) / 3;
+        if (before < 0 && after < 0) {
+            center = widthAcrossMeters / 2;
+        } else if (before < 0) {
+            center = centerAcrossMeters[after] / 3;
+        } else if (after < 0) {
+            center = (centerAcrossMeters[before] + 2 * widthAcrossMeters) / 3;
         } else {
-            center = (centerEastMeters[west] + centerEastMeters[east]) / 2;
+            center = (centerAcrossMeters[before] + centerAcrossMeters[after]) / 2;
         }
-        centerEastMeters[ownLaunchIndex] = center;
-        return new Strip(west < 0 ? 0 : (centerEastMeters[west] + center) / 2,
-                east < 0 ? widthEastMeters : (center + centerEastMeters[east]) / 2);
+        centerAcrossMeters[ownLaunchIndex] = center;
+        return new Strip(before < 0 ? 0 : (centerAcrossMeters[before] + center) / 2,
+                after < 0 ? widthAcrossMeters : (center + centerAcrossMeters[after]) / 2);
     }
 
     /** The middle of my strip, as I tell it to the others. */
-    double centerEastMeters() {
-        return centerEastMeters[ownLaunchIndex];
+    double centerAcrossMeters() {
+        return centerAcrossMeters[ownLaunchIndex];
     }
 
-    // The first drone still there from launchIndex, going by step (-1 to the west, +1 to the
-    // east), or -1 when none.
+    // The first drone still there from launchIndex, going by step (-1 towards the first side,
+    // +1 towards the other one), or -1 when none.
     private int nearestThere(int launchIndex, int step, double nowSeconds) {
-        for (int other = launchIndex; other >= 0 && other < centerEastMeters.length;
+        for (int other = launchIndex; other >= 0 && other < centerAcrossMeters.length;
                 other += step) {
             if (isThere(other, nowSeconds)) {
                 return other;

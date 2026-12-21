@@ -5,6 +5,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCarrierSpecification;
 import fr.gakkel.swarmsimulator.swarmserver.domain.DroneCatalog;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan.PlannedFleet;
 import fr.gakkel.swarmsimulator.swarmserver.domain.EvaluationPlan;
+import fr.gakkel.swarmsimulator.swarmserver.domain.LineDirection;
 import fr.gakkel.swarmsimulator.swarmserver.domain.LineSpacing;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternVersion;
@@ -62,6 +63,9 @@ public final class JsonEvaluationPlanFile {
     private static final String SEARCH_PATTERNS = "searchPatterns";
     private static final String NAME = "name";
     private static final String LINE_SPACING = "lineSpacingMeters";
+    private static final String LINE_DIRECTION = "lineDirection";
+    private static final Map<String, LineDirection> LINE_DIRECTIONS = Map.of(
+            "southNorth", LineDirection.SOUTH_NORTH, "westEast", LineDirection.WEST_EAST);
     private static final String MARK_HALF_LIFE = "markHalfLifeHours";
     private static final String MARK_WEIGHT = "markWeight";
 
@@ -394,12 +398,8 @@ public final class JsonEvaluationPlanFile {
             SearchPatternVersion version = switch (pattern) {
                 case "boids" -> boids(node, path)
                         .map(boids -> new SearchPatternVersion.Boids(name, boids)).orElse(null);
-                case "lawnmower" -> lineSpacing(node, path)
-                        .map(spacing -> new SearchPatternVersion.Lawnmower(name, spacing))
-                        .orElse(null);
-                case "lawnmowerSpread" -> lineSpacing(node, path)
-                        .map(spacing -> new SearchPatternVersion.SpreadLawnmower(name, spacing))
-                        .orElse(null);
+                case "lawnmower" -> lawnmower(node, path, name);
+                case "lawnmowerSpread" -> spreadLawnmower(node, path, name);
                 case "antColony" -> markHalfLife(node, path)
                         .map(halfLife -> new SearchPatternVersion.AntColony(name, halfLife))
                         .orElse(null);
@@ -443,6 +443,44 @@ public final class JsonEvaluationPlanFile {
                 }
             }
             return valid ? Optional.of(builder.build()) : Optional.empty();
+        }
+
+        // Both fields are read, so a wrong spacing and a wrong direction are reported together.
+        private SearchPatternVersion lawnmower(JsonNode node, String path,
+                                               Optional<String> name) {
+            Optional<Optional<LineSpacing>> spacing = lineSpacing(node, path);
+            Optional<Optional<LineDirection>> direction = lineDirection(node, path);
+            if (spacing.isEmpty() || direction.isEmpty()) {
+                return null;
+            }
+            return new SearchPatternVersion.Lawnmower(name, spacing.get(), direction.get());
+        }
+
+        // "southNorth" or "westEast"; no field: chosen for each mission (#225).
+        private SearchPatternVersion spreadLawnmower(JsonNode node, String path,
+                                                     Optional<String> name) {
+            Optional<Optional<LineSpacing>> spacing = lineSpacing(node, path);
+            Optional<Optional<LineDirection>> direction = lineDirection(node, path);
+            if (spacing.isEmpty() || direction.isEmpty()) {
+                return null;
+            }
+            return new SearchPatternVersion.SpreadLawnmower(name, spacing.get(), direction.get());
+        }
+
+        private Optional<Optional<LineDirection>> lineDirection(JsonNode node, String path) {
+            JsonNode value = node.get(LINE_DIRECTION);
+            if (value == null) {
+                return Optional.of(Optional.empty());
+            }
+            LineDirection direction = value.isTextual() ? LINE_DIRECTIONS.get(value.textValue())
+                    : null;
+            if (direction == null) {
+                errors.add(new InputError(path + "." + LINE_DIRECTION, value
+                        + " is not valid, expected \"southNorth\" or \"westEast\", or no field"
+                        + " to choose it for each mission"));
+                return Optional.empty();
+            }
+            return Optional.of(Optional.of(direction));
         }
 
         // [35, 85] for lines in pairs, [46] for regular lines; no field: fitted to the sonars.
@@ -662,8 +700,8 @@ public final class JsonEvaluationPlanFile {
         antColonyBoids.add(MARK_HALF_LIFE);
         Map<String, Set<String>> fields = new LinkedHashMap<>();
         fields.put("boids", boids);
-        fields.put("lawnmower", Set.of(NAME, LINE_SPACING));
-        fields.put("lawnmowerSpread", Set.of(NAME, LINE_SPACING));
+        fields.put("lawnmower", Set.of(NAME, LINE_SPACING, LINE_DIRECTION));
+        fields.put("lawnmowerSpread", Set.of(NAME, LINE_SPACING, LINE_DIRECTION));
         fields.put("antColony", Set.of(NAME, MARK_HALF_LIFE));
         fields.put("antColonyBoids", antColonyBoids);
         return fields;

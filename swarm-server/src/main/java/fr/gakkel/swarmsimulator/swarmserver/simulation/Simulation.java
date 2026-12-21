@@ -229,10 +229,11 @@ public final class Simulation {
             case SearchPatternSettings.Boids boids ->
                     new BoidsSearchPattern(boids.config(), searchPatternRandom);
             case SearchPatternSettings.Lawnmower lawnmower ->
-                    new LawnmowerSearchPattern(lawnmower.lineSpacing());
+                    new LawnmowerSearchPattern(lawnmower.lineSpacing(),
+                            lawnmower.lineDirection());
             case SearchPatternSettings.SpreadLawnmower spread ->
                     new SpreadLawnmowerSearchPattern(spread.lineSpacing(),
-                            spread.silenceBeforeForgetting());
+                            spread.silenceBeforeForgetting(), spread.lineDirection());
             case SearchPatternSettings.AntColony antColony ->
                     new AntColonySearchPattern(antColony.cellMeters(), antColony.seenBand(),
                             antColony.minimumLegMeters(), antColony.markHalfLife(),

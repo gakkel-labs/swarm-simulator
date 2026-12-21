@@ -234,6 +234,12 @@ message catalogue).
 - [ADR-0022](docs/adr/0022-mission-file-and-evaluation-plan.md) — **Split the mission, the
   evaluation plan and the server settings**: the mission in a JSON file fully checked before any
   simulation, the fleets to try in an evaluation plan (#239), one source for each value (proposed).
+- [ADR-0025](docs/adr/0025-lawnmower-line-direction.md) — **Choose the direction of the
+  lawnmower lines from the busiest drone**: south-north or west-east, the one where the drone with
+  the most lines has the shortest way; south-north when equal (proposed).
+- [ADR-0026](docs/adr/0026-spread-lawnmower-line-direction.md) — **Give the spread lawnmower the
+  same line direction**: its strips are cut across the lines, in the line frame of ADR-0025
+  (proposed).
 
 ### Configuration
 
@@ -367,8 +373,8 @@ crossing: three versions of Boids give three configurations for each fleet. A ve
 | Pattern | Fields of a version | Meaning |
 |---------|---------------------|---------|
 | `boids` | `separationWeight`, `alignmentWeight`, `cohesionWeight`, `wanderWeight`, `boundaryRepulsionWeight`, `obstacleAvoidanceWeight` (weights, at least 0); `boundaryRepulsionRadiusMeters`, `obstacleAvoidanceRadiusMeters` (m, above 0) | Boids; a missing field keeps the full Boids of the code (separation 3, alignment 1.5, cohesion 1.5), not the weights of the live demo in `application.properties` ([ADR-0024](docs/adr/0024-graded-separation-and-three-boids-settings.md)). The radii of separation, alignment and cohesion are not here: they come from the drone catalog ([Boids rules](docs/01-boids-rules.md)) |
-| `lawnmower` | `lineSpacingMeters` | The lawnmower, in parallel lines ([ADR-0017](docs/adr/0017-lawnmower-lines-in-pairs.md)): `[35, 85]` gives pairs (35 m within a pair, 85 m between two pairs), `[46]` regular lines; without this field, the spacings that fit the sonars of each fleet |
-| `lawnmowerSpread` | `lineSpacingMeters` | The same lines, in strips that spread out when a drone is gone ([ADR-0019](docs/adr/0019-spread-lawnmower-and-drone-messages.md)) |
+| `lawnmower` | `lineSpacingMeters`, `lineDirection` | The lawnmower, in parallel lines ([ADR-0017](docs/adr/0017-lawnmower-lines-in-pairs.md)): `[35, 85]` gives pairs (35 m within a pair, 85 m between two pairs), `[46]` regular lines; without this field, the spacings that fit the sonars of each fleet. `lineDirection`: `"southNorth"` or `"westEast"`; without it, the direction where the busiest drone has the shortest way ([ADR-0025](docs/adr/0025-lawnmower-line-direction.md)) |
+| `lawnmowerSpread` | `lineSpacingMeters`, `lineDirection` | The same lines, in strips that spread out when a drone is gone ([ADR-0019](docs/adr/0019-spread-lawnmower-and-drone-messages.md)). `lineDirection` as for `lawnmower`, with the same default ([ADR-0026](docs/adr/0026-spread-lawnmower-line-direction.md)) |
 | `antColony` | `markHalfLifeHours` | Ant colony: each drone avoids the places it believes searched ([ADR-0020](docs/adr/0020-ant-colony-one-map-per-drone.md)). The marks "searched" fade by half in this many hours; without this field, they never fade (a wreck does not move) |
 | `antColonyBoids` | the fields of `boids`, `markWeight` (default `2`, at least 0), `markHalfLifeHours` | Ant colony + Boids: the drones flock with Boids and the marks push them towards the places not searched ([ADR-0021](docs/adr/0021-ant-colony-boids-marks-as-a-force.md)); a `markWeight` of `0` is Boids alone |
 
@@ -489,6 +495,25 @@ About the seed: the same seed gives the same starting positions and the same ran
 choices. The simulation still runs on the real clock (for example the respawn delay
 after the predator), so two runs can drift apart over time. A simulation clock with a
 `step(dt)` engine is planned before the optimizer (Step 2).
+
+### Quick check (smoke plan)
+
+The full evaluation plan takes minutes. To check in a few seconds that nothing is broken after a
+change, run the **smoke plan**: one small fleet (5 side-scan drones on `swarm-carrier`), every
+search pattern once with its default settings, 5 simulations each, on a 2 x 2 km mission
+([`examples/smoke-mission.json`](examples/smoke-mission.json),
+[`examples/smoke-plan.json`](examples/smoke-plan.json)): 25 simulations.
+
+```bash
+SWARM_MISSION_FILE=examples/smoke-mission.json SWARM_EVALUATION_PLAN_FILE=examples/smoke-plan.json mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.OptimizerCommand"
+```
+
+Nothing is broken when the command logs `5 fleet configurations x 5 simulations = 25
+simulations`, then one line for each search pattern, and ends with no error. Do not read its
+numbers as a result: 5 simulations are too few to rate a fleet, and
+the warning that no fleet reaches the success threshold is expected. The same check runs in
+`mvn verify` (`SmokePlanTest`): every search pattern must run its 5 simulations and cover some of
+the seabed.
 
 ### Repository layout
 

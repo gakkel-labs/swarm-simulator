@@ -27,8 +27,9 @@ scénarios (une épave facile ou difficile).
    Quatre profils : `start`, `middle`, `end` (toutes les pertes dans un tiers de T) et `spread`
    (T coupé en N tranches, une perte par tranche : des pannes les unes après les autres). `spread`
    est le profil par défaut.
-3. **Seul un drone dans l'eau peut être perdu.** S'il n'y en a aucun quand une perte est due, elle
-   attend un drone jusqu'à la fin de sa fenêtre ; ensuite elle est abandonnée et le rapport la
+3. **Seul un drone qui cherche peut être perdu** : un drone qui plonge encore ou qui remonte déjà
+   ne coûterait aucune recherche. Si aucun ne cherche quand une perte est due, elle attend un drone
+   jusqu'à la fin de sa fenêtre ; ensuite elle est abandonnée et le rapport la
    compte (« pertes impossibles »).
 4. **Des nombres aléatoires communs.** Les heures (en parties de T) et le tirage du drone viennent
    seulement de la seed du scénario. Chaque mode de recherche perd ses drones aux mêmes parties de
@@ -55,24 +56,26 @@ Une flotte de 10 drones à sonar latéral sur `swarm-carrier`, zone de recherche
 
 | Mode de recherche | Sans perte | 1 drone perdu | 2 drones perdus | 3 drones perdus | Succès cassés (3 perdus) |
 |---|---|---|---|---|---|
-| Tondeuse (adaptée aux sonars) | 85,7 % | 72,0 % | 57,7 % | 53,0 % | 116/257 |
-| Tondeuse auto-répartie (adaptée aux sonars) | 86,7 % | 88,3 % | 89,0 % | 86,0 % | 17/260 |
-| Boids `complet` | 37,0 % | 26,0 % | 30,3 % | 30,0 % | 56/111 |
-| Fourmis + Boids | 52,0 % | 40,7 % | 43,7 % | 43,0 % | 60/156 |
+| Tondeuse (adaptée aux sonars) | 85,7 % | 71,7 % | 58,3 % | 55,7 % | 108/257 |
+| Tondeuse auto-répartie (adaptée aux sonars) | 86,7 % | 88,3 % | 89,3 % | 85,7 % | 16/260 |
+| Boids `complet` | 37,0 % | 27,3 % | 31,0 % | 31,7 % | 53/111 |
+| Fourmis + Boids | 52,0 % | 41,0 % | 44,7 % | 45,3 % | 56/156 |
 
-- **La tondeuse planifiée est fragile** : elle perd 11 à 14 points de réussite par drone perdu. Les
+- **La tondeuse planifiée est fragile** : elle perd 10 à 14 points de réussite par drone perdu. Les
   lignes d'un drone perdu restent sans recherche.
 - **La tondeuse auto-répartie tient** : pas de baisse nette jusqu'à 3 drones perdus sur 10. Les
   autres drones oublient le drone muet et se partagent ses lignes
   ([ADR-0019](0019-spread-lawnmower-and-drone-messages.fr.md)).
 - **Boids et les fourmis** perdent une dizaine de points au premier drone, puis peu ensuite, mais
   ils partent bas sur cette mission. Pour eux, perdre un drone change toute la trajectoire de
-  l'essaim : les paires cassent beaucoup de succès et en réparent presque autant par hasard (27 à
-  42 « réparés »). Pour ces deux modes, il faut donc lire le taux de réussite, pas seulement les
+  l'essaim : les paires cassent beaucoup de succès et en réparent d'autres par hasard (23 à
+  40 « réparés »). Pour ces deux modes, il faut donc lire le taux de réussite, pas seulement les
   succès cassés.
-- Certaines pertes n'ont pas pu avoir lieu (jusqu'à 90 sur 900 pour Boids avec 3 pertes) : aucun
-  drone n'était dans l'eau dans la dernière tranche de la mission, les drones remontaient déjà. La
-  baisse par drone perdu ne compte que les drones vraiment perdus.
+- Certaines pertes n'ont pas pu avoir lieu (jusqu'à 117 sur 900 pour Boids avec 3 pertes) : dans
+  la dernière tranche de la mission, plus aucun drone ne cherchait, ils remontaient pour être
+  récupérés. La baisse par drone perdu ne compte que les drones vraiment perdus. Finir les
+  fenêtres à la fin de la recherche plutôt qu'à la fin du run réglerait ce point ; c'est pour plus
+  tard.
 
 ## Conséquences
 - Chaque scénario coûte 1 + (nombre de cas) runs : 4 runs par défaut. La commande affiche le total

@@ -24,8 +24,9 @@ effect of the losses drowns in the difference between scenarios (an easy or a ha
    the same for a fleet that ends in 5 h and one that ends in 12 h. Four profiles: `start`,
    `middle`, `end` (every loss in one third of T) and `spread` (T cut into N slices, one loss in
    each: failures that come one after the other). `spread` is the default.
-3. **Only a drone in the water can be lost.** If none is in the water when a loss is due, it
-   waits for one until the end of its window; after it, the loss is given up and the report
+3. **Only a drone that searches can be lost**: one still diving or already coming back up would
+   cost no search. If none searches when a loss is due, it waits for one until the end of its
+   window; after it, the loss is given up and the report
    counts it ("losses not possible").
 4. **Common random numbers.** The times (as parts of T) and the drone draws come only from the
    seed of the scenario. Every search pattern loses its drones at the same parts of its mission.
@@ -52,22 +53,23 @@ time 12 h, 300 scenarios, seed 42, profile `spread`
 
 | Search pattern | No loss | 1 drone lost | 2 drones lost | 3 drones lost | Broken successes (3 lost) |
 |---|---|---|---|---|---|
-| Lawnmower (fitted to the sonars) | 85.7 % | 72.0 % | 57.7 % | 53.0 % | 116/257 |
-| Spread lawnmower (fitted to the sonars) | 86.7 % | 88.3 % | 89.0 % | 86.0 % | 17/260 |
-| Boids `complet` | 37.0 % | 26.0 % | 30.3 % | 30.0 % | 56/111 |
-| Ant colony + Boids | 52.0 % | 40.7 % | 43.7 % | 43.0 % | 60/156 |
+| Lawnmower (fitted to the sonars) | 85.7 % | 71.7 % | 58.3 % | 55.7 % | 108/257 |
+| Spread lawnmower (fitted to the sonars) | 86.7 % | 88.3 % | 89.3 % | 85.7 % | 16/260 |
+| Boids `complet` | 37.0 % | 27.3 % | 31.0 % | 31.7 % | 53/111 |
+| Ant colony + Boids | 52.0 % | 41.0 % | 44.7 % | 45.3 % | 56/156 |
 
-- **The planned lawnmower is fragile**: it loses 11 to 14 points of success per lost drone. The
+- **The planned lawnmower is fragile**: it loses 10 to 14 points of success per lost drone. The
   lines of a lost drone stay unsearched.
 - **The spread lawnmower holds**: no clear drop up to 3 drones lost out of 10. The other drones
   forget the silent one and share its lines ([ADR-0019](0019-spread-lawnmower-and-drone-messages.md)).
 - **Boids and the ant colony** lose about 10 points with the first drone, then little more, but
   they start low on this mission. For them, losing a drone changes the whole path of the swarm:
-  the pairs break many successes and fix almost as many by chance (27 to 42 "fixed"), so their
+  the pairs break many successes and fix many others by chance (23 to 40 "fixed"), so their
   success rate is the figure to read, not the broken successes alone.
-- Some losses could not happen (up to 90 of 900 for Boids with 3 losses): no drone was in the
-  water in the last slice of the mission, the drones were already coming back up. The drop per
-  lost drone only counts the drones really lost.
+- Some losses could not happen (up to 117 of 900 for Boids with 3 losses): in the last slice of
+  the mission no drone searched any more, they were coming back up to be recovered. The drop per
+  lost drone only counts the drones really lost. Ending the windows at the end of the search
+  rather than at the end of the run would fix this; it is left for later.
 
 ## Consequences
 - Each scenario costs 1 + (number of cases) runs: 4 runs by default. The command prints the total

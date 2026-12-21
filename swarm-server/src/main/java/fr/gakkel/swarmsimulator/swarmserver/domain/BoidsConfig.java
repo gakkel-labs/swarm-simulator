@@ -4,10 +4,11 @@ import java.util.Optional;
 
 /**
  * The weights and radii of the Boids rules. The top speed of a drone is not here: it is the
- * cruise speed of its {@link DroneSpecification} (#176).
+ * cruise speed of its {@link DroneSpecification} (#176). Nor are the radii of separation,
+ * alignment and cohesion: they come from the acoustic modem and the search sensor of each drone
+ * model (#245).
  */
 public record BoidsConfig(
-        double perceptionRadius,
         double separationWeight,
         double alignmentWeight,
         double cohesionWeight,
@@ -20,9 +21,6 @@ public record BoidsConfig(
         double threatFleeWeight) {
 
     public BoidsConfig {
-        if (perceptionRadius <= 0) {
-            throw new IllegalArgumentException("perceptionRadius must be positive");
-        }
         if (separationWeight < 0 || alignmentWeight < 0 || cohesionWeight < 0 || wanderWeight < 0) {
             throw new IllegalArgumentException("weights must be >= 0");
         }
@@ -47,7 +45,7 @@ public record BoidsConfig(
     }
 
     /**
-     * The rule of a radius (perception, boundary, obstacle): empty when {@code meters} is valid,
+     * The rule of a radius (boundary, obstacle): empty when {@code meters} is valid,
      * otherwise the wrong value and what is expected (#239).
      */
     public static Optional<String> radiusProblem(double meters) {
@@ -75,7 +73,6 @@ public record BoidsConfig(
 
     public static final class Builder {
 
-        private double perceptionRadius        = 25.0;
         private double separationWeight        = 1.8;
         private double alignmentWeight         = 1.5;
         private double cohesionWeight          = 1.5;
@@ -89,7 +86,6 @@ public record BoidsConfig(
 
         private Builder() {}
 
-        public Builder perceptionRadius(double value)        { perceptionRadius = value;        return this; }
         public Builder separationWeight(double value)        { separationWeight = value;        return this; }
         public Builder alignmentWeight(double value)         { alignmentWeight = value;         return this; }
         public Builder cohesionWeight(double value)          { cohesionWeight = value;          return this; }
@@ -102,7 +98,7 @@ public record BoidsConfig(
         public Builder threatFleeWeight(double value)        { threatFleeWeight = value;        return this; }
 
         public BoidsConfig build() {
-            return new BoidsConfig(perceptionRadius, separationWeight, alignmentWeight,
+            return new BoidsConfig(separationWeight, alignmentWeight,
                     cohesionWeight, wanderWeight,
                     boundaryRepulsionRadius, boundaryRepulsionWeight,
                     obstacleAvoidanceRadius, obstacleAvoidanceWeight,

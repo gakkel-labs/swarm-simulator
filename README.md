@@ -358,7 +358,7 @@ every configuration of the plan. An example for a scoring,
 | `simulationCount` | `300` | Number of simulations of each configuration, one for each scenario; more simulations give a narrower margin of error |
 | `seed` | `42` | The seed of the scenarios: the same seed gives the same scenarios again |
 | `successThresholdPercent` | `80` | For the optimizer: the lowest mission success probability accepted, fleets below it are not proposed |
-| `safeDistanceMeters` | `10` | For the swarm behaviour: two detection drones closer than this are a near-collision. The same for every fleet of the plan, so their swarms compare fairly. 10 m is our own choice: shorter than the perception radius of Boids (25 m), a few lengths of a drone. We found no public figure for underwater drones |
+| `safeDistanceMeters` | `10` | For the swarm behaviour: two detection drones closer than this are a near-collision. The same for every fleet of the plan, so their swarms compare fairly. 10 m is our own choice: a few lengths of a drone, well under the swath that keeps two Boids drones apart (100 m for the side-scan drone). We found no public figure for underwater drones |
 
 Each search pattern is a list of **versions**, and each version is tried as it is, with no
 crossing: three versions of Boids give three configurations for each fleet. A version can have a
@@ -366,7 +366,7 @@ crossing: three versions of Boids give three configurations for each fleet. A ve
 
 | Pattern | Fields of a version | Meaning |
 |---------|---------------------|---------|
-| `boids` | `separationWeight`, `alignmentWeight`, `cohesionWeight`, `wanderWeight`, `boundaryRepulsionWeight`, `obstacleAvoidanceWeight` (weights, at least 0); `perceptionRadiusMeters`, `boundaryRepulsionRadiusMeters`, `obstacleAvoidanceRadiusMeters` (m, above 0) | Boids; the defaults are the ones of the live demo (`application.properties`) |
+| `boids` | `separationWeight`, `alignmentWeight`, `cohesionWeight`, `wanderWeight`, `boundaryRepulsionWeight`, `obstacleAvoidanceWeight` (weights, at least 0); `boundaryRepulsionRadiusMeters`, `obstacleAvoidanceRadiusMeters` (m, above 0) | Boids; the defaults are the ones of the live demo (`application.properties`). The radii of separation, alignment and cohesion are not here: they come from the drone catalog ([Boids rules](docs/01-boids-rules.md)) |
 | `lawnmower` | `lineSpacingMeters` | The lawnmower, in parallel lines ([ADR-0017](docs/adr/0017-lawnmower-lines-in-pairs.md)): `[35, 85]` gives pairs (35 m within a pair, 85 m between two pairs), `[46]` regular lines; without this field, the spacings that fit the sonars of each fleet |
 | `lawnmowerSpread` | `lineSpacingMeters` | The same lines, in strips that spread out when a drone is gone ([ADR-0019](docs/adr/0019-spread-lawnmower-and-drone-messages.md)) |
 | `antColony` | `markHalfLifeHours` | Ant colony: each drone avoids the places it believes searched ([ADR-0020](docs/adr/0020-ant-colony-one-map-per-drone.md)). The marks "searched" fade by half in this many hours; without this field, they never fade (a wreck does not move) |
@@ -419,8 +419,8 @@ On its own line after the score comes the **swarm behaviour** (#195). It says *w
 scores as it does, and never changes its score:
 
 ```
-Swarm behaviour - 300 simulations | closest neighbour 1254.1 m
-| near-collisions 0.1 per simulation, 0.00 per drone-hour | spread 2441.8 m | overlap 26.2 %
+Swarm behaviour - 300 simulations | closest neighbour 90.7 m
+| near-collisions 0.1 per simulation, 0.00 per drone-hour | spread 106.3 m | overlap 57.2 %
 ```
 
 - **Closest neighbour**: the mean distance from each detection drone to its closest other drone.
@@ -439,9 +439,11 @@ drones are measured every 2 s of simulation time, so the scoring stays fast, and
 the safe distance is short or the drones fast: two drones flying head on cannot cross the safe
 distance between two measures. The values are
 computed for every search pattern: the lawnmower and the ant colony alone are the baseline to
-judge the versions of Boids. In the example, the drones are launched one by one and never meet:
-more than a kilometre between two drones, and their sonars still search the same seabed a
-quarter of the time.
+judge the versions of Boids. In the example, the Boids drones gather into a tight school: about
+90 m between two drones, the swath that keeps them apart (#245), so more than half of the
+searched seabed is searched twice. Before #245 they never met (1.25 km between two drones, 26 %
+of overlap) and the fleet scored 34.3 % instead of 18.3 %: the weights to search better are left
+to the optimizer.
 
 ### Finding the best fleet (optimizer)
 

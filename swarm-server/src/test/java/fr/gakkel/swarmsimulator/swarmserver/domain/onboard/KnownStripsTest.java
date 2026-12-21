@@ -18,7 +18,7 @@ class KnownStripsTest {
     private static final int DRONE_COUNT = 5;
 
     private static KnownStrips stripsOf(int launchIndex) {
-        return new KnownStrips(new DroneIdentity(launchIndex, DRONE_COUNT, MOVEMENT), SEARCH_AREA,
+        return new KnownStrips(TestIdentities.of(launchIndex, DRONE_COUNT, MOVEMENT), SEARCH_AREA,
                 SILENCE_SECONDS, 0);
     }
 

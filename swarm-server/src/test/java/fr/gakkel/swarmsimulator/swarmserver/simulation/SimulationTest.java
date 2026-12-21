@@ -137,8 +137,10 @@ class SimulationTest {
          * Golden master: each drone (id, position, velocity) after 30 s with seed 42, recorded
          * before the search pattern interface (#81). If a line changes, Boids no longer moves the
          * drones exactly as before: find why before updating the file. Checked on Windows and on
-         * the CI (Linux), both with JDK 21. Updated once in #206: the engine moved from
-         * {@code Math} to {@code StrictMath}, which changed only the last digits.
+         * the CI (Linux), both with JDK 21. Updated in #206: the engine moved from
+         * {@code Math} to {@code StrictMath}, which changed only the last digits. Updated in
+         * #245: Boids hears the drones up to the modem range of their model (1 km) instead of
+         * 25 m, and keeps them apart by their swath (20 m for the demo drone).
          */
         private static final String SEED_42_GOLDEN_MASTER =
                 "/golden-master/seed-42-drones-after-30-s.txt";

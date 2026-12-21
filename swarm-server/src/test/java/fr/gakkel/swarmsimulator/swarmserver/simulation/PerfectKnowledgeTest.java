@@ -11,6 +11,8 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.World;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneIdentity;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneKnowledge;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneMessage;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.KnownDrone;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.TestIdentities;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
@@ -24,7 +26,7 @@ class PerfectKnowledgeTest {
     private final Agent third = drone(3, 30);
 
     private final Function<Agent, DroneIdentity> identities =
-            agent -> new DroneIdentity((int) agent.id().getLeastSignificantBits() - 1, 3,
+            agent -> TestIdentities.of((int) agent.id().getLeastSignificantBits() - 1, 3,
                     agent.specification().movement());
 
     private static Agent drone(long id, double east) {
@@ -40,8 +42,8 @@ class PerfectKnowledgeTest {
 
         assertThat(knowledge).extracting(DroneKnowledge::estimatedMotion)
                 .containsExactly(first.motion(), second.motion(), third.motion());
-        assertThat(knowledge.get(1).otherDrones())
-                .containsExactly(first.motion(), third.motion());
+        assertThat(knowledge.get(1).otherDrones()).containsExactly(
+                new KnownDrone(0, first.motion()), new KnownDrone(2, third.motion()));
     }
 
     @Test

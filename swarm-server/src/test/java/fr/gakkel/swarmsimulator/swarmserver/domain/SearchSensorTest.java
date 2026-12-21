@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 
 class SearchSensorTest {
 
@@ -17,6 +18,36 @@ class SearchSensorTest {
         double range = sonar.maxRangeMeters();
 
         assertThat(range).isEqualTo(50.0);
+    }
+
+    @Test
+    void swathWidthMeters_sideScanSonar_isBothSidesWithTheGapUnderTheDrone() {
+        SearchSensor sonar = new SearchSensor.SideScanSonar(50.0, 15.0, ADR_CURVE, 0.5);
+
+        double width = sonar.swathWidthMeters();
+
+        assertThat(width).isEqualTo(100.0);
+    }
+
+    @Test
+    void swathWidthMeters_forwardImagingSonar_isTheWidthOfTheFanAtItsRange() {
+        SearchSensor sonar = new SearchSensor.ForwardImagingSonar(120.0, 130.0,
+                new DetectionCurve(0.9, 60.0), 0.5);
+
+        double width = sonar.swathWidthMeters();
+
+        // 2 x 120 x sin(65 degrees)
+        assertThat(width).isCloseTo(217.5, within(0.1));
+    }
+
+    @Test
+    void swathWidthMeters_forwardImagingSonarWiderThanAHalfTurn_isTwiceItsRange() {
+        SearchSensor sonar = new SearchSensor.ForwardImagingSonar(120.0, 360.0,
+                new DetectionCurve(0.9, 60.0), 0.5);
+
+        double width = sonar.swathWidthMeters();
+
+        assertThat(width).isEqualTo(240.0);
     }
 
     @Test

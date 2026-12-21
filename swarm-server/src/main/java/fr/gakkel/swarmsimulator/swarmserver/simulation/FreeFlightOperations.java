@@ -10,7 +10,9 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.World;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneIdentity;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.OnboardSoftware;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -34,6 +36,9 @@ final class FreeFlightOperations implements DroneOperations {
     // No launch here: the place of a drone is its order at the first step. It keeps it when the
     // demo predator eats it and it comes back.
     private final Map<UUID, DroneIdentity> identities = new HashMap<>();
+    // The swath of each place, in place order: every drone knows the whole fleet (#245).
+    private final List<Double> swathWidthsMeters = new ArrayList<>();
+    private final Map<UUID, Agent> inPlaceOrder = new LinkedHashMap<>();
 
     @Override
     public void beforeMove(World world, OnboardSoftware onboardSoftware, double nowSeconds,
@@ -119,13 +124,23 @@ final class FreeFlightOperations implements DroneOperations {
         return Optional.empty();
     }
 
+    // A new drone takes the next place. Every identity is made again then: each drone must know
+    // the swath of every place, the new ones included.
     private void identifyNewDrones(List<Agent> agents) {
         List<Agent> newDrones =
-                agents.stream().filter(agent -> !identities.containsKey(agent.id())).toList();
-        int droneCount = identities.size() + newDrones.size();
+                agents.stream().filter(agent -> !inPlaceOrder.containsKey(agent.id())).toList();
+        if (newDrones.isEmpty()) {
+            return;
+        }
         for (Agent agent : newDrones) {
-            identities.put(agent.id(), new DroneIdentity(identities.size(), droneCount,
-                    agent.specification().movement()));
+            inPlaceOrder.put(agent.id(), agent);
+            swathWidthsMeters.add(agent.specification().searchSensor().swathWidthMeters());
+        }
+        int place = 0;
+        for (Agent agent : inPlaceOrder.values()) {
+            identities.put(agent.id(), new DroneIdentity(place, agent.specification().movement(),
+                    agent.specification().acousticModem().rangeMeters(), swathWidthsMeters));
+            place++;
         }
     }
 }

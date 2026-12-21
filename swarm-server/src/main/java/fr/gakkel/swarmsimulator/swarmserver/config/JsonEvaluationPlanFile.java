@@ -73,6 +73,9 @@ public final class JsonEvaluationPlanFile {
 
     /** The Boids fields of a version, each with how it sets the weights or radii. */
     private static final Map<String, BoidsField> BOIDS_FIELDS = boidsFields();
+    // Fields of an older plan, refused with where they went rather than as a typo.
+    private static final Map<String, String> REMOVED_FIELDS =
+            Map.of("perceptionRadiusMeters", Settings.PERCEPTION_RADIUS_REMOVED);
 
     /** The search patterns, in the order of the messages, with the fields of their versions. */
     private static final Map<String, Set<String>> PATTERN_FIELDS = patternFields();
@@ -614,8 +617,10 @@ public final class JsonEvaluationPlanFile {
         private void refuseUnknownFields(JsonNode object, String path, Set<String> known) {
             for (Map.Entry<String, JsonNode> property : object.properties()) {
                 String name = property.getKey();
-                if (!known.contains(name)) {
-                    String fullName = path.isEmpty() ? name : path + "." + name;
+                String fullName = path.isEmpty() ? name : path + "." + name;
+                if (REMOVED_FIELDS.containsKey(name) && !known.contains(name)) {
+                    errors.add(new InputError(fullName, REMOVED_FIELDS.get(name)));
+                } else if (!known.contains(name)) {
                     errors.add(new InputError(fullName, "is not a field of the evaluation plan"
                             + " file" + ClosestName.among(name, known)
                                     .map(field -> ", did you mean " + field + "?").orElse("")));
@@ -638,8 +643,6 @@ public final class JsonEvaluationPlanFile {
                 new BoidsField(BoidsConfig.Builder::cohesionWeight, BoidsConfig::weightProblem));
         fields.put("wanderWeight",
                 new BoidsField(BoidsConfig.Builder::wanderWeight, BoidsConfig::weightProblem));
-        fields.put("perceptionRadiusMeters",
-                new BoidsField(BoidsConfig.Builder::perceptionRadius, BoidsConfig::radiusProblem));
         fields.put("boundaryRepulsionRadiusMeters", new BoidsField(
                 BoidsConfig.Builder::boundaryRepulsionRadius, BoidsConfig::radiusProblem));
         fields.put("boundaryRepulsionWeight", new BoidsField(

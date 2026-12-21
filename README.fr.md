@@ -370,7 +370,7 @@ les configurations du plan. Exemple pour un scoring,
 | `simulationCount` | `300` | Nombre de simulations de chaque configuration, une par scénario ; plus il y en a, plus la marge d'erreur est étroite |
 | `seed` | `42` | La graine des scénarios : la même graine redonne les mêmes scénarios |
 | `successThresholdPercent` | `80` | Pour l'optimiseur : la plus petite probabilité de réussite acceptée, les flottes en dessous ne sont pas proposées |
-| `safeDistanceMeters` | `10` | Pour le comportement de l'essaim : deux drones de détection plus proches que cette distance font une quasi-collision. La même pour toutes les flottes du plan, pour comparer leurs essaims à égalité. 10 m est notre propre choix : moins que le rayon de perception de Boids (25 m), quelques longueurs de drone. Nous n'avons trouvé aucun chiffre public pour les drones sous-marins |
+| `safeDistanceMeters` | `10` | Pour le comportement de l'essaim : deux drones de détection plus proches que cette distance font une quasi-collision. La même pour toutes les flottes du plan, pour comparer leurs essaims à égalité. 10 m est notre propre choix : quelques longueurs de drone, bien moins que la fauchée qui écarte deux drones Boids (100 m pour le drone à sonar latéral). Nous n'avons trouvé aucun chiffre public pour les drones sous-marins |
 
 Chaque mode de recherche est une liste de **versions**, et chaque version est essayée telle quelle,
 sans croisement : trois versions de Boids donnent trois configurations par flotte. Une version peut
@@ -378,7 +378,7 @@ avoir un `name`, affiché dans les résultats. Un réglage absent garde sa valeu
 
 | Mode | Champs d'une version | Sens |
 |------|----------------------|------|
-| `boids` | `separationWeight`, `alignmentWeight`, `cohesionWeight`, `wanderWeight`, `boundaryRepulsionWeight`, `obstacleAvoidanceWeight` (poids, au moins 0) ; `perceptionRadiusMeters`, `boundaryRepulsionRadiusMeters`, `obstacleAvoidanceRadiusMeters` (m, au-dessus de 0) | Boids ; les valeurs par défaut sont celles de la démo (`application.properties`) |
+| `boids` | `separationWeight`, `alignmentWeight`, `cohesionWeight`, `wanderWeight`, `boundaryRepulsionWeight`, `obstacleAvoidanceWeight` (poids, au moins 0) ; `boundaryRepulsionRadiusMeters`, `obstacleAvoidanceRadiusMeters` (m, au-dessus de 0) | Boids ; les valeurs par défaut sont celles de la démo (`application.properties`). Les rayons de séparation, d'alignement et de cohésion n'y sont pas : ils viennent du catalogue de drones ([règles de Boids](docs/01-boids-rules.fr.md)) |
 | `lawnmower` | `lineSpacingMeters` | La tondeuse, en lignes parallèles ([ADR-0017](docs/adr/0017-lawnmower-lines-in-pairs.fr.md)) : `[35, 85]` donne des paires (35 m dans une paire, 85 m entre deux paires), `[46]` des lignes régulières ; sans ce champ, les écarts qui vont aux sonars de chaque flotte |
 | `lawnmowerSpread` | `lineSpacingMeters` | Les mêmes lignes, en bandes qui s'écartent quand un drone manque ([ADR-0019](docs/adr/0019-spread-lawnmower-and-drone-messages.fr.md)) |
 | `antColony` | `markHalfLifeHours` | Colonie de fourmis : chaque drone évite les endroits qu'il croit déjà fouillés ([ADR-0020](docs/adr/0020-ant-colony-one-map-per-drone.fr.md)). Les marques « fouillé » baissent de moitié en ce nombre d'heures ; sans ce champ, elles ne s'effacent pas (une épave ne bouge pas) |
@@ -433,8 +433,8 @@ Sur sa propre ligne, après le score, vient le **comportement de l'essaim** (#19
 *pourquoi* une flotte obtient son score, et ne change jamais ce score :
 
 ```
-Swarm behaviour - 300 simulations | closest neighbour 1254.1 m
-| near-collisions 0.1 per simulation, 0.00 per drone-hour | spread 2441.8 m | overlap 26.2 %
+Swarm behaviour - 300 simulations | closest neighbour 90.7 m
+| near-collisions 0.1 per simulation, 0.00 per drone-hour | spread 106.3 m | overlap 57.2 %
 ```
 
 - **Plus proche voisin** (*closest neighbour*) : la distance moyenne entre chaque drone de
@@ -456,8 +456,10 @@ scoring reste rapide, et plus souvent quand la distance de sécurité est courte
 rapides : deux drones qui se croisent de face ne peuvent pas passer sous la distance de sécurité
 entre deux mesures. Les valeurs sont calculées pour tous les modes de recherche : la tondeuse et
 les fourmis seules servent de référence pour juger les versions de Boids. Dans l'exemple, les
-drones sont mis à l'eau un par un et ne se retrouvent jamais : plus d'un kilomètre entre deux
-drones, et leurs sonars fouillent quand même le même fond un quart du temps.
+drones Boids forment un banc serré : environ 90 m entre deux drones, la fauchée qui les écarte
+(#245), si bien que plus de la moitié du fond fouillé l'est deux fois. Avant #245 ils ne se
+retrouvaient jamais (1,25 km entre deux drones, 26 % de recouvrement) et la flotte obtenait
+34,3 % au lieu de 18,3 % : les poids qui fouillent mieux sont laissés à l'optimiseur.
 
 ### Trouver la meilleure flotte (optimiseur)
 

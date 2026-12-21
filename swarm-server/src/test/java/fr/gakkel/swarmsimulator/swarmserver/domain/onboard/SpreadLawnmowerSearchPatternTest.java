@@ -25,7 +25,7 @@ class SpreadLawnmowerSearchPatternTest {
     private static final SearchArea SEARCH_AREA = new SearchArea(240, 400);
     private static final LineSpacing PAIRS = new LineSpacing(35, 85);
     private static final Duration SILENCE = Duration.ofMinutes(5);
-    private static final DroneIdentity WEST_OF_TWO = new DroneIdentity(0, 2, MOVEMENT);
+    private static final DroneIdentity WEST_OF_TWO = TestIdentities.of(0, 2, MOVEMENT);
     private static final DroneMessage EAST_DRONE_IN_PLACE = new DroneMessage.StripCenter(1, 180);
 
     private final SpreadLawnmowerSearchPattern pattern =
@@ -83,7 +83,7 @@ class SpreadLawnmowerSearchPatternTest {
 
     @Test
     void swim_aloneInTheFleet_followsTheSameLinesAsTheLawnmower() {
-        DroneIdentity alone = new DroneIdentity(0, 1, MOVEMENT);
+        DroneIdentity alone = TestIdentities.of(0, 1, MOVEMENT);
 
         List<Vector3D> spread = swim(pattern, alone, at(42.5, 0), 2500, second -> List.of());
         List<Vector3D> lawnmower = swim(new LawnmowerSearchPattern(PAIRS), alone, at(42.5, 0),

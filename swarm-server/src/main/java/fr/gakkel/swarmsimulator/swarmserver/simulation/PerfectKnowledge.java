@@ -1,7 +1,6 @@
 package fr.gakkel.swarmsimulator.swarmserver.simulation;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.Agent;
-import fr.gakkel.swarmsimulator.swarmserver.domain.Motion;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Obstacle;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Predator;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
@@ -9,6 +8,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.World;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneIdentity;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneKnowledge;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneMessage;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.KnownDrone;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -35,14 +35,20 @@ final class PerfectKnowledge {
     static List<DroneKnowledge> ofEach(List<Agent> drones, World world,
                                        Function<Agent, DroneIdentity> identities,
                                        double clockSeconds, List<DroneMessage> messagesSent) {
-        Motion[] motions = drones.stream().map(Agent::motion).toArray(Motion[]::new);
+        // Each drone is known with its place in the fleet, as its position messages say it.
+        DroneIdentity[] identityOf = drones.stream().map(identities).toArray(DroneIdentity[]::new);
+        KnownDrone[] known = new KnownDrone[drones.size()];
+        for (int index = 0; index < drones.size(); index++) {
+            known[index] = new KnownDrone(identityOf[index].launchIndex(),
+                    drones.get(index).motion());
+        }
         List<Obstacle> obstacles = List.copyOf(world.obstacles());
         Optional<Vector3D> threatPosition =
                 Optional.ofNullable(world.predator()).map(Predator::position);
         List<DroneKnowledge> knowledge = new ArrayList<>(drones.size());
         for (int index = 0; index < drones.size(); index++) {
-            DroneIdentity identity = identities.apply(drones.get(index));
-            knowledge.add(new DroneKnowledge(identity, motions[index], allBut(index, motions),
+            DroneIdentity identity = identityOf[index];
+            knowledge.add(new DroneKnowledge(identity, known[index].motion(), allBut(index, known),
                     world.searchArea(), world.height(), obstacles, threatPosition, clockSeconds,
                     heardBy(identity, messagesSent)));
         }
@@ -61,10 +67,10 @@ final class PerfectKnowledge {
 
     // An array, then one immutable list that DroneKnowledge keeps as it is: this runs for each
     // drone at each step.
-    private static List<Motion> allBut(int index, Motion[] motions) {
-        Motion[] others = new Motion[motions.length - 1];
-        System.arraycopy(motions, 0, others, 0, index);
-        System.arraycopy(motions, index + 1, others, index, others.length - index);
+    private static List<KnownDrone> allBut(int index, KnownDrone[] known) {
+        KnownDrone[] others = new KnownDrone[known.length - 1];
+        System.arraycopy(known, 0, others, 0, index);
+        System.arraycopy(known, index + 1, others, index, others.length - index);
         return List.of(others);
     }
 }

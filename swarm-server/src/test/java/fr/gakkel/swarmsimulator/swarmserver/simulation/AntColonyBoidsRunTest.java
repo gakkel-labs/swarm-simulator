@@ -45,7 +45,9 @@ class AntColonyBoidsRunTest {
     void runToEnd_noLoss_coversMostOfTheSearchArea() {
         SimulationResult result = run(LossRiskLevel.NONE, 42L);
 
-        assertThat(result.coveragePercent()).isGreaterThan(90);
+        // 89.4 % since #245: Boids keeps the two drones together within the modem range, so
+        // they sweep the same seabed more often (ADR-0023).
+        assertThat(result.coveragePercent()).isGreaterThan(85);
     }
 
     @Test

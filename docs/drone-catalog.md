@@ -160,7 +160,7 @@ zero speed, a probability between 0 and 1, a nadir smaller than the sonar range.
 | `searchSensor.falseContactsPerSquareKilometer` | False contacts per km² of seabed swept |
 | `navigationSensors.altimeterMaxRangeMeters` | Largest distance to the seabed the altimeter measures |
 | `navigationSensors.forwardSonar` | Obstacle avoidance cone: range and width |
-| `acousticModem` | Range, time between two position messages, share of messages lost |
+| `acousticModem` | Range, time between two position messages, share of messages lost. Boids hears the drones within the range (#245) |
 
 ### Forward imaging sonar
 

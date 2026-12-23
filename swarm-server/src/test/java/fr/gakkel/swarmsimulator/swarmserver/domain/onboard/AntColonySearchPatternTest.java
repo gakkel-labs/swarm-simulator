@@ -29,7 +29,7 @@ class AntColonySearchPatternTest {
 
     private static AntColonySearchPattern pattern(long seed) {
         return new AntColonySearchPattern(CELL_METERS, BAND, MINIMUM_LEG_METERS,
-                Optional.empty(), new Random(seed));
+                Optional.empty(), new PerDroneRandom(seed));
     }
 
     /**
@@ -164,7 +164,8 @@ class AntColonySearchPatternTest {
     @Test
     void hear_withAHalfLife_markFadesByHalf() {
         AntColonySearchPattern antColony = new AntColonySearchPattern(CELL_METERS, BAND,
-                MINIMUM_LEG_METERS, Optional.of(Duration.ofHours(6)), new Random(1));
+                MINIMUM_LEG_METERS, Optional.of(Duration.ofHours(6)),
+                new PerDroneRandom(1));
 
         antColony.steer(knowledge(at(100, 100), 0, List.of(
                 leg(0, 600, 0, 600, 1000), leg(1, 600, 1000, 640, 1000))));
@@ -274,7 +275,7 @@ class AntColonySearchPatternTest {
     @Test
     void steer_searchAreaShorterThanALeg_stillGoesSomewhere() {
         AntColonySearchPattern antColony = new AntColonySearchPattern(CELL_METERS, BAND, 300,
-                Optional.empty(), new Random(1));
+                Optional.empty(), new PerDroneRandom(1));
         SearchArea small = new SearchArea(250, 250);
         Vector3D middle = at(125, 125);
         DroneKnowledge atTheMiddle = new DroneKnowledge(FIRST_OF_TWO, new Motion(middle, NORTH),
@@ -283,6 +284,26 @@ class AntColonySearchPatternTest {
         Vector3D wish = antColony.steer(atTheMiddle).add(NORTH);
 
         assertThat(wish.magnitude()).isGreaterThan(1);
+    }
+
+    @Test
+    void steer_anotherDroneSteeredBefore_givesTheSameForces() {
+        AntColonySearchPattern alone = pattern(7);
+        AntColonySearchPattern withTheOther = pattern(7);
+        List<Vector3D> forcesAlone = new ArrayList<>();
+        List<Vector3D> forcesWithTheOther = new ArrayList<>();
+
+        for (int minute = 0; minute < 30; minute++) {
+            DroneKnowledge own = knowledge(at(100 + 20 * minute, 500), 60 * minute, List.of());
+            withTheOther.steer(new DroneKnowledge(TestIdentities.of(1, 2, MOVEMENT),
+                    own.estimatedMotion(), List.of(), SEARCH_AREA, 100, List.of(),
+                    Optional.empty(), own.clockSeconds(), List.of()));
+            forcesAlone.add(alone.steer(own));
+            forcesWithTheOther.add(withTheOther.steer(own));
+        }
+
+        // The other drone may be lost or not: this one draws the same numbers (#223).
+        assertThat(forcesWithTheOther).isEqualTo(forcesAlone);
     }
 
     @Test

@@ -11,7 +11,6 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import java.util.List;
 import java.util.Optional;
-import java.util.Random;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
@@ -47,7 +46,7 @@ class BoidsSearchPatternTest {
     }
 
     private static Vector3D steer(BoidsConfig config, DroneKnowledge knowledge) {
-        return new BoidsSearchPattern(config, new Random(7L)).steer(knowledge);
+        return new BoidsSearchPattern(config, new PerDroneRandom(7L)).steer(knowledge);
     }
 
     /** Only the rules a test asks for: every other weight is 0. */
@@ -149,10 +148,27 @@ class BoidsSearchPatternTest {
     }
 
     @Test
-    void steer_wander_comesFromTheGivenRandomGenerator() {
+    void steer_wander_comesFromTheRandomGeneratorOfTheDrone() {
         BoidsConfig wanderOnly = noForce().wanderWeight(1).build();
-        Vector3D expected = new BoidsRules(wanderOnly, new Random(7L)).wander();
+        Vector3D expected = BoidsRules.wander(new PerDroneRandom(7L).of(SIDE_SCAN.launchIndex()));
 
         assertThat(steer(wanderOnly, knowing(List.of()))).isEqualTo(expected);
+    }
+
+    @Test
+    void steer_anotherDroneSteeredBefore_givesTheSameForce() {
+        BoidsConfig wanderOnly = noForce().wanderWeight(1).build();
+        DroneIdentity otherIdentity = new DroneIdentity(OTHER_SIDE_SCAN, SIDE_SCAN.movement(),
+                SIDE_SCAN.modemRangeMeters(), SIDE_SCAN.swathWidthsMeters());
+        DroneKnowledge ofTheOther = new DroneKnowledge(otherIdentity, IN_THE_MIDDLE, List.of(),
+                new SearchArea(3000, 50), 100, List.of(), Optional.empty(), 0, List.of());
+        BoidsSearchPattern pattern =
+                new BoidsSearchPattern(wanderOnly, new PerDroneRandom(7L));
+
+        pattern.steer(ofTheOther);
+
+        // The other drone may be lost or not: this one draws the same numbers (#223).
+        assertThat(pattern.steer(knowing(List.of())))
+                .isEqualTo(steer(wanderOnly, knowing(List.of())));
     }
 }

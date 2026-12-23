@@ -39,6 +39,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneKnowledge;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneMessage;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.LawnmowerSearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.OnboardSoftware;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.PerDroneRandom;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.PlannedAscent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.SearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.SensorMeasure;
@@ -245,7 +246,8 @@ public final class Simulation {
             operations = new FreeFlightOperations();
         }
         LossRiskLevel lossRisk = mission.lossRisk();
-        Random searchPatternRandom = new Random(masterSeed ^ SEARCH_PATTERN_SEED_SALT);
+        PerDroneRandom searchPatternRandom =
+                new PerDroneRandom(masterSeed ^ SEARCH_PATTERN_SEED_SALT);
         // A factory: the configuration only names the pattern and its settings, and each run
         // gets a new pattern object with its own memory and random generator.
         SearchPattern searchPattern = switch (fleet.searchPattern()) {
@@ -268,7 +270,8 @@ public final class Simulation {
                             antColonyBoids.markWeight(), antColonyBoids.cellMeters(),
                             antColonyBoids.seenBand(), antColonyBoids.minimumLegMeters(),
                             antColonyBoids.markHalfLife(),
-                            searchPatternRandom, new Random(masterSeed ^ MARK_HEADING_SEED_SALT));
+                            searchPatternRandom,
+                            new PerDroneRandom(masterSeed ^ MARK_HEADING_SEED_SALT));
         };
         Simulation simulation = new Simulation(world, searchPattern,
                 new Random(masterSeed ^ RESPAWN_SEED_SALT), lossRisk,

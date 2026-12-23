@@ -8,7 +8,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
-import java.util.Random;
 
 /**
  * The ant colony (#157, ADR-0020): each drone avoids the places it believes already searched.
@@ -74,7 +73,7 @@ public final class AntColonySearchPattern implements SearchPattern {
     private final SeenBand seenBand;
     private final double minimumLegMeters;
     private final OptionalDouble markHalfLifeSeconds;
-    private final Random headingRandom;
+    private final PerDroneRandom headingRandom;
     private final Map<Integer, DroneMemory> memoryByLaunchIndex = new HashMap<>();
 
     /**
@@ -82,10 +81,11 @@ public final class AntColonySearchPattern implements SearchPattern {
      * @param seenBand         what the sensor of the drones sees on each side of their track
      * @param minimumLegMeters the shortest straight leg the sensor needs, 0 for none
      * @param markHalfLife     how long a mark "searched" takes to fade by half, empty for never
-     * @param headingRandom    draws the headings: give it a generator built from the seed
+     * @param headingRandom    draws the headings: build it from the seed
      */
     public AntColonySearchPattern(double cellMeters, SeenBand seenBand, double minimumLegMeters,
-                                  Optional<Duration> markHalfLife, Random headingRandom) {
+                                  Optional<Duration> markHalfLife,
+                                  PerDroneRandom headingRandom) {
         this.cellMeters = cellMeters;
         this.seenBand = Objects.requireNonNull(seenBand, "seenBand");
         this.minimumLegMeters = minimumLegMeters;
@@ -118,7 +118,8 @@ public final class AntColonySearchPattern implements SearchPattern {
                     Math.max(LEG_TURN_RADIUSES * turnRadius, LEG_CELLS * cellMeters));
             memory.legStart = position;
             memory.legEnd = MarkedHeadings.drawLegEnd(memory.searched, memory.intended, seenBand,
-                    position, legMeters, knowledge.searchArea(), now, headingRandom);
+                    position, legMeters, knowledge.searchArea(), now,
+                    headingRandom.of(knowledge.identity().launchIndex()));
             memory.legDeadlineSeconds = now + LEG_TIME_MARGIN * legMeters
                     / knowledge.identity().movement().cruiseSpeedMetersPerSecond();
             memory.messageToSend = new DroneMessage.Leg(knowledge.identity().launchIndex(),

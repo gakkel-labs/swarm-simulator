@@ -22,6 +22,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.BoidsSearchPattern;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.PerDroneRandom;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.SearchPattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -57,7 +58,7 @@ class SimulationTest {
     }
 
     private static Simulation createSimulation(World world) {
-        return new Simulation(world, new BoidsSearchPattern(CONFIG, new Random(2L)),
+        return new Simulation(world, new BoidsSearchPattern(CONFIG, new PerDroneRandom(2L)),
                 new Random(1L));
     }
 

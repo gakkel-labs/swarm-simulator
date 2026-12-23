@@ -59,7 +59,7 @@ class SimulationLoopTest {
     @Test
     void tick_runAlreadyOver_doesNotStepAgainAndDoesNotThrow() {
         Simulation simulation = new Simulation(world, anyKnowledge -> Vector3D.ZERO,
-                new Random(1L), LossRiskLevel.NONE, new Random(3L), false,
+                new Random(1L), LossRiskLevel.NONE, new PerDroneRandom(3L)::of, false,
                 EndConditions.missionEnd(1.0));
         simulation.step(1.0);
         var liveLoop = new SimulationLoop(simulation, REFERENCE_SPEED, DIAGNOSTICS,

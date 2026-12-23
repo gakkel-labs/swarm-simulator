@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -24,18 +25,19 @@ import java.util.stream.Collectors;
  *
  * <p>The sensor of each drone has a chance to see the wreck in a step ({@link SensorDetection}),
  * and each look of a sensor gives one chance in all ({@link SensorLook}). Every positive chance
- * is drawn from the detection stream, one draw per drone: ask the drones in the sorted order of
- * the world (ADR-0010), and the same seed sees or misses the wreck at the same time.
+ * is drawn from the generator of its drone (#223): the draws of a drone never depend on the other
+ * drones, so losing one does not change what the others see.
  */
 final class SimulatedSensors {
 
-    private final Random detectionRandom;
+    private final Function<UUID, Random> detectionRandom;
     // The drones whose search sensor is looking at the wreck now, by drone id.
     private final Map<UUID, SensorLook> looks = new HashMap<>();
     // The wreck these looks are about: a new wreck placed in the live demo starts new looks.
     private Target wreck;
 
-    SimulatedSensors(Random detectionRandom) {
+    /** {@code detectionRandom} gives the generator of each drone, by its id. */
+    SimulatedSensors(Function<UUID, Random> detectionRandom) {
         this.detectionRandom = Objects.requireNonNull(detectionRandom, "detectionRandom");
     }
 
@@ -68,7 +70,8 @@ final class SimulatedSensors {
             looks.put(drone.id(), look.seeing(chanceNow));
         }
         double chanceToDraw = look.chanceToDrawNow(chanceNow);
-        boolean seen = chanceToDraw > 0 && detectionRandom.nextDouble() < chanceToDraw;
+        boolean seen = chanceToDraw > 0
+                && detectionRandom.apply(drone.id()).nextDouble() < chanceToDraw;
         return seen ? SensorMeasure.ECHO : SensorMeasure.NO_ECHO;
     }
 }

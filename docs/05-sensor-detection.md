@@ -62,8 +62,9 @@ lines of a search.
 ## 4. What the engine does
 
 The domain service `SensorDetection` gives the chance of the sensor at the end of each simulation
-step. The engine draws it with a random stream kept for detection, from the scenario seed: the same
-seed finds or misses the wreck at the same time (ADR-0010).
+step. The engine draws it with the detection generator of the drone, from the scenario seed: the
+same seed finds or misses the wreck at the same time (ADR-0010), and losing a drone does not change
+the draws of the others (ADR-0028).
 
 The drone only receives the result, a measure: echo or no echo. Its onboard software then decides
 to report a contact. For now every echo is a contact. The drone never gets the position of the
@@ -152,7 +153,7 @@ drones still go on searching while there is time, up to the **stop coverage**, 9
 | One chance per look | `domain/SensorLook` |
 | True heading of each drone | `simulation/DroneOperations.headingOf` |
 | Position and heading at one moment | `domain/DronePose` |
-| Draw with the detection stream | `simulation/SimulatedSensors` |
+| Draw with the detection generator of the drone | `simulation/SimulatedSensors` |
 | Measure given to the drone | `domain/onboard/SensorMeasure` |
 | Decision to report a contact | `domain/onboard/OnboardSoftware` |
 

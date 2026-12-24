@@ -136,8 +136,9 @@ Called by the dispatcher on the main thread. Freely modifies GameObjects:
 ```csharp
 private void OnWorldStateReceived(WorldState ws)
 {
-    visualizer?.Apply(ws);                      // moves the drones, the predator, the obstacles
-    targetRenderer?.Apply(ws.SearchStatus);     // shows the target and the detection
+    if (visualizer != null) visualizer.Apply(ws);                  // moves the drones, the predator, the obstacles
+    if (targetRenderer != null) targetRenderer.Apply(ws.SearchStatus); // shows the target and the detection
+    WorldStateReceived?.Invoke(ws);                                // for a scene that draws the swarm its own way
 }
 ```
 
@@ -247,3 +248,18 @@ Two related editor gotchas when verifying this:
 | **B** | Show or hide the rocks on the seabed (always hidden in the simple view) |
 
 The follow camera stays **behind and slightly above** the drone (third person), so its neighbours and the Boids behaviour stay visible. It starts on the drone closest to the swarm centre. Position and turns are smoothed (`followPositionSmoothTime`, `followVerticalSmoothTime`, `followRotationSharpness`, `followHeadingSharpness` in the Inspector) so the image does not shake when the drone changes direction. The camera never goes below the seabed.
+
+## 10. The Christmas scene
+
+`Assets/Scenes/Christmas.unity` is a holiday extra: it shows the same swarm, sent by the same server, as
+Santas in their sleighs above a city at night. `SampleScene` does not depend on it.
+
+1. Start the server without the predator (it is not drawn in this scene): set `SWARM_PREDATOR_ENABLED=false`, then start it as usual.
+2. Open `Assets/Scenes/Christmas.unity` and press Play.
+
+Keys: **F** follows a sleigh or goes back to the overview, **N** / **Shift+N** changes the sleigh, **R** resets the view,
+the right mouse button turns the view and the wheel zooms.
+
+The code is in `Assets/Christmas/`. `ChristmasSwarm` listens to the event `WorldStateReceiver.WorldStateReceived`
+and creates one `SleighTeam` per drone; the obstacles become clouds. The models come from
+`tools/models/make_santa_sleigh.py`.

@@ -32,7 +32,8 @@ class AntColonyBoidsSearchPatternTest {
 
     private static AntColonyBoidsSearchPattern pattern(double markWeight, long seed) {
         return new AntColonyBoidsSearchPattern(BOIDS, markWeight, CELL_METERS, BAND, 0,
-                Optional.empty(), new Random(seed), new Random(~seed));
+                Optional.empty(), new PerDroneRandom(seed),
+                new PerDroneRandom(~seed));
     }
 
     private static AntColonyBoidsSearchPattern pattern(long seed) {
@@ -95,7 +96,8 @@ class AntColonyBoidsSearchPatternTest {
 
             Vector3D steer = pattern(0, 3).steer(withANeighbor);
 
-            assertThat(steer).isEqualTo(new BoidsRules(BOIDS, new Random(3)).steer(withANeighbor));
+            assertThat(steer).isEqualTo(
+                    new BoidsRules(BOIDS, new PerDroneRandom(3)).steer(withANeighbor));
         }
 
         @Test
@@ -175,13 +177,33 @@ class AntColonyBoidsSearchPatternTest {
         void sensorThatNeedsLongStraightLegs_keepsItsHeadingLonger() {
             // A leg of 300 m at 1.5 m/s: 200 s on the same heading, not 60 s.
             AntColonyBoidsSearchPattern pattern = new AntColonyBoidsSearchPattern(BOIDS,
-                    MARK_WEIGHT, CELL_METERS, BAND, 300, Optional.empty(), new Random(5),
-                    new Random(6));
+                    MARK_WEIGHT, CELL_METERS, BAND, 300, Optional.empty(),
+                    new PerDroneRandom(5), new PerDroneRandom(6));
             Vector3D first = pattern.steer(knowledge(at(500, 500), 0, List.of()));
 
             Vector3D later = pattern.steer(knowledge(at(500, 650), 100, List.of()));
 
             assertThat(later).isEqualTo(first);
+        }
+
+        @Test
+        void anotherDroneSteeredBefore_givesTheSameForces() {
+            AntColonyBoidsSearchPattern alone = pattern(7);
+            AntColonyBoidsSearchPattern withTheOther = pattern(7);
+            List<Vector3D> forcesAlone = new ArrayList<>();
+            List<Vector3D> forcesWithTheOther = new ArrayList<>();
+
+            for (int minute = 0; minute < 30; minute++) {
+                DroneKnowledge own = knowledge(at(100 + 20 * minute, 500), 60 * minute, List.of());
+                withTheOther.steer(new DroneKnowledge(TestIdentities.of(1, 2, MOVEMENT),
+                        own.estimatedMotion(), List.of(), SEARCH_AREA, 100, List.of(),
+                        Optional.empty(), own.clockSeconds(), List.of()));
+                forcesAlone.add(alone.steer(own));
+                forcesWithTheOther.add(withTheOther.steer(own));
+            }
+
+            // The other drone may be lost or not: this one draws the same numbers (#223).
+            assertThat(forcesWithTheOther).isEqualTo(forcesAlone);
         }
 
         @Test
@@ -283,7 +305,7 @@ class AntColonyBoidsSearchPatternTest {
         void withAHalfLife_markFadesByHalf() {
             AntColonyBoidsSearchPattern pattern = new AntColonyBoidsSearchPattern(BOIDS,
                     MARK_WEIGHT, CELL_METERS, BAND, 0, Optional.of(Duration.ofHours(6)),
-                    new Random(1), new Random(2));
+                    new PerDroneRandom(1), new PerDroneRandom(2));
 
             pattern.steer(knowledge(at(100, 100), 0, List.of(
                     positionOfSecond(0, 600, 0), positionOfSecond(1, 600, 1000))));

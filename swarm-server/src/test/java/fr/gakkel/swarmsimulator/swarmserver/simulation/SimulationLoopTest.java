@@ -10,6 +10,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.BoidsSearchPattern;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.PerDroneRandom;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -33,7 +34,7 @@ class SimulationLoopTest {
     private SimulationLoop loop;
 
     private Simulation createSimulation() {
-        return new Simulation(world, new BoidsSearchPattern(CONFIG, new Random(2L)),
+        return new Simulation(world, new BoidsSearchPattern(CONFIG, new PerDroneRandom(2L)),
                 new Random(1L));
     }
 
@@ -58,7 +59,7 @@ class SimulationLoopTest {
     @Test
     void tick_runAlreadyOver_doesNotStepAgainAndDoesNotThrow() {
         Simulation simulation = new Simulation(world, anyKnowledge -> Vector3D.ZERO,
-                new Random(1L), LossRiskLevel.NONE, new Random(3L), false,
+                new Random(1L), LossRiskLevel.NONE, new PerDroneRandom(3L)::of, false,
                 EndConditions.missionEnd(1.0));
         simulation.step(1.0);
         var liveLoop = new SimulationLoop(simulation, REFERENCE_SPEED, DIAGNOSTICS,

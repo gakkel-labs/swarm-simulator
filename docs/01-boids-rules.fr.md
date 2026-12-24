@@ -225,8 +225,9 @@ moins de 1,5 m, il attrape le drone : le drone est retiré, puis revient 5 s plu
 **But :** un petit mouvement au hasard, pour que l'essaim n'ait pas l'air mécanique, et pour
 qu'un groupe arrêté puisse repartir.
 
-**Principe :** un vecteur unitaire au hasard, tiré d'un générateur avec graine (la même graine
-donne le même début d'exécution). Son poids `wanderWeight` vaut **0 par défaut** : la règle est
+**Principe :** un vecteur unitaire au hasard, tiré du générateur du drone, construit à partir de la
+graine (la même graine donne le même début d'exécution). Un drone perdu ne change pas les tirages
+des autres ([ADR-0028](adr/0028-one-random-generator-per-drone.fr.md)). Son poids `wanderWeight` vaut **0 par défaut** : la règle est
 éteinte tant qu'on ne le règle pas (`SWARM_BOIDS_WANDER_WEIGHT`).
 
 ---
@@ -240,7 +241,7 @@ steer = w_sep      · separation(agent, voisins)
       + w_boundary · boundaryRepulsion(agent, zoneDeRecherche, profondeurDuFond)
       + w_obstacle · obstacleAvoidance(agent, obstacles)
       + w_flee     · threatFlee(agent, prédateur)      # seulement s'il y a un prédateur
-      + w_wander   · wander()
+      + w_wander   · wander(générateur du drone)
 
 v = limiter(v + steer · dt, maxSpeed)                 # la seule limite
 p = p + v · dt
@@ -252,15 +253,16 @@ Tous les vecteurs d'un pas sont calculés **d'abord**, à partir de la même cop
 drones, et c'est seulement ensuite que les drones bougent. Aucun drone ne voit donc un voisin qui
 a déjà bougé.
 
-L'ordre compte quand même un peu : la force d'errance tire ses nombres au hasard drone après
-drone, et avec des nombres à virgule flottante, additionner les mêmes valeurs dans un autre ordre
-peut changer les derniers chiffres. C'est pour cela que le monde garde ses drones **triés par id**.
+L'ordre compte quand même un peu : avec des nombres à virgule flottante, additionner les mêmes
+valeurs dans un autre ordre peut changer les derniers chiffres. C'est pour cela que le monde garde ses drones **triés par id**.
 
 **Règles de déterminisme** (même graine, même résultat, au bit près) :
 
 - Une simulation = une graine. Tout le hasard qu'elle utilise vient de générateurs construits
   à partir de cette graine, y compris les ids des drones.
-- Un générateur aléatoire n'est jamais partagé entre deux simulations ni entre deux threads.
+- Un générateur aléatoire n'est jamais partagé entre deux simulations ni entre deux threads. Les
+  tirages d'un drone (motif de recherche, détection, risque de perte) viennent de ses propres
+  générateurs.
 - Toujours le même ordre : drones par id, pas de boucle sur une `HashMap` ou un `HashSet`, pas de
   somme en parallèle.
 - Le temps vient de l'horloge de simulation (`SimulationClock`), jamais de l'horloge de l'ordinateur.

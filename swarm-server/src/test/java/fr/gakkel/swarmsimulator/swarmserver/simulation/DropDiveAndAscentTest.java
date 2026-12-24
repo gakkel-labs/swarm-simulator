@@ -419,20 +419,18 @@ class DropDiveAndAscentTest {
     class GoldenMaster {
 
         /**
-         * Golden master of a scoring run with a wreck (#179): every event of the run with seed 42,
+         * Golden master of a scoring run with a wreck (#179): every event of the run with seed 57,
          * and every 10 s of simulated time the drones in the water (id, position, velocity), one
-         * per line. The run lasts 502 s of simulated time. The first drone's beam passes over
-         * this wreck at 260 s with a chance of about 0.51 and misses it; the third drone finds it
-         * at 502 s. The file pins the moves, the shape of the sensor and the draws of the
-         * detection stream. If a line changes, find why before updating the file. Updated in
-         * #245: Boids hears the drones up to the modem range and keeps them apart by their swath,
-         * so the drones move differently from 350 s, and the third drone finds the wreck 3 s
-         * sooner. Updated in #246: the separation grows as the neighbour gets closer, and the
-         * weights are separation 3, alignment 1.5, cohesion 1.5: the third drone still finds the
-         * wreck at 502 s.
+         * per line. The run lasts 592 s of simulated time. The beam of the third drone passes over
+         * this wreck once with a chance of about 0.24 and misses it, then finds it at 592 s. The
+         * file pins the moves, the shape of the sensor and the draws of the detection generators.
+         * If a line changes, find why before updating the file. Updated in #245 and #246 with the
+         * Boids rules. Updated in #223: each drone draws its detections from its own generator.
+         * With seed 42 the first drone then saw the wreck at its first pass, so the seed is now
+         * 57, to keep a miss before the detection.
          */
-        private static final String SEED_42_SCORING_RUN =
-                "/golden-master/seed-42-scoring-run-events.txt";
+        private static final String SEED_57_SCORING_RUN =
+                "/golden-master/seed-57-scoring-run-events.txt";
         private static final Vector3D MISSED_THEN_FOUND_WRECK = new Vector3D(940, -115, 1040);
         private static final long SNAPSHOT_EVERY_SECONDS = 10;
 
@@ -453,14 +451,14 @@ class DropDiveAndAscentTest {
         }
 
         @Test
-        void create_seed42WithAWreck_givesTheRecordedEventsAndDrones() {
+        void create_seed57WithAWreck_givesTheRecordedEventsAndDrones() {
             Simulation simulation =
-                    create(Scenario.withWreckAt(MISSED_THEN_FOUND_WRECK, 42L));
+                    create(Scenario.withWreckAt(MISSED_THEN_FOUND_WRECK, 57L));
 
             List<String> lines = eventsAndDronesEveryMinute(simulation);
 
             // A list, not a hash: a failure shows which event or drone changed.
-            assertThat(lines).containsExactlyElementsOf(readLines(SEED_42_SCORING_RUN));
+            assertThat(lines).containsExactlyElementsOf(readLines(SEED_57_SCORING_RUN));
         }
 
         private static List<String> readLines(String resource) {

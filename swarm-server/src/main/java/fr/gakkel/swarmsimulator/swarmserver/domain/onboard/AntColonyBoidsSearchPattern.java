@@ -10,7 +10,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
-import java.util.Random;
 
 /**
  * The ant colony + Boids (#159, ADR-0021): each drone flocks with the Boids rules, and the marks
@@ -80,7 +79,7 @@ public final class AntColonyBoidsSearchPattern implements SearchPattern {
     private final SeenBand seenBand;
     private final double minimumLegMeters;
     private final OptionalDouble markHalfLifeSeconds;
-    private final Random headingRandom;
+    private final PerDroneRandom headingRandom;
     private final Map<Integer, DroneMemory> memoryByLaunchIndex = new HashMap<>();
 
     /**
@@ -90,15 +89,15 @@ public final class AntColonyBoidsSearchPattern implements SearchPattern {
      * @param seenBand         what the sensor of the drones sees on each side of their track
      * @param minimumLegMeters the shortest straight leg the sensor needs, 0 for none
      * @param markHalfLife     how long a mark "searched" takes to fade by half, empty for never
-     * @param wanderRandom     drives the wander force of Boids: give it a generator built from the
-     *                         seed
-     * @param headingRandom    draws the headings of the mark force: another generator built from
-     *                         the seed
+     * @param wanderRandom     drives the wander force of Boids: build it from the seed
+     * @param headingRandom    draws the headings of the mark force: build it from the seed, with
+     *                         another salt
      */
     public AntColonyBoidsSearchPattern(BoidsConfig boids, double markWeight, double cellMeters,
                                        SeenBand seenBand, double minimumLegMeters,
-                                       Optional<Duration> markHalfLife, Random wanderRandom,
-                                       Random headingRandom) {
+                                       Optional<Duration> markHalfLife,
+                                       PerDroneRandom wanderRandom,
+                                       PerDroneRandom headingRandom) {
         this.boidsRules = new BoidsRules(boids, wanderRandom);
         this.boundaryRadiusMeters = boids.boundaryRepulsionRadius();
         this.markWeight = markWeight;
@@ -171,7 +170,8 @@ public final class AntColonyBoidsSearchPattern implements SearchPattern {
                 Math.max(LEG_TURN_RADIUSES * knowledge.identity().turnRadiusMeters(),
                         HEADING_INTERVAL_SECONDS * cruiseSpeed));
         Vector3D end = MarkedHeadings.drawLegEnd(memory.searched, memory.intended, seenBand,
-                position, legMeters, knowledge.searchArea(), now, headingRandom);
+                position, legMeters, knowledge.searchArea(), now,
+                headingRandom.of(knowledge.identity().launchIndex()));
         memory.markForce = end.subtract(position).normalize();
         memory.lastDrawPosition = position;
         memory.nextDrawSeconds = now + legMeters / cruiseSpeed;

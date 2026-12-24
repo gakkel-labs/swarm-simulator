@@ -39,6 +39,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneKnowledge;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.DroneMessage;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.LawnmowerSearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.OnboardSoftware;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.PerDroneRandom;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.PlannedAscent;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.SearchPattern;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.SensorMeasure;
@@ -94,7 +95,7 @@ public final class Simulation {
     private final OnboardSoftware onboardSoftware;
     private final Random respawnRandom;
     private final LossRiskLevel lossRisk;
-    private final Random lossRandom;
+    private final Function<UUID, Random> lossRandom;
     private final SimulatedSensors simulatedSensors;
     private final boolean respawnEatenDrones;
     private final EndConditions endConditions;
@@ -121,35 +122,37 @@ public final class Simulation {
      * drones that come back after the demo predator ate them.
      */
     public Simulation(World world, SearchPattern searchPattern, Random respawnRandom) {
-        this(world, searchPattern, respawnRandom, LossRiskLevel.NONE, new Random(0L), true,
-                EndConditions.never());
+        this(world, searchPattern, respawnRandom, LossRiskLevel.NONE, new PerDroneRandom(0L)::of,
+                true, EndConditions.never());
     }
 
     /**
      * A simulation where each drone may be lost while it dives, at the rate of {@code lossRisk}.
-     * {@code lossRandom} draws which drones are lost. {@code respawnEatenDrones} brings the drones
-     * eaten by the demo predator back (live demo only), and {@code endConditions} says when the
-     * run stops. The detection draws come from a fixed stream: use {@link #create} for a run
+     * {@code lossRandom} gives the generator of each drone, by its id, that draws when it is lost.
+     * {@code respawnEatenDrones} brings the drones eaten by the demo predator back (live demo
+     * only), and {@code endConditions} says when the run stops. The detection draws come from a
+     * fixed seed: use {@link #create} for a run
      * whose every draw comes from the seed of its scenario.
      */
     public Simulation(World world, SearchPattern searchPattern, Random respawnRandom,
-                      LossRiskLevel lossRisk, Random lossRandom, boolean respawnEatenDrones,
-                      EndConditions endConditions) {
+                      LossRiskLevel lossRisk, Function<UUID, Random> lossRandom,
+                      boolean respawnEatenDrones, EndConditions endConditions) {
         this(world, searchPattern, respawnRandom, lossRisk, lossRandom,
-                new Random(DETECTION_SEED_SALT), respawnEatenDrones, endConditions,
+                new PerDroneRandom(DETECTION_SEED_SALT)::of, respawnEatenDrones, endConditions,
                 new FreeFlightOperations(), EvaluationPlan.DEFAULT_SAFE_DISTANCE_METERS);
     }
 
     /**
-     * The same, with {@code detectionRandom} drawing whether a sensor detects the wreck when it
+     * The same, with {@code detectionRandom} giving the generator of each drone, by its id, that
+     * draws whether its sensor detects the wreck when it
      * has a chance below 1 (#179), {@code operations} saying how the drones enter, move and
      * leave the water, and {@code safeDistanceMeters} under which two drones are a
      * near-collision (#195).
      */
     Simulation(World world, SearchPattern searchPattern, Random respawnRandom,
-               LossRiskLevel lossRisk, Random lossRandom, Random detectionRandom,
-               boolean respawnEatenDrones, EndConditions endConditions,
-               DroneOperations operations, double safeDistanceMeters) {
+               LossRiskLevel lossRisk, Function<UUID, Random> lossRandom,
+               Function<UUID, Random> detectionRandom, boolean respawnEatenDrones,
+               EndConditions endConditions, DroneOperations operations, double safeDistanceMeters) {
         this.operations = Objects.requireNonNull(operations, "operations");
         this.world = Objects.requireNonNull(world, "world");
         this.onboardSoftware = new OnboardSoftware(searchPattern, new PlannedAscent());
@@ -245,7 +248,8 @@ public final class Simulation {
             operations = new FreeFlightOperations();
         }
         LossRiskLevel lossRisk = mission.lossRisk();
-        Random searchPatternRandom = new Random(masterSeed ^ SEARCH_PATTERN_SEED_SALT);
+        PerDroneRandom searchPatternRandom =
+                new PerDroneRandom(masterSeed ^ SEARCH_PATTERN_SEED_SALT);
         // A factory: the configuration only names the pattern and its settings, and each run
         // gets a new pattern object with its own memory and random generator.
         SearchPattern searchPattern = switch (fleet.searchPattern()) {
@@ -268,12 +272,13 @@ public final class Simulation {
                             antColonyBoids.markWeight(), antColonyBoids.cellMeters(),
                             antColonyBoids.seenBand(), antColonyBoids.minimumLegMeters(),
                             antColonyBoids.markHalfLife(),
-                            searchPatternRandom, new Random(masterSeed ^ MARK_HEADING_SEED_SALT));
+                            searchPatternRandom,
+                            new PerDroneRandom(masterSeed ^ MARK_HEADING_SEED_SALT));
         };
         Simulation simulation = new Simulation(world, searchPattern,
                 new Random(masterSeed ^ RESPAWN_SEED_SALT), lossRisk,
-                new Random(masterSeed ^ LOSS_RISK_SEED_SALT),
-                new Random(masterSeed ^ DETECTION_SEED_SALT), demo.respawnEatenDrones(),
+                new PerDroneRandom(masterSeed ^ LOSS_RISK_SEED_SALT)::of,
+                new PerDroneRandom(masterSeed ^ DETECTION_SEED_SALT)::of, demo.respawnEatenDrones(),
                 endConditions, operations, safeDistanceMeters);
         forcedLosses.losses().stream()
                 .sorted(Comparator.comparingDouble(ForcedLoss::atSeconds))
@@ -478,15 +483,16 @@ public final class Simulation {
         return steers;
     }
 
-    // One draw per drone, in the sorted order of the world, so the same seed loses the same
-    // drones. With no risk there is no draw at all: the run is the same as before #130.
+    // One draw per drone, from its own generator: a drone already lost does not change when the
+    // others are lost (#223). With no risk there is no draw at all: the run is the same
+    // as before #130.
     private void loseDronesAtRisk(double stepSeconds, List<SimulationEvent> events) {
         if (lossRisk == LossRiskLevel.NONE) {
             return;
         }
         double lossProbability = lossRisk.lossProbabilityDuring(stepSeconds);
         for (Agent agent : List.copyOf(world.agents())) {
-            if (lossRandom.nextDouble() < lossProbability) {
+            if (lossRandom.apply(agent.id()).nextDouble() < lossProbability) {
                 world.removeAgent(agent);
                 operations.droneLost(agent, clock.elapsedSeconds());
                 lostDroneIds.add(agent.id());

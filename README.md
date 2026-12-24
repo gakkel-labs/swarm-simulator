@@ -243,6 +243,8 @@ message catalogue).
 - [ADR-0027](docs/adr/0027-fleet-resilience-with-forced-losses.md) — **Measure fleet resilience
   with forced losses**: drones lost on purpose, compared with the twin run without loss
   (proposed).
+- [ADR-0028](docs/adr/0028-one-random-generator-per-drone.md) — **Give each drone its own random
+  generators**: losing a drone does not change the draws of the others (proposed).
 
 ### Configuration
 

@@ -16,12 +16,12 @@ public final class BoidsRules {
     private static final double OBSTACLE_FALLOFF = 5.0;
 
     private final BoidsConfig config;
-    private final Random rng;
+    private final PerDroneRandom wanderRandom;
 
-    /** {@code rng} drives the wander force: give it a generator built from the simulation's seed. */
-    public BoidsRules(BoidsConfig config, Random rng) {
+    /** {@code wanderRandom} drives the wander force: build it from the simulation's seed. */
+    public BoidsRules(BoidsConfig config, PerDroneRandom wanderRandom) {
         this.config = Objects.requireNonNull(config, "config");
-        this.rng    = Objects.requireNonNull(rng, "rng");
+        this.wanderRandom = Objects.requireNonNull(wanderRandom, "wanderRandom");
     }
 
     /**
@@ -119,10 +119,11 @@ public final class BoidsRules {
         return total;
     }
 
-    public Vector3D wander() {
-        double dx = rng.nextDouble(-1, 1);
-        double dy = rng.nextDouble(-1, 1);
-        double dz = rng.nextDouble(-1, 1);
+    /** A push in a random direction, drawn from the generator of the drone. */
+    static Vector3D wander(Random ownRandom) {
+        double dx = ownRandom.nextDouble(-1, 1);
+        double dy = ownRandom.nextDouble(-1, 1);
+        double dz = ownRandom.nextDouble(-1, 1);
         // normalize() returns ZERO if all components are 0 (probability ≈ 0) — silent no-op is acceptable
         return new Vector3D(dx, dy, dz).normalize();
     }
@@ -168,7 +169,8 @@ public final class BoidsRules {
             result = result.add(threatFlee(position, knowledge.threatPosition().get())
                     .scale(config.threatFleeWeight()));
         }
-        result = result.add(wander().scale(config.wanderWeight()));
+        result = result.add(wander(wanderRandom.of(identity.launchIndex()))
+                .scale(config.wanderWeight()));
         return result;
     }
 

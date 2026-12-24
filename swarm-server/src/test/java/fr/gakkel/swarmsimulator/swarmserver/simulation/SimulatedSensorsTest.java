@@ -8,9 +8,12 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.SimulationClock;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Target;
 import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.PerDroneRandom;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.SensorMeasure;
 import java.util.List;
 import java.util.Random;
+import java.util.UUID;
+import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 
 /** A hovering drone that faces East and does not move: full chance (0.9) up to 60 m ahead. */
@@ -27,9 +30,9 @@ class SimulatedSensorsTest {
         return new Target(new Vector3D(east, -115, 500), new SimulationClock());
     }
 
-    /** A random generator that gives these values, then fails the test. */
-    private static Random drawing(double... values) {
-        return new Random() {
+    /** For any drone, a random generator that gives these values, then fails the test. */
+    private static Function<UUID, Random> drawing(double... values) {
+        Random random = new Random() {
             private int next;
 
             @Override
@@ -40,11 +43,17 @@ class SimulatedSensorsTest {
                 return values[next++];
             }
         };
+        return anyDroneId -> random;
     }
 
     private SensorMeasure measure(SimulatedSensors sensors, Target wreck) {
         sensors.startStep(wreck, List.of(drone));
-        return sensors.measure(drone, drone.position(), new DronePose(drone.position(), EAST));
+        return measure(sensors, drone);
+    }
+
+    private static SensorMeasure measure(SimulatedSensors sensors, Agent measuring) {
+        return sensors.measure(measuring, measuring.position(),
+                new DronePose(measuring.position(), EAST));
     }
 
     @Test
@@ -77,6 +86,24 @@ class SimulatedSensorsTest {
 
         assertThat(measure(sensors, wreckAt(530))).isEqualTo(SensorMeasure.NO_ECHO);
         assertThat(measure(sensors, wreckAt(530))).isEqualTo(SensorMeasure.ECHO);
+    }
+
+    @Test
+    void measure_anotherDroneMeasuresBefore_givesTheSameMeasure() {
+        Agent other = TestDrones.droneAt(TestDrones.scoringHoveringDrone(),
+                new Vector3D(500, -100, 500));
+        Target wreck = wreckAt(530);
+
+        // Many seeds: with one shared generator, the draw of the other drone would change some.
+        for (long seed = 0; seed < 100; seed++) {
+            SimulatedSensors alone = new SimulatedSensors(new PerDroneRandom(seed)::of);
+            SimulatedSensors withTheOther = new SimulatedSensors(new PerDroneRandom(seed)::of);
+            withTheOther.startStep(wreck, List.of(other, drone));
+            measure(withTheOther, other);
+
+            assertThat(measure(withTheOther, drone)).as("seed %d", seed)
+                    .isEqualTo(measure(alone, wreck));
+        }
     }
 
     @Test

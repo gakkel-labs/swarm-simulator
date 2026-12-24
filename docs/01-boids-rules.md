@@ -223,8 +223,9 @@ away from the predator.
 **Goal:** a little random movement, so the swarm does not look mechanical, and so a group that
 has stopped can move again.
 
-**Principle:** a random unit vector, drawn from a seeded random generator (the same seed gives
-the same run start). Its weight `wanderWeight` is **0 by default**: the rule is off until it is
+**Principle:** a random unit vector, drawn from the generator of the drone, built from the seed
+(the same seed gives the same run start). A lost drone does not change the draws of the others
+([ADR-0028](adr/0028-one-random-generator-per-drone.md)). Its weight `wanderWeight` is **0 by default**: the rule is off until it is
 set (`SWARM_BOIDS_WANDER_WEIGHT`).
 
 ---
@@ -238,7 +239,7 @@ steer = w_sep      · separation(agent, neighbours)
       + w_boundary · boundaryRepulsion(agent, searchArea, seabedDepth)
       + w_obstacle · obstacleAvoidance(agent, obstacles)
       + w_flee     · threatFlee(agent, predator)      # only if there is a predator
-      + w_wander   · wander()
+      + w_wander   · wander(generator of the drone)
 
 v = clamp(v + steer · dt, maxSpeed)                     # the only limit
 p = p + v · dt
@@ -249,15 +250,15 @@ if p is past a wall: set the velocity towards that wall to 0, then clamp p insid
 All the steering vectors of a step are computed **first**, from the same copy of the drone
 list, and only then are the drones moved. So no drone sees a neighbour that has already moved.
 
-The order still matters a little: the wander force draws its random numbers drone after drone,
-and with floating-point numbers, adding the same values in another order can change the last
-digits. This is why the world keeps its drones **sorted by id**.
+The order still matters a little: with floating-point numbers, adding the same values in another
+order can change the last digits. This is why the world keeps its drones **sorted by id**.
 
 **Determinism rules** (same seed, same result, bit for bit):
 
 - One simulation = one seed. Everything random in it comes from generators built from that seed,
   including the drone ids.
-- A random generator is never shared between two simulations or two threads.
+- A random generator is never shared between two simulations or two threads. The draws of a drone
+  (search pattern, detection, loss risk) come from its own generators.
 - Same order every time: drones by id, no loop over a `HashMap` or `HashSet`, no parallel sums.
 - Time comes from the simulation clock (`SimulationClock`), never from the computer's clock.
 - `StrictMath`, not `Math`, for `exp`, `sin`, `atan2` and the other non-exact functions: `Math`

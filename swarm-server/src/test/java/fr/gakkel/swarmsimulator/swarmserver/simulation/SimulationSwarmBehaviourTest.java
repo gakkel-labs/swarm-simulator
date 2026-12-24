@@ -14,12 +14,14 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.SearchPatternSettings;
 import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.PerDroneRandom;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.util.Optional;
 import java.util.Random;
 import java.util.UUID;
+import java.util.function.Function;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -45,7 +47,8 @@ class SimulationSwarmBehaviourTest {
     }
 
     // Two drones 5 m apart that never move, in a run that ends: a near-collision at once.
-    private static Simulation twoStillDronesClose(LossRiskLevel lossRisk, Random lossRandom) {
+    private static Simulation twoStillDronesClose(LossRiskLevel lossRisk,
+                                                  Function<UUID, Random> lossRandom) {
         World world = new World(new SearchArea(200, 200), 100);
         world.addAgent(new Agent(new UUID(0, 1), TestDrones.DEMO_DETECTION_DRONE,
                 new Vector3D(100, -50, 100), Vector3D.ZERO));
@@ -65,7 +68,8 @@ class SimulationSwarmBehaviourTest {
     @Test
     void swarmBehaviour_twoDronesClose_countsANearCollision() {
         // Arrange
-        Simulation simulation = twoStillDronesClose(LossRiskLevel.NONE, new Random(1L));
+        Simulation simulation = twoStillDronesClose(LossRiskLevel.NONE,
+                new PerDroneRandom(1L)::of);
 
         // Act
         runFor(simulation, 10);
@@ -83,7 +87,8 @@ class SimulationSwarmBehaviourTest {
                 return 0.0;
             }
         };
-        Simulation simulation = twoStillDronesClose(LossRiskLevel.EXTREME, alwaysLost);
+        Simulation simulation = twoStillDronesClose(LossRiskLevel.EXTREME,
+                anyDroneId -> alwaysLost);
 
         // Act
         runFor(simulation, 10);

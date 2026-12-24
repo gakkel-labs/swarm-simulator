@@ -18,6 +18,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.Target;
 import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.PerDroneRandom;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -199,7 +200,7 @@ class SimulationCoverageTest {
                                                double limitTimeSeconds, CoverageGoals goals,
                                                Optional<Vector3D> wreck) {
             Simulation simulation = new Simulation(world, anyKnowledge -> Vector3D.ZERO,
-                    new Random(1L), LossRiskLevel.NONE, new Random(3L), false,
+                    new Random(1L), LossRiskLevel.NONE, new PerDroneRandom(3L)::of, false,
                     EndConditions.missionEnd(limitTimeSeconds, goals));
             world.addAgent(new Agent(UUID.randomUUID(), TestDrones.DEMO_DETECTION_DRONE,
                     dronePosition, new Vector3D(5, 0, 0)));

@@ -249,6 +249,9 @@ threads, catalogue des messages).
 - [ADR-0027](docs/adr/0027-fleet-resilience-with-forced-losses.fr.md) : **Mesurer la résilience
   d'une flotte avec des pertes forcées** : des drones perdus exprès, comparés au run jumeau sans
   perte (proposée).
+- [ADR-0028](docs/adr/0028-one-random-generator-per-drone.fr.md) : **Donner à chaque drone ses
+  propres générateurs aléatoires** : perdre un drone ne change pas les tirages des autres
+  (proposée).
 
 ### Configuration
 

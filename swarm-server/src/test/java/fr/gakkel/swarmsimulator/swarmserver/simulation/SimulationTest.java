@@ -22,6 +22,7 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import fr.gakkel.swarmsimulator.swarmserver.domain.World;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.BoidsSearchPattern;
+import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.PerDroneRandom;
 import fr.gakkel.swarmsimulator.swarmserver.domain.onboard.SearchPattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -35,6 +36,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Random;
 import java.util.UUID;
+import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -57,7 +59,7 @@ class SimulationTest {
     }
 
     private static Simulation createSimulation(World world) {
-        return new Simulation(world, new BoidsSearchPattern(CONFIG, new Random(2L)),
+        return new Simulation(world, new BoidsSearchPattern(CONFIG, new PerDroneRandom(2L)),
                 new Random(1L));
     }
 
@@ -446,6 +448,23 @@ class SimulationTest {
         }
 
         @Test
+        void oneDroneLess_losesTheOthersAtTheSameTime() {
+            Simulation whole = createWithLossRisk(LossRiskLevel.HIGH, 50, 7L);
+            Simulation oneLess = createWithLossRisk(LossRiskLevel.HIGH, 50, 7L);
+            Agent missing = oneLess.world().agents().iterator().next();
+            oneLess.world().removeAgent(missing);
+
+            runHours(whole, TEN_DAYS_OF_HOURS);
+            runHours(oneLess, TEN_DAYS_OF_HOURS);
+
+            List<UUID> othersLost = whole.lostDroneIds().stream()
+                    .filter(droneId -> !droneId.equals(missing.id()))
+                    .toList();
+            assertFalse(othersLost.isEmpty());
+            assertEquals(othersLost, oneLess.lostDroneIds());
+        }
+
+        @Test
         void lostDrone_neverComesBackEvenWithTheDemoPredator() {
             FleetConfiguration fleet = FleetConfiguration.ofOneModel(DEMO_DRONE, 10,
                     new SearchPatternSettings.Boids(CONFIG));
@@ -465,7 +484,7 @@ class SimulationTest {
             World world = new World(100, 100, 50);
             SearchPattern standStill = anyKnowledge -> Vector3D.ZERO;
             Simulation simulation = new Simulation(world, standStill, new Random(1L),
-                    LossRiskLevel.EXTREME, new Random(3L), true, EndConditions.never());
+                    LossRiskLevel.EXTREME, new PerDroneRandom(3L)::of, true, EndConditions.never());
             Vector3D targetPosition = new Vector3D(50, -50, 25);
             Target target = new Target(targetPosition, simulation.clock());
             world.setTarget(target);
@@ -640,21 +659,22 @@ class SimulationTest {
             private static final DroneSpecification SCORING_DRONE =
                     TestDrones.scoringDetectionDrone();
 
-            /** A detection stream that always draws {@code value}. */
-            private static Random drawingAlways(double value) {
-                return new Random() {
+            /** For any drone, a detection generator that always draws {@code value}. */
+            private static Function<UUID, Random> drawingAlways(double value) {
+                Random random = new Random() {
                     @Override
                     public double nextDouble() {
                         return value;
                     }
                 };
+                return anyDroneId -> random;
             }
 
             private Target runOnePassWithDraw(double drawnValue) {
                 Simulation withDraw = new Simulation(world, STAND_STILL, new Random(1L),
-                        LossRiskLevel.NONE, new Random(0L), drawingAlways(drawnValue), true,
-                        EndConditions.never(), new FreeFlightOperations(),
-                        EvaluationPlan.DEFAULT_SAFE_DISTANCE_METERS);
+                        LossRiskLevel.NONE, new PerDroneRandom(0L)::of,
+                        drawingAlways(drawnValue), true, EndConditions.never(),
+                        new FreeFlightOperations(), EvaluationPlan.DEFAULT_SAFE_DISTANCE_METERS);
                 Target target = new Target(TARGET_POSITION, withDraw.clock());
                 world.setTarget(target);
                 Vector3D east = new Vector3D(SCORING_DRONE.cruiseSpeedMetersPerSecond(), 0, 0);
@@ -688,9 +708,9 @@ class SimulationTest {
                     }
                 };
                 Simulation withCount = new Simulation(world, STAND_STILL, new Random(1L),
-                        LossRiskLevel.NONE, new Random(0L), countingMisses, true,
-                        EndConditions.never(), new FreeFlightOperations(),
-                        EvaluationPlan.DEFAULT_SAFE_DISTANCE_METERS);
+                        LossRiskLevel.NONE, new PerDroneRandom(0L)::of,
+                        anyDroneId -> countingMisses, true, EndConditions.never(),
+                        new FreeFlightOperations(), EvaluationPlan.DEFAULT_SAFE_DISTANCE_METERS);
                 world.setTarget(new Target(TARGET_POSITION, withCount.clock()));
                 double speed = SCORING_DRONE.cruiseSpeedMetersPerSecond();
                 Agent drone = new Agent(UUID.randomUUID(), SCORING_DRONE,
@@ -718,9 +738,9 @@ class SimulationTest {
                     }
                 };
                 Simulation withCount = new Simulation(world, STAND_STILL, new Random(1L),
-                        LossRiskLevel.NONE, new Random(0L), countingMisses, true,
-                        EndConditions.never(), new FreeFlightOperations(),
-                        EvaluationPlan.DEFAULT_SAFE_DISTANCE_METERS);
+                        LossRiskLevel.NONE, new PerDroneRandom(0L)::of,
+                        anyDroneId -> countingMisses, true, EndConditions.never(),
+                        new FreeFlightOperations(), EvaluationPlan.DEFAULT_SAFE_DISTANCE_METERS);
                 Target target = new Target(TARGET_POSITION, withCount.clock());
                 world.setTarget(target);
                 DroneSpecification hoveringDrone = TestDrones.scoringHoveringDrone();
@@ -740,9 +760,9 @@ class SimulationTest {
                 // A drone always points somewhere: a 4-thruster drone that stands still, facing
                 // East, sees the wreck 30 m ahead in its fan.
                 Simulation withHit = new Simulation(world, STAND_STILL, new Random(1L),
-                        LossRiskLevel.NONE, new Random(0L), drawingAlways(0.0), true,
-                        EndConditions.never(), new FreeFlightOperations(),
-                        EvaluationPlan.DEFAULT_SAFE_DISTANCE_METERS);
+                        LossRiskLevel.NONE, new PerDroneRandom(0L)::of,
+                        drawingAlways(0.0), true, EndConditions.never(),
+                        new FreeFlightOperations(), EvaluationPlan.DEFAULT_SAFE_DISTANCE_METERS);
                 Target target = new Target(TARGET_POSITION, withHit.clock());
                 world.setTarget(target);
                 world.addAgent(new Agent(UUID.randomUUID(), TestDrones.scoringHoveringDrone(),
@@ -765,9 +785,9 @@ class SimulationTest {
                     }
                 };
                 Simulation withCount = new Simulation(world, STAND_STILL, new Random(1L),
-                        LossRiskLevel.NONE, new Random(0L), countingMisses, true,
-                        EndConditions.never(), new FreeFlightOperations(),
-                        EvaluationPlan.DEFAULT_SAFE_DISTANCE_METERS);
+                        LossRiskLevel.NONE, new PerDroneRandom(0L)::of,
+                        anyDroneId -> countingMisses, true, EndConditions.never(),
+                        new FreeFlightOperations(), EvaluationPlan.DEFAULT_SAFE_DISTANCE_METERS);
                 world.setTarget(new Target(TARGET_POSITION, withCount.clock()));
                 world.addAgent(new Agent(UUID.randomUUID(), TestDrones.scoringHoveringDrone(),
                         TARGET_POSITION.add(new Vector3D(-30, 0, 0)), new Vector3D(0.5, 0, 0)));
@@ -862,8 +882,8 @@ class SimulationTest {
         }
 
         private Simulation createSimulation(EndConditions endConditions, LossRiskLevel lossRisk) {
-            return new Simulation(world, STAND_STILL, new Random(1L), lossRisk, new Random(3L),
-                    true, endConditions);
+            return new Simulation(world, STAND_STILL, new Random(1L), lossRisk,
+                    new PerDroneRandom(3L)::of, true, endConditions);
         }
 
         private void placeTargetBesideTheNextMoveOf(Simulation simulation, Agent drone) {
@@ -1070,7 +1090,7 @@ class SimulationTest {
             Agent drone = TestDrones.droneAt(new Vector3D(10.5, -50, 25)); // in the eat radius
             world.addAgent(drone);
             Simulation simulation = new Simulation(world, anyKnowledge -> Vector3D.ZERO,
-                    new Random(1L), LossRiskLevel.NONE, new Random(3L), false,
+                    new Random(1L), LossRiskLevel.NONE, new PerDroneRandom(3L)::of, false,
                     EndConditions.never());
 
             simulation.step(STEP_SECONDS);

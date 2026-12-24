@@ -19,6 +19,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -58,6 +62,33 @@ class SettingsTest {
         assertEquals(42L, s.seed());
         assertEquals(BoidsConfig.builder().build(), s.boids());
         assertEquals(DiagnosticsConfig.builder().build(), s.diagnostics());
+    }
+
+    @Test
+    void shippedPropertiesFile_givesTheBoidsWeightsOfTheLiveDemo() throws IOException {
+        // The other tests build their own properties: this one reads the file inside the jar.
+        Properties shippedProperties = new Properties();
+        shippedProperties.load(new StringReader(shippedPropertiesFile()));
+
+        Settings settings = load(Map.of(), shippedProperties);
+
+        BoidsConfig expectedWeights = BoidsConfig.builder()
+                .separationWeight(2.5).alignmentWeight(1.5).cohesionWeight(1.0).build();
+        assertEquals(expectedWeights, settings.boids());
+    }
+
+    @Test
+    void shippedPropertiesFile_hasNoCommentAfterAValue() throws IOException {
+        // Also the keys that are commented out: they must work once uncommented.
+        assertThat(shippedPropertiesFile().lines())
+                .noneMatch(line -> line.matches("(# *)?swarm\\.[\\w.-]+=.*#.*"));
+    }
+
+    private static String shippedPropertiesFile() throws IOException {
+        try (InputStream input =
+                     Settings.class.getClassLoader().getResourceAsStream("application.properties")) {
+            return new String(input.readAllBytes(), StandardCharsets.UTF_8);
+        }
     }
 
     private static final DroneSpecification SIDE_SCAN =

@@ -19,6 +19,10 @@ namespace Gakkel.Swarm.Unity
 
         private CancellationTokenSource _cancellationTokenSource;
 
+        // Raised on the main thread for each WorldState. Lets another scene draw the swarm its own way
+        // and leave the two renderer fields empty (see Assets/Christmas).
+        public event Action<WorldState> WorldStateReceived;
+
         private void Start()
         {
             _cancellationTokenSource = new CancellationTokenSource();
@@ -72,8 +76,10 @@ namespace Gakkel.Swarm.Unity
 
         private void OnWorldStateReceived(WorldState worldState)
         {
-            visualizer?.Apply(worldState);
-            targetRenderer?.Apply(worldState.SearchStatus);
+            // No "?." here: an empty Inspector field is a fake null that "?." does not see.
+            if (visualizer != null) visualizer.Apply(worldState);
+            if (targetRenderer != null) targetRenderer.Apply(worldState.SearchStatus);
+            WorldStateReceived?.Invoke(worldState);
         }
 
         private void OnDestroy()

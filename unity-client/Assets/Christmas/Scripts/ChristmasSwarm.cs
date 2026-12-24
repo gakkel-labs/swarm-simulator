@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Gakkel.Swarm.Contracts.V1;
+using Google.Protobuf.Collections;
 using UnityEngine;
 
 namespace Gakkel.Swarm.Unity.Christmas
@@ -37,10 +38,14 @@ namespace Gakkel.Swarm.Unity.Christmas
         private readonly List<Object> _createdAssets = new();
         private SleighTeam.Look _look;
         private Vector3 _searchAreaSize = DefaultSearchAreaSize;
-        private bool _cloudsCreated;
+        private Material _cloudMaterial;
+        private readonly List<GameObject> _clouds = new();
+        private RepeatedField<Obstacle> _shownObstacles;
         private int _createdTeamCount;
 
         public IReadOnlyDictionary<string, SleighTeam> Teams => _teams;
+
+        public float LowestViewHeight => city.LowestViewHeight;
 
         /// <summary>Middle of the band, or middle of the search area while there is no sleigh.</summary>
         public Vector3 Centre
@@ -58,6 +63,7 @@ namespace Gakkel.Swarm.Unity.Christmas
         private void Awake()
         {
             var dotTexture = Keep(ChristmasMaterials.CreateSoftDot());
+            _cloudMaterial = Keep(ChristmasMaterials.Lit(CloudColor, smoothness: 0f));
             _look = new SleighTeam.Look
             {
                 SleighModel = sleighModel,
@@ -88,11 +94,7 @@ namespace Gakkel.Swarm.Unity.Christmas
         private void OnWorldStateReceived(WorldState worldState)
         {
             PlaceCity(worldState.SearchAreaSizeM);
-            if (!_cloudsCreated && worldState.Obstacles.Count > 0)
-            {
-                CreateClouds(worldState.Obstacles);
-                _cloudsCreated = true;
-            }
+            SyncClouds(worldState.Obstacles);
             SyncTeams(worldState.Agents);
         }
 
@@ -131,15 +133,19 @@ namespace Gakkel.Swarm.Unity.Christmas
             }
         }
 
-        private void CreateClouds(IList<Obstacle> obstacles)
+        // The obstacles change only when the server restarts with other settings.
+        private void SyncClouds(RepeatedField<Obstacle> obstacles)
         {
-            var material = Keep(ChristmasMaterials.Lit(CloudColor, smoothness: 0f));
+            if (obstacles.Equals(_shownObstacles)) return;
+            _shownObstacles = obstacles;
+            foreach (var cloud in _clouds) Destroy(cloud);
+            _clouds.Clear();
             for (var index = 0; index < obstacles.Count; index++)
-                CreateCloud(obstacles[index], material, new System.Random(index));
+                _clouds.Add(CreateCloud(obstacles[index], new System.Random(index)));
         }
 
         // A few flattened balls inside the sphere of the obstacle.
-        private void CreateCloud(Obstacle obstacle, Material material, System.Random random)
+        private GameObject CreateCloud(Obstacle obstacle, System.Random random)
         {
             const int puffCount = 26;
             var cloud = new GameObject("Cloud").transform;
@@ -158,8 +164,9 @@ namespace Gakkel.Swarm.Unity.Christmas
                     ((float)random.NextDouble() - 0.3f) * 0.8f * (1f - 0.6f * Mathf.Abs(along)) * obstacle.RadiusM,
                     ((float)random.NextDouble() - 0.5f) * 0.9f * obstacle.RadiusM);
                 puff.transform.localScale = new Vector3(2.2f, 1.6f, 2f) * radius;
-                puff.GetComponent<Renderer>().sharedMaterial = material;
+                puff.GetComponent<Renderer>().sharedMaterial = _cloudMaterial;
             }
+            return cloud.gameObject;
         }
 
         private T Keep<T>(T asset) where T : Object

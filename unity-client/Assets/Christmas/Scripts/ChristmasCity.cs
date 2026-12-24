@@ -46,6 +46,9 @@ namespace Gakkel.Swarm.Unity.Christmas
             => transform.position = new Vector3(searchAreaSize.x / 2f, -searchAreaSize.y - heightUnderSearchArea,
                                                 searchAreaSize.z / 2f);
 
+        /// <summary>World height just above the highest towers: the camera stays over it.</summary>
+        public float LowestViewHeight => transform.position.y + MaxTowerHeight + 3f;
+
         private void Awake()
         {
             var random = new System.Random(seed);

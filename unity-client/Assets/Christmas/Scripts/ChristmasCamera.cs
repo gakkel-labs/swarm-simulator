@@ -36,6 +36,8 @@ namespace Gakkel.Swarm.Unity.Christmas
         private const float MinZoom = 0.3f;
         private const float MaxZoom = 3f;
         private const float MaxPitchDegrees = 80f;
+        // Less than in the overview: the camera already looks down at the sleigh, and past the vertical it would flip.
+        private const float MaxFollowPitchDegrees = 60f;
         private const float CentreSharpness = 1.5f;
         private const float FollowSharpness = 3f;
 
@@ -46,7 +48,12 @@ namespace Gakkel.Swarm.Unity.Christmas
         private float _pitchOffset;
         private float _zoom = 1f;
 
-        private void Start() => _smoothCentre = swarm.Centre;
+        private void Start()
+        {
+            _smoothCentre = swarm.Centre;
+            ShowOverview();
+            night.StartSnow(transform);
+        }
 
         // After Update, so the sleighs have already moved in this frame.
         private void LateUpdate()
@@ -115,21 +122,25 @@ namespace Gakkel.Swarm.Unity.Christmas
             float swing = Mathf.Sin(Time.time * 2f * Mathf.PI / swingPeriodSeconds) * swingDegrees;
             float moonYaw = Quaternion.LookRotation(night.MoonDirection).eulerAngles.y;
             var rotation = Quaternion.Euler(overviewPitchDegrees + _pitchOffset, moonYaw + swing + _yawOffset, 0f);
-            transform.SetPositionAndRotation(
-                _smoothCentre - rotation * Vector3.forward * (overviewDistance * _zoom), rotation);
+            var position = _smoothCentre - rotation * Vector3.forward * (overviewDistance * _zoom);
+            transform.SetPositionAndRotation(AboveCity(position), rotation);
         }
 
         private void Follow(Transform sleigh)
         {
-            var heading = Quaternion.Euler(_pitchOffset, sleigh.eulerAngles.y + _yawOffset, 0f);
+            float pitch = Mathf.Clamp(_pitchOffset, -MaxFollowPitchDegrees, MaxFollowPitchDegrees);
+            var heading = Quaternion.Euler(pitch, sleigh.eulerAngles.y + _yawOffset, 0f);
             var wantedPosition = sleigh.position
                                  + heading * new Vector3(0f, followHeight, -followDistance) * _zoom;
             var lookTarget = sleigh.position + heading * Vector3.forward * followLookAhead;
-            transform.position = Vector3.Lerp(transform.position, wantedPosition, Smoothing(FollowSharpness));
+            transform.position = Vector3.Lerp(transform.position, AboveCity(wantedPosition), Smoothing(FollowSharpness));
             transform.rotation = Quaternion.Slerp(transform.rotation,
                                                   Quaternion.LookRotation(lookTarget - transform.position),
                                                   Smoothing(FollowSharpness));
         }
+
+        private Vector3 AboveCity(Vector3 position)
+            => new(position.x, Mathf.Max(position.y, swarm.LowestViewHeight), position.z);
 
         private static float Smoothing(float sharpness)
             => ChristmasMaterials.SmoothingFactor(sharpness, Time.deltaTime);

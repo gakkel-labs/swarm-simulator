@@ -49,8 +49,6 @@ namespace Gakkel.Swarm.Unity.Christmas
             CreateGlow();
         }
 
-        private void Start() => CreateSnow(Camera.main.transform);
-
         private void OnDestroy()
         {
             Destroy(_skyMaterial);
@@ -113,8 +111,11 @@ namespace Gakkel.Swarm.Unity.Christmas
             volume.sharedProfile = _profile;
         }
 
-        // The box of snow follows the camera, but the flakes stay in the world.
-        private void CreateSnow(Transform cameraTransform)
+        /// <summary>
+        /// Starts the snow around the camera. The box of snow follows the camera, but the flakes stay in
+        /// the world: call this once the camera is in place, or the first flakes fall somewhere else.
+        /// </summary>
+        public void StartSnow(Transform cameraTransform)
         {
             var snowObject = new GameObject("Snowfall");
             snowObject.transform.SetParent(cameraTransform, false);

@@ -136,8 +136,9 @@ Appelée par le dispatcher sur le main thread. Modifie librement les GameObjects
 ```csharp
 private void OnWorldStateReceived(WorldState ws)
 {
-    visualizer?.Apply(ws);                      // déplace les drones, le prédateur, les obstacles
-    targetRenderer?.Apply(ws.SearchStatus);     // montre la cible et la détection
+    if (visualizer != null) visualizer.Apply(ws);                  // déplace les drones, le prédateur, les obstacles
+    if (targetRenderer != null) targetRenderer.Apply(ws.SearchStatus); // montre la cible et la détection
+    WorldStateReceived?.Invoke(ws);                                // pour une scène qui dessine l'essaim à sa façon
 }
 ```
 
@@ -247,3 +248,18 @@ Deux pièges d'éditeur associés lors de la vérification :
 | **B** | Afficher ou cacher les rochers du fond (toujours cachés en vue simple) |
 
 La caméra de suivi reste **derrière le drone et un peu au-dessus** (troisième personne) : ses voisins et le comportement Boids restent visibles. Elle démarre sur le drone le plus proche du centre de l'essaim. La position et les virages sont lissés (`followPositionSmoothTime`, `followVerticalSmoothTime`, `followRotationSharpness`, `followHeadingSharpness` dans l'Inspector) pour que l'image ne tremble pas quand le drone change de direction. La caméra ne passe jamais sous le fond marin.
+
+## 10. La scène de Noël
+
+`Assets/Scenes/Christmas.unity` est un bonus pour les fêtes : elle montre le même essaim, envoyé par le même serveur,
+sous forme de Pères Noël dans leur traîneau au-dessus d'une ville la nuit. `SampleScene` n'en dépend pas.
+
+1. Démarrer le serveur sans le prédateur (il n'est pas dessiné dans cette scène) : définir `SWARM_PREDATOR_ENABLED=false`, puis le lancer comme d'habitude.
+2. Ouvrir `Assets/Scenes/Christmas.unity` et lancer Play.
+
+Touches : **F** suit un traîneau ou revient à la vue d'ensemble, **N** / **Maj+N** change de traîneau, **R** remet la vue
+à zéro, le clic droit tourne la vue et la molette zoome.
+
+Le code est dans `Assets/Christmas/`. `ChristmasSwarm` écoute l'événement `WorldStateReceiver.WorldStateReceived`
+et crée un `SleighTeam` par drone ; les obstacles deviennent des nuages. Les modèles viennent de
+`tools/models/make_santa_sleigh.py`.

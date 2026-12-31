@@ -7,7 +7,8 @@ import fr.gakkel.swarmsimulator.swarmserver.domain.World;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SimulationServiceTest {
 
@@ -28,8 +29,8 @@ class SimulationServiceTest {
 
         simulationService.placeTarget(position, TriggerSource.OPERATOR_CLICK);
 
-        assertNotNull(world.target());
-        assertEquals(position, world.target().position());
+        assertThat(world.target()).isNotNull();
+        assertThat(world.target().position()).isEqualTo(position);
     }
 
     @Test
@@ -39,7 +40,7 @@ class SimulationServiceTest {
 
         clock.advance(2.0);
 
-        assertEquals(2.0, world.target().elapsedSeconds());
+        assertThat(world.target().elapsedSeconds()).isEqualTo(2.0);
     }
 
     @Test
@@ -50,13 +51,13 @@ class SimulationServiceTest {
 
         simulationService.placeTarget(secondPosition, TriggerSource.OPERATOR_CLICK);
 
-        assertEquals(secondPosition, world.target().position());
+        assertThat(world.target().position()).isEqualTo(secondPosition);
     }
 
     @Test
     void placeTarget_nullPosition_throwsNullPointerException() {
-        assertThrows(NullPointerException.class,
-                () -> simulationService.placeTarget(null, TriggerSource.OPERATOR_CLICK));
+        assertThatThrownBy(() -> simulationService.placeTarget(null, TriggerSource.OPERATOR_CLICK))
+                .isInstanceOf(NullPointerException.class);
     }
 
     @Test
@@ -68,8 +69,8 @@ class SimulationServiceTest {
         Vector3D secondPosition = new Vector3D(80, -50, 40);
         simulationService.placeTarget(secondPosition, TriggerSource.OPERATOR_CLICK);
 
-        assertFalse(world.target().isFound());
-        assertEquals(secondPosition, world.target().position());
+        assertThat(world.target().isFound()).isFalse();
+        assertThat(world.target().position()).isEqualTo(secondPosition);
     }
 
     @Test
@@ -79,8 +80,9 @@ class SimulationServiceTest {
         simulationService.placeTarget(insidePosition, TriggerSource.OPERATOR_CLICK);
         Vector3D belowSeabed = new Vector3D(50, -150, 25);
 
-        assertThrows(IllegalArgumentException.class,
-                () -> simulationService.placeTarget(belowSeabed, TriggerSource.OPERATOR_CLICK));
-        assertEquals(insidePosition, world.target().position());
+        assertThatThrownBy(
+                () -> simulationService.placeTarget(belowSeabed, TriggerSource.OPERATOR_CLICK))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(world.target().position()).isEqualTo(insidePosition);
     }
 }

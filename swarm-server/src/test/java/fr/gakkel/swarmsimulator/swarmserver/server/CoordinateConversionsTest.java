@@ -1,6 +1,7 @@
 package fr.gakkel.swarmsimulator.swarmserver.server;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
 import io.gakkel.swarm.contracts.v1.Vec3;
@@ -22,9 +23,9 @@ class CoordinateConversionsTest {
         Vec3 nedPosition = CoordinateConversions.serverToNed(serverPosition);
 
         // Assert
-        assertEquals(40.0f, nedPosition.getX(), "NED North = server Z");
-        assertEquals(30.0f, nedPosition.getY(), "NED East = server X");
-        assertEquals(12.0f, nedPosition.getZ(), "NED Down = -server Y");
+        assertThat(nedPosition.getX()).as("NED North = server Z").isEqualTo(40.0f);
+        assertThat(nedPosition.getY()).as("NED East = server X").isEqualTo(30.0f);
+        assertThat(nedPosition.getZ()).as("NED Down = -server Y").isEqualTo(12.0f);
     }
 
     @Test
@@ -36,7 +37,7 @@ class CoordinateConversionsTest {
         Vector3D serverPosition = CoordinateConversions.nedToServer(nedPosition);
 
         // Assert
-        assertEquals(new Vector3D(30.0, -12.0, 40.0), serverPosition);
+        assertThat(serverPosition).isEqualTo(new Vector3D(30.0, -12.0, 40.0));
     }
 
     @ParameterizedTest
@@ -47,9 +48,9 @@ class CoordinateConversionsTest {
                 CoordinateConversions.nedToServer(CoordinateConversions.serverToNed(serverPosition));
 
         // Assert
-        assertEquals(serverPosition.x(), roundTripPosition.x(), FLOAT_TOLERANCE);
-        assertEquals(serverPosition.y(), roundTripPosition.y(), FLOAT_TOLERANCE);
-        assertEquals(serverPosition.z(), roundTripPosition.z(), FLOAT_TOLERANCE);
+        assertThat(roundTripPosition.x()).isCloseTo(serverPosition.x(), within(FLOAT_TOLERANCE));
+        assertThat(roundTripPosition.y()).isCloseTo(serverPosition.y(), within(FLOAT_TOLERANCE));
+        assertThat(roundTripPosition.z()).isCloseTo(serverPosition.z(), within(FLOAT_TOLERANCE));
     }
 
     static Stream<Vector3D> representativeServerPoints() {

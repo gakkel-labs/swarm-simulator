@@ -44,8 +44,7 @@ class CarrierOperationsTest {
         DropAndRecoveryPlan plan = DropAndRecoveryPlan.of(onBoard.stream()
                 .map(drone -> drone.agent().specification()).toList(), CARRIER, MISSION);
         World world = new World(MISSION.searchArea(), MISSION.seabedDepthMeters());
-        CarrierOperations operations = new CarrierOperations(plan, onBoard, DROP_POINT,
-                CARRIER.recoveryStations());
+        CarrierOperations operations = new CarrierOperations(plan, onBoard, DROP_POINT);
         List<Integer> otherDronesKnown = new ArrayList<>();
         OnboardSoftware recording = new OnboardSoftware(knowledge -> {
             otherDronesKnown.add(knowledge.otherDrones().size());
@@ -78,8 +77,7 @@ class CarrierOperationsTest {
         DropAndRecoveryPlan plan = DropAndRecoveryPlan.of(onBoard.stream()
                 .map(drone -> drone.agent().specification()).toList(), CARRIER, MISSION);
         World world = new World(MISSION.searchArea(), MISSION.seabedDepthMeters());
-        CarrierOperations operations = new CarrierOperations(plan, onBoard, DROP_POINT,
-                CARRIER.recoveryStations());
+        CarrierOperations operations = new CarrierOperations(plan, onBoard, DROP_POINT);
         List<SimulationEvent> events = new ArrayList<>();
         OnboardSoftware northward =
                 new OnboardSoftware(anyKnowledge -> new Vector3D(0, 0, 1), new PlannedAscent());

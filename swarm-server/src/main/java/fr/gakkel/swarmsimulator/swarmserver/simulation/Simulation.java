@@ -324,7 +324,7 @@ public final class Simulation {
             throw new IllegalArgumentException(
                     "the drone carrier cannot run this fleet: " + reason);
         });
-        return new CarrierOperations(plan, onBoard, dropPoint, carrier.recoveryStations());
+        return new CarrierOperations(plan, onBoard, dropPoint);
     }
 
     public World world() {

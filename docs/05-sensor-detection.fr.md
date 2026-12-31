@@ -17,7 +17,7 @@ suivante. Le son va à environ 1 500 m/s dans l'eau, donc le temps d'attente dé
 | 120 m (sonar frontal imageur) | 240 m ÷ 1 500 m/s ≈ 0,16 s | 6 |
 
 Chaque ping éclaire une ligne fine de fond. L'image vient de l'empilement de centaines de pings. À
-1,5 m/s, une torpille fait une dizaine de pings par mètre parcouru.
+1,5 m/s, un drone torpille fait une dizaine de pings par mètre parcouru.
 
 ## 2. Pourquoi le simulateur ne tire pas une chance par ping
 
@@ -39,7 +39,7 @@ On y décrit un capteur par sa **courbe de portée latérale** : la chance de d�
 **un passage**, selon sa distance au trajet du capteur. Le simulateur décrit chaque capteur de
 recherche par cette courbe, dans le catalogue de drones (`detectionCurve`).
 
-Pour le sonar latéral de la torpille (ADR-0011) :
+Pour le sonar latéral du drone torpille (ADR-0011) :
 
 ```
 chance de détection

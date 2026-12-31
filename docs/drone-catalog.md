@@ -59,7 +59,7 @@ to the real scale belongs to [ADR-0011](adr/0011-model-assumptions-and-scale.md)
 | Variable | Property | Default |
 |---|---|---|
 | `SWARM_DRONE_CATALOG` | `swarm.drone-catalog` | `classpath:drone-catalog.json` |
-| `SWARM_FLEET` | `swarm.fleet` | unset: `SWARM_AGENT_COUNT` drones of the model `demo-side-scan-drone` |
+| `SWARM_FLEET` | `swarm.fleet` | unset: `SWARM_DRONE_COUNT` drones of the model `demo-side-scan-drone` |
 
 - The live demo and the scoring read the catalog set by `SWARM_DRONE_CATALOG`: changing it for
   one changes it for the other. The old key `SWARM_SCORING_DRONE_CATALOG` stops a scoring with a

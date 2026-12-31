@@ -3,7 +3,7 @@ package fr.gakkel.swarmsimulator.swarmserver.domain;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class EndConditionsTest {
 
@@ -11,8 +11,8 @@ class EndConditionsTest {
     @ValueSource(doubles = {0.0, -1.0, Double.NaN, Double.POSITIVE_INFINITY})
     void missionEnd_limitTimeNotPositiveAndFinite_throwsIllegalArgumentException(
             double limitTimeSeconds) {
-        assertThrows(IllegalArgumentException.class,
-                () -> new EndConditions.MissionEnd(limitTimeSeconds,
-                        CoverageGoals.DEFAULT));
+        assertThatThrownBy(() -> new EndConditions.MissionEnd(limitTimeSeconds,
+                CoverageGoals.DEFAULT))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

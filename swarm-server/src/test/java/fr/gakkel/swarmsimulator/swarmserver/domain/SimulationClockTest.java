@@ -2,8 +2,9 @@ package fr.gakkel.swarmsimulator.swarmserver.domain;
 
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 
 class SimulationClockTest {
 
@@ -11,7 +12,7 @@ class SimulationClockTest {
     void newClock_startsAtZeroSeconds() {
         SimulationClock clock = new SimulationClock();
 
-        assertEquals(0.0, clock.elapsedSeconds());
+        assertThat(clock.elapsedSeconds()).isEqualTo(0.0);
     }
 
     @Test
@@ -21,7 +22,7 @@ class SimulationClockTest {
         clock.advance(0.5);
         clock.advance(0.25);
 
-        assertEquals(0.75, clock.elapsedSeconds());
+        assertThat(clock.elapsedSeconds()).isEqualTo(0.75);
     }
 
     @Test
@@ -32,27 +33,28 @@ class SimulationClockTest {
             clock.advance(1.0 / 30);
         }
 
-        assertEquals(1.0, clock.elapsedSeconds(), 1e-9);
+        assertThat(clock.elapsedSeconds()).isCloseTo(1.0, within(1e-9));
     }
 
     @Test
     void advance_zeroDuration_throwsIllegalArgumentException() {
         SimulationClock clock = new SimulationClock();
 
-        assertThrows(IllegalArgumentException.class, () -> clock.advance(0.0));
+        assertThatThrownBy(() -> clock.advance(0.0)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void advance_negativeDuration_throwsIllegalArgumentException() {
         SimulationClock clock = new SimulationClock();
 
-        assertThrows(IllegalArgumentException.class, () -> clock.advance(-0.1));
+        assertThatThrownBy(() -> clock.advance(-0.1)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void advance_notANumber_throwsIllegalArgumentException() {
         SimulationClock clock = new SimulationClock();
 
-        assertThrows(IllegalArgumentException.class, () -> clock.advance(Double.NaN));
+        assertThatThrownBy(() -> clock.advance(Double.NaN))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

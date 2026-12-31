@@ -31,11 +31,6 @@ import java.util.Properties;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SettingsTest {
 
@@ -55,13 +50,13 @@ class SettingsTest {
     void defaults_reproduceHistoricalBehaviour() {
         Settings s = load(Map.of(), new Properties());
 
-        assertEquals(50051, s.port());
-        assertEquals(20, s.agentCount());
-        assertEquals(new SearchArea(100, 50), s.demoSearchArea());
-        assertEquals(100, s.demoSeabedDepthMeters());
-        assertEquals(42L, s.seed());
-        assertEquals(BoidsConfig.builder().build(), s.boids());
-        assertEquals(DiagnosticsConfig.builder().build(), s.diagnostics());
+        assertThat(s.port()).isEqualTo(50051);
+        assertThat(s.agentCount()).isEqualTo(20);
+        assertThat(s.demoSearchArea()).isEqualTo(new SearchArea(100, 50));
+        assertThat(s.demoSeabedDepthMeters()).isEqualTo(100);
+        assertThat(s.seed()).isEqualTo(42L);
+        assertThat(s.boids()).isEqualTo(BoidsConfig.builder().build());
+        assertThat(s.diagnostics()).isEqualTo(DiagnosticsConfig.builder().build());
     }
 
     @Test
@@ -74,7 +69,7 @@ class SettingsTest {
 
         BoidsConfig expectedWeights = BoidsConfig.builder()
                 .separationWeight(2.5).alignmentWeight(1.5).cohesionWeight(1.0).build();
-        assertEquals(expectedWeights, settings.boids());
+        assertThat(settings.boids()).isEqualTo(expectedWeights);
     }
 
     @Test
@@ -202,12 +197,13 @@ class SettingsTest {
                 "swarm.demo.search-area.width", "200",
                 "swarm.boids.cohesion-weight", "9.0"));
 
-        assertEquals(50060, s.port());
-        assertEquals(8, s.agentCount());
-        assertEquals(new SearchArea(200, 50), s.demoSearchArea());
-        assertEquals(9.0, s.boids().cohesionWeight());
+        assertThat(s.port()).isEqualTo(50060);
+        assertThat(s.agentCount()).isEqualTo(8);
+        assertThat(s.demoSearchArea()).isEqualTo(new SearchArea(200, 50));
+        assertThat(s.boids().cohesionWeight()).isEqualTo(9.0);
         // untouched keys keep their builder default
-        assertEquals(BoidsConfig.builder().build().separationWeight(), s.boids().separationWeight());
+        assertThat(s.boids().separationWeight())
+                .isEqualTo(BoidsConfig.builder().build().separationWeight());
     }
 
     @Test
@@ -215,18 +211,18 @@ class SettingsTest {
         Map<String, String> env = Map.of("SWARM_PORT", "50070");
         Properties props = props("swarm.port", "50060");
 
-        assertEquals(50070, load(env, props).port());
+        assertThat(load(env, props).port()).isEqualTo(50070);
     }
 
     @Test
     void diagnostics_thresholdsAreConfigurable() {
         Settings s = load(Map.of("SWARM_DIAG_STABILITY_SAMPLES", "5"), new Properties());
-        assertEquals(5, s.diagnostics().stabilitySamples());
+        assertThat(s.diagnostics().stabilitySamples()).isEqualTo(5);
     }
 
     @Test
     void seed_numericIsParsed() {
-        assertEquals(123L, load(Map.of("SWARM_SEED", "123"), new Properties()).seed());
+        assertThat(load(Map.of("SWARM_SEED", "123"), new Properties()).seed()).isEqualTo(123L);
     }
 
     @Test
@@ -234,7 +230,7 @@ class SettingsTest {
         // Two random draws should (overwhelmingly) differ — guards against a constant being returned.
         long first = load(Map.of("SWARM_SEED", "random"), new Properties()).seed();
         long second = load(Map.of("SWARM_SEED", "none"), new Properties()).seed();
-        assertNotEquals(first, second);
+        assertThat(second).isNotEqualTo(first);
     }
 
     @Test
@@ -242,35 +238,36 @@ class SettingsTest {
         // an empty env value must not shadow the default with a parse error
         Map<String, String> env = new HashMap<>();
         env.put("SWARM_PORT", "   ");
-        assertEquals(50051, load(env, new Properties()).port());
+        assertThat(load(env, new Properties()).port()).isEqualTo(50051);
     }
 
     @Test
     void invalidInteger_throwsWithKeyInMessage() {
-        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
-                () -> load(Map.of("SWARM_PORT", "abc"), new Properties()));
-        assertEquals("SWARM_PORT='abc' is not a valid integer", ex.getMessage());
+        assertThatThrownBy(() -> load(Map.of("SWARM_PORT", "abc"), new Properties()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("SWARM_PORT='abc' is not a valid integer");
     }
 
     @Test
     void invalidDouble_throwsWithKeyInMessage() {
-        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
-                () -> load(Map.of("SWARM_DEMO_SEARCH_AREA_WIDTH", "wide"), new Properties()));
-        assertEquals("SWARM_DEMO_SEARCH_AREA_WIDTH='wide' is not a valid number", ex.getMessage());
+        assertThatThrownBy(
+                () -> load(Map.of("SWARM_DEMO_SEARCH_AREA_WIDTH", "wide"), new Properties()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("SWARM_DEMO_SEARCH_AREA_WIDTH='wide' is not a valid number");
     }
 
     @Test
     void agentCountBelowOne_throws() {
-        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
-                () -> load(Map.of("SWARM_AGENT_COUNT", "0"), new Properties()));
-        assertEquals("agent count must be >= 1 (got 0)", ex.getMessage());
+        assertThatThrownBy(() -> load(Map.of("SWARM_AGENT_COUNT", "0"), new Properties()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("agent count must be >= 1 (got 0)");
     }
 
     @Test
     void invalidSeed_throwsWithGuidance() {
-        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
-                () -> load(Map.of("SWARM_SEED", "later"), new Properties()));
-        assertEquals("SWARM_SEED='later' must be an integer, 'random', or 'none'", ex.getMessage());
+        assertThatThrownBy(() -> load(Map.of("SWARM_SEED", "later"), new Properties()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("SWARM_SEED='later' must be an integer, 'random', or 'none'");
     }
 
     @Test
@@ -278,36 +275,35 @@ class SettingsTest {
         Settings settings = load(Map.of("SWARM_PREDATOR_SPEED", "4.5"),
                 props("swarm.predator.eat-radius", "2.5"));
 
-        assertEquals(new PredatorConfig(4.5, 2.5), settings.predator());
+        assertThat(settings.predator()).isEqualTo(new PredatorConfig(4.5, 2.5));
     }
 
     @Test
     void predator_zeroSpeed_throwsWithTheVariableName() {
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
-                () -> load(Map.of("SWARM_PREDATOR_SPEED", "0"), new Properties()));
-
-        assertTrue(exception.getMessage().contains("SWARM_PREDATOR_SPEED"));
+        assertThatThrownBy(() -> load(Map.of("SWARM_PREDATOR_SPEED", "0"), new Properties()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("SWARM_PREDATOR_SPEED");
     }
 
     @Test
     void predator_isOnByDefaultForTheLiveDemo() {
-        assertTrue(load(Map.of(), new Properties()).predatorEnabled());
+        assertThat(load(Map.of(), new Properties()).predatorEnabled()).isTrue();
     }
 
     @Test
     void predator_canBeSwitchedOff() {
-        assertFalse(load(Map.of("SWARM_PREDATOR_ENABLED", "false"), new Properties())
-                .predatorEnabled());
-        assertFalse(load(Map.of(), props("swarm.predator.enabled", "false")).predatorEnabled());
+        assertThat(load(Map.of("SWARM_PREDATOR_ENABLED", "false"), new Properties())
+                .predatorEnabled())
+                .isFalse();
+        assertThat(load(Map.of(), props("swarm.predator.enabled", "false")).predatorEnabled())
+                .isFalse();
     }
 
     @Test
     void predator_enabledNotTrueOrFalse_throwsWithTheVariableName() {
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
-                () -> load(Map.of("SWARM_PREDATOR_ENABLED", "maybe"), new Properties()));
-
-        assertEquals("SWARM_PREDATOR_ENABLED='maybe' must be true or false",
-                exception.getMessage());
+        assertThatThrownBy(() -> load(Map.of("SWARM_PREDATOR_ENABLED", "maybe"), new Properties()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("SWARM_PREDATOR_ENABLED='maybe' must be true or false");
     }
 
     @Test
@@ -315,60 +311,58 @@ class SettingsTest {
         Settings settings = load(Map.of("SWARM_PREDATOR_ENABLED", "false",
                 "SWARM_PREDATOR_SPEED", "fast"), new Properties());
 
-        assertEquals(DemoOptions.withoutPredator(), settings.demoOptions());
+        assertThat(settings.demoOptions()).isEqualTo(DemoOptions.withoutPredator());
     }
 
     @Test
     void constructor_nullLossRisk_throwsWithTheFieldName() {
         Settings defaults = load(Map.of(), new Properties());
 
-        NullPointerException exception = assertThrows(NullPointerException.class,
-                () -> new Settings(defaults.port(), defaults.agentCount(),
-                        defaults.demoSearchArea(), defaults.demoSeabedDepthMeters(), defaults.seed(),
-                        defaults.boids(), defaults.diagnostics(), defaults.predator(),
-                        defaults.predatorEnabled(), null, defaults.droneCatalogLocation(),
-                        defaults.requestedFleet()));
-
-        assertEquals("lossRisk", exception.getMessage());
+        assertThatThrownBy(() -> new Settings(defaults.port(), defaults.agentCount(),
+                defaults.demoSearchArea(), defaults.demoSeabedDepthMeters(), defaults.seed(),
+                defaults.boids(), defaults.diagnostics(), defaults.predator(),
+                defaults.predatorEnabled(), null, defaults.droneCatalogLocation(),
+                defaults.requestedFleet()))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("lossRisk");
     }
 
     @Test
     void demoOptions_predatorOn_givesThePredatorAndTheRespawnOfTheLiveDemo() {
-        assertEquals(DemoOptions.withPredator(PredatorConfig.defaults()),
-                load(Map.of(), new Properties()).demoOptions());
+        assertThat(load(Map.of(), new Properties()).demoOptions())
+                .isEqualTo(DemoOptions.withPredator(PredatorConfig.defaults()));
     }
 
     @Test
     void demoOptions_predatorOff_keepsTheObstaclesOfTheDemo() {
-        assertEquals(DemoOptions.withoutPredator(),
-                load(Map.of("SWARM_PREDATOR_ENABLED", "false"), new Properties()).demoOptions());
+        assertThat(load(Map.of("SWARM_PREDATOR_ENABLED", "false"), new Properties()).demoOptions())
+                .isEqualTo(DemoOptions.withoutPredator());
     }
 
     @Test
     void lossRisk_isNoneByDefaultSoTheLiveViewLosesNoDrone() {
-        assertEquals(LossRiskLevel.NONE, load(Map.of(), new Properties()).lossRisk());
+        assertThat(load(Map.of(), new Properties()).lossRisk()).isEqualTo(LossRiskLevel.NONE);
     }
 
     @Test
     void lossRisk_isReadFromTheEnvironmentOrTheProperties() {
-        assertEquals(LossRiskLevel.HIGH,
-                load(Map.of("SWARM_LOSS_RISK_LEVEL", "high"), new Properties()).lossRisk());
-        assertEquals(LossRiskLevel.LOW,
-                load(Map.of(), props("swarm.loss-risk.level", "low")).lossRisk());
+        assertThat(load(Map.of("SWARM_LOSS_RISK_LEVEL", "high"), new Properties()).lossRisk())
+                .isEqualTo(LossRiskLevel.HIGH);
+        assertThat(load(Map.of(), props("swarm.loss-risk.level", "low")).lossRisk())
+                .isEqualTo(LossRiskLevel.LOW);
     }
 
     @Test
     void lossRisk_unknownLevel_throwsWithTheVariableName() {
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
-                () -> load(Map.of("SWARM_LOSS_RISK_LEVEL", "huge"), new Properties()));
-
-        assertTrue(exception.getMessage().startsWith("SWARM_LOSS_RISK_LEVEL: "),
-                exception.getMessage());
+        assertThatThrownBy(() -> load(Map.of("SWARM_LOSS_RISK_LEVEL", "huge"), new Properties()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith("SWARM_LOSS_RISK_LEVEL: ");
     }
 
     @Test
     void predator_defaultsMatchTheHistoricalValues() {
-        assertEquals(PredatorConfig.defaults(), load(Map.of(), new Properties()).predator());
+        assertThat(load(Map.of(), new Properties()).predator())
+                .isEqualTo(PredatorConfig.defaults());
     }
 
     @Nested
@@ -383,7 +377,8 @@ class SettingsTest {
 
             Mission mission = settings.demoMission();
 
-            assertEquals(new Mission(new SearchArea(120, 80), 60, LossRiskLevel.LOW), mission);
+            assertThat(mission)
+                    .isEqualTo(new Mission(new SearchArea(120, 80), 60, LossRiskLevel.LOW));
         }
 
         @ParameterizedTest

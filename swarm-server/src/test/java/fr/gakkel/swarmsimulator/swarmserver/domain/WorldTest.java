@@ -10,7 +10,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class WorldTest {
 
@@ -27,7 +29,7 @@ class WorldTest {
 
         world.addAgent(agent);
 
-        assertTrue(world.agents().contains(agent));
+        assertThat(world.agents()).contains(agent);
     }
 
     @Test
@@ -35,7 +37,8 @@ class WorldTest {
         var agent = TestDrones.droneAt(new Vector3D(10, 10, 5));
         world.addAgent(agent);
 
-        assertThrows(IllegalArgumentException.class, () -> world.addAgent(agent));
+        assertThatThrownBy(() -> world.addAgent(agent))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -45,8 +48,8 @@ class WorldTest {
 
         boolean removed = world.removeAgent(agent);
 
-        assertTrue(removed);
-        assertFalse(world.agents().contains(agent));
+        assertThat(removed).isTrue();
+        assertThat(world.agents()).doesNotContain(agent);
     }
 
     @Test
@@ -55,7 +58,7 @@ class WorldTest {
 
         boolean removed = world.removeAgent(agent);
 
-        assertFalse(removed);
+        assertThat(removed).isFalse();
     }
 
     @Test
@@ -65,53 +68,56 @@ class WorldTest {
         world.addAgent(a1);
         world.addAgent(a2);
 
-        assertEquals(2, world.agentCount());
+        assertThat(world.agentCount()).isEqualTo(2);
 
         world.removeAgent(a1);
-        assertEquals(1, world.agentCount());
+        assertThat(world.agentCount()).isEqualTo(1);
     }
 
     @Test
     void isInBounds_positionInsideWorld_returnsTrue() {
         // Y=0 is surface, Y=-100 is sea floor; Y=-50 is valid underwater
-        assertTrue(world.isInBounds(new Vector3D(50, -50, 25)));
+        assertThat(world.isInBounds(new Vector3D(50, -50, 25))).isTrue();
     }
 
     @Test
     void isInBounds_positionOnBoundary_returnsTrue() {
-        assertTrue(world.isInBounds(new Vector3D(0, 0, 0)));           // surface corner
-        assertTrue(world.isInBounds(new Vector3D(100, -100, 50)));     // sea floor corner
+        assertThat(world.isInBounds(new Vector3D(0, 0, 0))).isTrue();           // surface corner
+        assertThat(world.isInBounds(new Vector3D(100, -100, 50))).isTrue();     // sea floor corner
     }
 
     @Test
     void isInBounds_positionOutsideWorld_returnsFalse() {
-        assertFalse(world.isInBounds(new Vector3D(-1, -50, 25)));      // X out
-        assertFalse(world.isInBounds(new Vector3D(50, 1, 25)));        // above surface
-        assertFalse(world.isInBounds(new Vector3D(50, -101, 25)));     // below sea floor
-        assertFalse(world.isInBounds(new Vector3D(50, -50, 51)));      // Z out
+        assertThat(world.isInBounds(new Vector3D(-1, -50, 25))).isFalse();      // X out
+        assertThat(world.isInBounds(new Vector3D(50, 1, 25))).isFalse();        // above surface
+        assertThat(world.isInBounds(new Vector3D(50, -101, 25))).isFalse();     // below sea floor
+        assertThat(world.isInBounds(new Vector3D(50, -50, 51))).isFalse();      // Z out
     }
 
     @Test
     void clamp_positionOutsideWorld_clampsToBoundary() {
         // below floor + outside horizontal → clamp to sea-floor corner
-        assertEquals(new Vector3D(0, -100, 0), world.clamp(new Vector3D(-10, -105, -1)));
+        assertThat(world.clamp(new Vector3D(-10, -105, -1))).isEqualTo(new Vector3D(0, -100, 0));
         // above surface + outside horizontal → clamp to surface corner
-        assertEquals(new Vector3D(100, 0, 50), world.clamp(new Vector3D(200, 10, 99)));
+        assertThat(world.clamp(new Vector3D(200, 10, 99))).isEqualTo(new Vector3D(100, 0, 50));
     }
 
     @Test
     void constructor_negativeWidth_throwsIllegalArgumentException() {
-        assertThrows(IllegalArgumentException.class, () -> new World(-1, 100, 50));
+        assertThatThrownBy(() -> new World(-1, 100, 50))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void constructor_zeroHeight_throwsIllegalArgumentException() {
-        assertThrows(IllegalArgumentException.class, () -> new World(100, 0, 50));
+        assertThatThrownBy(() -> new World(100, 0, 50))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void constructor_negativeDepth_throwsIllegalArgumentException() {
-        assertThrows(IllegalArgumentException.class, () -> new World(100, 100, -1));
+        assertThatThrownBy(() -> new World(100, 100, -1))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -120,8 +126,8 @@ class WorldTest {
 
         world.addObstacle(obstacle);
 
-        assertTrue(world.obstacles().contains(obstacle));
-        assertEquals(1, world.obstacles().size());
+        assertThat(world.obstacles()).contains(obstacle);
+        assertThat(world.obstacles()).hasSize(1);
     }
 
     @Test
@@ -130,17 +136,18 @@ class WorldTest {
         var obstacle = new Obstacle(new Vector3D(10, 10, 10), 2.0);
         var view = world.obstacles();
 
-        assertThrows(UnsupportedOperationException.class, () -> view.add(obstacle));
+        assertThatThrownBy(() -> view.add(obstacle))
+                .isInstanceOf(UnsupportedOperationException.class);
     }
 
     @Test
     void addObstacle_nullObstacle_throwsNullPointerException() {
-        assertThrows(NullPointerException.class, () -> world.addObstacle(null));
+        assertThatThrownBy(() -> world.addObstacle(null)).isInstanceOf(NullPointerException.class);
     }
 
     @Test
     void predator_defaultIsNull() {
-        assertNull(world.predator());
+        assertThat(world.predator()).isNull();
     }
 
     @Test
@@ -149,7 +156,7 @@ class WorldTest {
 
         world.setPredator(predator);
 
-        assertSame(predator, world.predator());
+        assertThat(world.predator()).isSameAs(predator);
     }
 
     @Test
@@ -158,7 +165,7 @@ class WorldTest {
 
         world.setPredator(null);
 
-        assertNull(world.predator());
+        assertThat(world.predator()).isNull();
     }
 
     // The simulation thread adds and removes drones (predator eats, respawn) while the broadcast
@@ -168,11 +175,11 @@ class WorldTest {
         world.addAgent(TestDrones.droneAt(new Vector3D(10, -10, 5)));
         world.addAgent(TestDrones.droneAt(new Vector3D(20, -20, 5)));
 
-        assertDoesNotThrow(() -> {
+        assertThatCode(() -> {
             for (Agent ignored : world.agents()) {
                 world.addAgent(TestDrones.droneAt(new Vector3D(30, -30, 5)));
             }
-        });
+        }).doesNotThrowAnyException();
     }
 
     @Test
@@ -193,7 +200,7 @@ class WorldTest {
         var readerFailure = new AtomicReference<Throwable>();
 
         writer.start();
-        assertTrue(writerStarted.await(1, TimeUnit.SECONDS));
+        assertThat(writerStarted.await(1, TimeUnit.SECONDS)).isTrue();
         try {
             for (int round = 0; round < 20_000; round++) {
                 for (Agent drone : world.agents()) {
@@ -207,7 +214,7 @@ class WorldTest {
             writer.join();
         }
 
-        assertNull(readerFailure.get(), () -> "reader failed: " + readerFailure.get());
+        assertThat(readerFailure.get()).as(() -> "reader failed: " + readerFailure.get()).isNull();
     }
 
     @Test
@@ -221,6 +228,6 @@ class WorldTest {
         world.addAgent(first);
         world.addAgent(second);
 
-        assertEquals(List.of(first, second, third), world.agents());
+        assertThat(world.agents()).isEqualTo(List.of(first, second, third));
     }
 }

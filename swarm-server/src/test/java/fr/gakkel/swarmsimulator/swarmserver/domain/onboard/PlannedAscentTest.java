@@ -11,7 +11,7 @@ class PlannedAscentTest {
     private static final double STEP = 1.0;
     // Must be at the surface by 10,000 s; ascent at 1.5 m/s from 985 m takes about 657 s.
     private static final PlannedDrone DRONE = new PlannedDrone(0,
-            TestDrones.scoringDetectionDrone(), 0, 120, 10_000, 985);
+            TestDrones.scoringDetectionDrone(), 0, 120, 0, 10_000, 985);
     private static final AscentDecision PLANNED = new PlannedAscent();
 
     @Test

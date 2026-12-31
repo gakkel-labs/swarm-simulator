@@ -4,7 +4,8 @@ import java.util.Objects;
 
 /**
  * What the drone carrier plans for one drone, before the run starts (ADR-0014): when it is
- * launched, and when it must be back at the surface at the latest. Everything else (when it
+ * launched, when it must be back at the surface at the latest, and which recovery station takes it
+ * back on board. Everything else (when it
  * reaches the seabed, when it really comes back up) is simulated.
  *
  * <p>A value object: no id, never changes. Times are in seconds of simulation time since the
@@ -14,6 +15,7 @@ import java.util.Objects;
  * @param specification            the drone model
  * @param launchStartSeconds       when the drone carrier starts to launch it
  * @param inWaterAtSeconds         when it is free in the water, at the drop point
+ * @param recoveryStation          the recovery station kept for it on the drone carrier, from 0
  * @param mustBeAtSurfaceBySeconds the latest time it can be back at the surface: early enough
  *                                 to keep its energy reserve, and to fit every recovery in the
  *                                 limit time of the mission
@@ -22,13 +24,18 @@ import java.util.Objects;
  */
 public record PlannedDrone(int launchIndex, DroneSpecification specification,
                            double launchStartSeconds, double inWaterAtSeconds,
-                           double mustBeAtSurfaceBySeconds, double workingDepthMeters) {
+                           int recoveryStation, double mustBeAtSurfaceBySeconds,
+                           double workingDepthMeters) {
 
     public PlannedDrone {
         if (launchIndex < 0) {
             throw new IllegalArgumentException("launch index must be >= 0, got " + launchIndex);
         }
         Objects.requireNonNull(specification, "specification");
+        if (recoveryStation < 0) {
+            throw new IllegalArgumentException(
+                    "recovery station must be >= 0, got " + recoveryStation);
+        }
     }
 
     /** How long the drone takes to go down from the surface to its working depth. */

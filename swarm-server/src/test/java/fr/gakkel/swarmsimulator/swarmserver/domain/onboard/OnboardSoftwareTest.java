@@ -36,7 +36,7 @@ class OnboardSoftwareTest {
     @Test
     void mustAscendNow_followsTheAscentDecision() {
         PlannedDrone plan = new PlannedDrone(0, TestDrones.scoringDetectionDrone(), 0, 120,
-                10_000, 985);
+                0, 10_000, 985);
 
         assertThat(software.mustAscendNow(plan, 985, 100, 1.0)).isFalse();
         assertThat(software.mustAscendNow(plan, 985, 101, 1.0)).isTrue();

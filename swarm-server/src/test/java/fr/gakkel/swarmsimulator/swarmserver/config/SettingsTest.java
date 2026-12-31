@@ -51,7 +51,7 @@ class SettingsTest {
         Settings s = load(Map.of(), new Properties());
 
         assertThat(s.port()).isEqualTo(50051);
-        assertThat(s.agentCount()).isEqualTo(20);
+        assertThat(s.droneCount()).isEqualTo(20);
         assertThat(s.demoSearchArea()).isEqualTo(new SearchArea(100, 50));
         assertThat(s.demoSeabedDepthMeters()).isEqualTo(100);
         assertThat(s.seed()).isEqualTo(42L);
@@ -89,21 +89,31 @@ class SettingsTest {
     private static final DroneSpecification SIDE_SCAN =
             TestDrones.detectionDrone("side-scan-a", 1.5, 50.0);
     private static final DroneSpecification FAST = TestDrones.detectionDrone("fast-b", 2.5, 30.0);
+    private static final DroneSpecification DEMO_SIDE_SCAN =
+            TestDrones.detectionDrone(Settings.DEMO_DRONE_MODEL, 5.0, 10.0);
     private static final DroneCatalog CATALOG = new DroneCatalog(List.of(SIDE_SCAN, FAST));
 
     @Test
-    void fleetConfiguration_noFleetSet_usesTheDemoModelTimesTheAgentCount() {
-        // Without swarm.fleet the live demo keeps working as before: SWARM_AGENT_COUNT drones.
+    void fleetConfiguration_noFleetSet_usesTheDemoModelTimesTheDroneCount() {
+        // Without swarm.fleet the live demo keeps working as before: SWARM_DRONE_COUNT drones.
         // The demo model is named, not taken from its place in the catalog (#204).
-        DroneSpecification demoSideScan =
-                TestDrones.detectionDrone(Settings.DEMO_DRONE_MODEL, 5.0, 10.0);
-        DroneCatalog catalog = new DroneCatalog(List.of(SIDE_SCAN, FAST, demoSideScan));
-        Settings settings = load(Map.of(), props("swarm.agent-count", "8"));
+        DroneCatalog catalog = new DroneCatalog(List.of(SIDE_SCAN, FAST, DEMO_SIDE_SCAN));
+        Settings settings = load(Map.of(), props("swarm.drone-count", "8"));
 
         FleetConfiguration fleet = settings.fleetConfiguration(catalog);
 
-        assertThat(fleet).isEqualTo(FleetConfiguration.ofOneModel(demoSideScan, 8,
+        assertThat(fleet).isEqualTo(FleetConfiguration.ofOneModel(DEMO_SIDE_SCAN, 8,
                 new SearchPatternSettings.Boids(settings.boids())));
+    }
+
+    @Test
+    void fleetConfiguration_droneCountBelowOne_isRefusedByTheFleet() {
+        DroneCatalog catalog = new DroneCatalog(List.of(DEMO_SIDE_SCAN));
+        Settings settings = load(Map.of("SWARM_DRONE_COUNT", "0"), new Properties());
+
+        assertThatThrownBy(() -> settings.fleetConfiguration(catalog))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("drone count of model 'demo-side-scan-drone' must be >= 1, got 0");
     }
 
     @Test
@@ -193,12 +203,12 @@ class SettingsTest {
     void propertyFile_overridesDefaults() {
         Settings s = load(Map.of(), props(
                 "swarm.port", "50060",
-                "swarm.agent-count", "8",
+                "swarm.drone-count", "8",
                 "swarm.demo.search-area.width", "200",
                 "swarm.boids.cohesion-weight", "9.0"));
 
         assertThat(s.port()).isEqualTo(50060);
-        assertThat(s.agentCount()).isEqualTo(8);
+        assertThat(s.droneCount()).isEqualTo(8);
         assertThat(s.demoSearchArea()).isEqualTo(new SearchArea(200, 50));
         assertThat(s.boids().cohesionWeight()).isEqualTo(9.0);
         // untouched keys keep their builder default
@@ -257,13 +267,6 @@ class SettingsTest {
     }
 
     @Test
-    void agentCountBelowOne_throws() {
-        assertThatThrownBy(() -> load(Map.of("SWARM_AGENT_COUNT", "0"), new Properties()))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("agent count must be >= 1 (got 0)");
-    }
-
-    @Test
     void invalidSeed_throwsWithGuidance() {
         assertThatThrownBy(() -> load(Map.of("SWARM_SEED", "later"), new Properties()))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -318,7 +321,7 @@ class SettingsTest {
     void constructor_nullLossRisk_throwsWithTheFieldName() {
         Settings defaults = load(Map.of(), new Properties());
 
-        assertThatThrownBy(() -> new Settings(defaults.port(), defaults.agentCount(),
+        assertThatThrownBy(() -> new Settings(defaults.port(), defaults.droneCount(),
                 defaults.demoSearchArea(), defaults.demoSeabedDepthMeters(), defaults.seed(),
                 defaults.boids(), defaults.diagnostics(), defaults.predator(),
                 defaults.predatorEnabled(), null, defaults.droneCatalogLocation(),
@@ -412,6 +415,19 @@ class SettingsTest {
                             + " was removed: Boids hears the drones in the range of the acoustic"
                             + " modem of each model, and keeps them apart by the swath of their"
                             + " search sensors, both from the drone catalog (#245)");
+        }
+
+        @Test
+        void oldDroneCountKeys_stopTheStartWithTheNewNames() {
+            String expectedMessage = "SWARM_AGENT_COUNT / swarm.agent-count was renamed: use"
+                    + " SWARM_DRONE_COUNT / swarm.drone-count (#170)";
+
+            assertThatThrownBy(() -> load(Map.of("SWARM_AGENT_COUNT", "40"), new Properties()))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage(expectedMessage);
+            assertThatThrownBy(() -> load(Map.of(), props("swarm.agent-count", "40")))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage(expectedMessage);
         }
 
         @Test

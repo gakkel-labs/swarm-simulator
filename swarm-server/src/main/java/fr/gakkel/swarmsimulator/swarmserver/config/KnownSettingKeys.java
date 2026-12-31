@@ -22,7 +22,7 @@ final class KnownSettingKeys {
 
     static final Set<String> PROPERTIES = Set.of(
             // The server and the live demo.
-            "swarm.port", "swarm.agent-count", "swarm.fleet", "swarm.seed", "swarm.drone-catalog",
+            "swarm.port", "swarm.drone-count", "swarm.fleet", "swarm.seed", "swarm.drone-catalog",
             "swarm.loss-risk.level",
             "swarm.demo.search-area.width", "swarm.demo.search-area.length",
             "swarm.demo.seabed.depth",
@@ -46,6 +46,7 @@ final class KnownSettingKeys {
             "swarm.optimizer.line-spacings", "swarm.optimizer.success-threshold-percent",
             // Removed or moved: refused with a message that says where they went.
             "swarm.world.width", "swarm.world.height", "swarm.world.depth",
+            "swarm.agent-count",
             "swarm.scoring.drone-catalog",
             "swarm.scoring.search-area.width", "swarm.scoring.search-area.length",
             "swarm.scoring.seabed.depth", "swarm.scoring.drop-point",

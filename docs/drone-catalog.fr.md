@@ -62,7 +62,7 @@ relève de l'[ADR-0011](adr/0011-model-assumptions-and-scale.fr.md).
 | Variable | Propriété | Défaut |
 |---|---|---|
 | `SWARM_DRONE_CATALOG` | `swarm.drone-catalog` | `classpath:drone-catalog.json` |
-| `SWARM_FLEET` | `swarm.fleet` | vide : `SWARM_AGENT_COUNT` drones du modèle `demo-side-scan-drone` |
+| `SWARM_FLEET` | `swarm.fleet` | vide : `SWARM_DRONE_COUNT` drones du modèle `demo-side-scan-drone` |
 
 - La démo en direct et le scoring lisent le catalogue donné par `SWARM_DRONE_CATALOG` : le
   changer pour l'un le change pour l'autre. L'ancienne clé `SWARM_SCORING_DRONE_CATALOG` arrête un

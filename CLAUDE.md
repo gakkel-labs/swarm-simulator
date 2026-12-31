@@ -46,7 +46,7 @@ mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarms
 mvn -pl swarm-server test                        # tests du serveur
 mvn verify                                       # tout le build + tests
 ```
-Variables utiles : `SWARM_PORT`, `SWARM_SEED`, `SWARM_AGENT_COUNT`.
+Variables utiles : `SWARM_PORT`, `SWARM_SEED`, `SWARM_DRONE_COUNT`.
 
 ## Conventions de code
 - Java 21 : records, sealed classes, pattern matching bienvenus

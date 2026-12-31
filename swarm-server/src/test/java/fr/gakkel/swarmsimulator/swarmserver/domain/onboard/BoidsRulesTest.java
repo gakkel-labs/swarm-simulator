@@ -11,7 +11,8 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 class BoidsRulesTest {
 
@@ -42,14 +43,15 @@ class BoidsRulesTest {
 
         @Test
         void noNeighbors_returnsZero() {
-            assertEquals(Vector3D.ZERO, rules.separation(dronePosition, List.of()));
+            assertThat(rules.separation(dronePosition, List.of())).isEqualTo(Vector3D.ZERO);
         }
 
         @Test
         void coLocatedNeighbor_returnsZero() {
             var coLocated = tooClose(new Vector3D(0, 0, 0), RADIUS);
 
-            assertEquals(Vector3D.ZERO, rules.separation(dronePosition, List.of(coLocated)));
+            assertThat(rules.separation(dronePosition, List.of(coLocated)))
+                    .isEqualTo(Vector3D.ZERO);
         }
 
         @Test
@@ -58,9 +60,9 @@ class BoidsRulesTest {
 
             var result = rules.separation(dronePosition, List.of(neighbor));
 
-            assertEquals(-0.5, result.x(), DELTA);
-            assertEquals(0.0,  result.y(), DELTA);
-            assertEquals(0.0,  result.z(), DELTA);
+            assertThat(result.x()).isCloseTo(-0.5, within(DELTA));
+            assertThat(result.y()).isCloseTo(0.0, within(DELTA));
+            assertThat(result.z()).isCloseTo(0.0, within(DELTA));
         }
 
         @Test
@@ -70,7 +72,7 @@ class BoidsRulesTest {
             var far = rules.separation(dronePosition,
                     List.of(tooClose(new Vector3D(75, 0, 0), RADIUS)));
 
-            assertTrue(close.magnitude() > far.magnitude());
+            assertThat(close.magnitude() > far.magnitude()).isTrue();
         }
 
         @Test
@@ -79,7 +81,7 @@ class BoidsRulesTest {
 
             var result = rules.separation(dronePosition, List.of(neighbor));
 
-            assertTrue(result.magnitude() < 0.01);
+            assertThat(result.magnitude() < 0.01).isTrue();
         }
 
         @Test
@@ -89,7 +91,7 @@ class BoidsRulesTest {
 
             var result = rules.separation(dronePosition, List.of(neighbor));
 
-            assertEquals(-0.75, result.x(), DELTA);
+            assertThat(result.x()).isCloseTo(-0.75, within(DELTA));
         }
 
         @Test
@@ -99,7 +101,7 @@ class BoidsRulesTest {
 
             var result = rules.separation(dronePosition, List.of(first, second));
 
-            assertEquals(-0.5, result.x(), DELTA);
+            assertThat(result.x()).isCloseTo(-0.5, within(DELTA));
         }
 
         @Test
@@ -109,7 +111,7 @@ class BoidsRulesTest {
 
             var result = rules.separation(dronePosition, List.of(first, second));
 
-            assertEquals(-1.0, result.x(), DELTA);
+            assertThat(result.x()).isCloseTo(-1.0, within(DELTA));
         }
 
         @Test
@@ -119,7 +121,7 @@ class BoidsRulesTest {
 
             var result = rules.separation(dronePosition, List.of(left, right));
 
-            assertEquals(Vector3D.ZERO, result);
+            assertThat(result).isEqualTo(Vector3D.ZERO);
         }
 
         @Test
@@ -130,8 +132,8 @@ class BoidsRulesTest {
             var forceOnFirst  = rules.separation(first, List.of(tooClose(second, RADIUS)));
             var forceOnSecond = rules.separation(second, List.of(tooClose(first, RADIUS)));
 
-            assertEquals(-0.5, forceOnFirst.x(), DELTA);
-            assertEquals( 0.5, forceOnSecond.x(), DELTA);
+            assertThat(forceOnFirst.x()).isCloseTo(-0.5, within(DELTA));
+            assertThat(forceOnSecond.x()).isCloseTo(0.5, within(DELTA));
         }
     }
 
@@ -140,7 +142,7 @@ class BoidsRulesTest {
 
         @Test
         void noNeighbors_returnsZero() {
-            assertEquals(Vector3D.ZERO, rules.alignment(List.of()));
+            assertThat(rules.alignment(List.of())).isEqualTo(Vector3D.ZERO);
         }
 
         @Test
@@ -150,9 +152,9 @@ class BoidsRulesTest {
 
             var result = rules.alignment(List.of(n1, n2));
 
-            assertEquals(1.0, result.x(), DELTA);
-            assertEquals(0.0, result.y(), DELTA);
-            assertEquals(0.0, result.z(), DELTA);
+            assertThat(result.x()).isCloseTo(1.0, within(DELTA));
+            assertThat(result.y()).isCloseTo(0.0, within(DELTA));
+            assertThat(result.z()).isCloseTo(0.0, within(DELTA));
         }
 
         @Test
@@ -162,7 +164,7 @@ class BoidsRulesTest {
 
             var result = rules.alignment(List.of(n1, n2));
 
-            assertEquals(Vector3D.ZERO, result);
+            assertThat(result).isEqualTo(Vector3D.ZERO);
         }
     }
 
@@ -171,7 +173,7 @@ class BoidsRulesTest {
 
         @Test
         void noNeighbors_returnsZero() {
-            assertEquals(Vector3D.ZERO, rules.cohesion(dronePosition, List.of()));
+            assertThat(rules.cohesion(dronePosition, List.of())).isEqualTo(Vector3D.ZERO);
         }
 
         @Test
@@ -180,9 +182,9 @@ class BoidsRulesTest {
 
             var result = rules.cohesion(dronePosition, List.of(neighbor));
 
-            assertEquals(1.0, result.x(), DELTA);
-            assertEquals(0.0, result.y(), DELTA);
-            assertEquals(0.0, result.z(), DELTA);
+            assertThat(result.x()).isCloseTo(1.0, within(DELTA));
+            assertThat(result.y()).isCloseTo(0.0, within(DELTA));
+            assertThat(result.z()).isCloseTo(0.0, within(DELTA));
         }
 
         @Test
@@ -192,9 +194,9 @@ class BoidsRulesTest {
 
             var result = rules.cohesion(dronePosition, List.of(n1, n2));
 
-            assertEquals(1.0, result.x(), DELTA);
-            assertEquals(0.0, result.y(), DELTA);
-            assertEquals(0.0, result.z(), DELTA);
+            assertThat(result.x()).isCloseTo(1.0, within(DELTA));
+            assertThat(result.y()).isCloseTo(0.0, within(DELTA));
+            assertThat(result.z()).isCloseTo(0.0, within(DELTA));
         }
 
         @Test
@@ -206,9 +208,9 @@ class BoidsRulesTest {
 
             var result = rules.cohesion(dronePosition, List.of(b, c));
 
-            assertEquals(1.0, result.x(), DELTA);
-            assertEquals(0.0, result.y(), DELTA);
-            assertEquals(0.0, result.z(), DELTA);
+            assertThat(result.x()).isCloseTo(1.0, within(DELTA));
+            assertThat(result.y()).isCloseTo(0.0, within(DELTA));
+            assertThat(result.z()).isCloseTo(0.0, within(DELTA));
         }
     }
 
@@ -225,9 +227,9 @@ class BoidsRulesTest {
                     List.of(atRest(neighbor.position())));
             var expected = separationOnlyRules.separation(dronePosition, List.of(neighbor)).scale(2.0);
 
-            assertEquals(expected.x(), steer.x(), DELTA);
-            assertEquals(expected.y(), steer.y(), DELTA);
-            assertEquals(expected.z(), steer.z(), DELTA);
+            assertThat(steer.x()).isCloseTo(expected.x(), within(DELTA));
+            assertThat(steer.y()).isCloseTo(expected.y(), within(DELTA));
+            assertThat(steer.z()).isCloseTo(expected.z(), within(DELTA));
         }
 
         @Test
@@ -246,9 +248,9 @@ class BoidsRulesTest {
             var steer = fixedRules.steer(dronePosition,
                     List.of(tooClose(neighbor.position(), 10.0)), List.of(neighbor));
 
-            assertEquals( 0.6, steer.x(), DELTA);
-            assertEquals( 1.5, steer.y(), DELTA);
-            assertEquals( 0.0, steer.z(), DELTA);
+            assertThat(steer.x()).isCloseTo(0.6, within(DELTA));
+            assertThat(steer.y()).isCloseTo(1.5, within(DELTA));
+            assertThat(steer.z()).isCloseTo(0.0, within(DELTA));
         }
 
         @Test
@@ -262,9 +264,9 @@ class BoidsRulesTest {
             var steer = fixedRules.steer(dronePosition, List.of(), List.of(neighbor));
 
             // alignment (0, 1.5, 0) + cohesion (1.5, 0, 0), no separation
-            assertEquals(1.5, steer.x(), DELTA);
-            assertEquals(1.5, steer.y(), DELTA);
-            assertEquals(0.0, steer.z(), DELTA);
+            assertThat(steer.x()).isCloseTo(1.5, within(DELTA));
+            assertThat(steer.y()).isCloseTo(1.5, within(DELTA));
+            assertThat(steer.z()).isCloseTo(0.0, within(DELTA));
         }
     }
 
@@ -277,31 +279,33 @@ class BoidsRulesTest {
         @Test
         void farFromWalls_returnsZero() {
             var position = new Vector3D(50, -50, 25);
-            assertEquals(Vector3D.ZERO, rules.boundaryRepulsion(position, SEARCH_AREA, SEABED_DEPTH));
+            assertThat(rules.boundaryRepulsion(position, SEARCH_AREA, SEABED_DEPTH))
+                    .isEqualTo(Vector3D.ZERO);
         }
 
         @Test
         void nearXMinWall_forcePushesPositiveX() {
             var position = new Vector3D(5, -50, 25);
             var force = rules.boundaryRepulsion(position, SEARCH_AREA, SEABED_DEPTH);
-            assertTrue(force.x() > 0, "force should push away from x=0 wall");
-            assertEquals(0.0, force.y(), DELTA);
-            assertEquals(0.0, force.z(), DELTA);
+            assertThat(force.x() > 0).as("force should push away from x=0 wall").isTrue();
+            assertThat(force.y()).isCloseTo(0.0, within(DELTA));
+            assertThat(force.z()).isCloseTo(0.0, within(DELTA));
         }
 
         @Test
         void atExactRadiusBoundary_returnsZero() {
             var position = new Vector3D(DEFAULT_CONFIG.boundaryRepulsionRadius(), -50, 25);
-            assertEquals(Vector3D.ZERO, rules.boundaryRepulsion(position, SEARCH_AREA, SEABED_DEPTH));
+            assertThat(rules.boundaryRepulsion(position, SEARCH_AREA, SEABED_DEPTH))
+                    .isEqualTo(Vector3D.ZERO);
         }
 
         @Test
         void nearXMaxWall_forcePushesNegativeX_andYZAreZero() {
             var position = new Vector3D(95, -50, 25);
             var force = rules.boundaryRepulsion(position, SEARCH_AREA, SEABED_DEPTH);
-            assertTrue(force.x() < 0, "force should push away from x=width wall");
-            assertEquals(0.0, force.y(), DELTA);
-            assertEquals(0.0, force.z(), DELTA);
+            assertThat(force.x() < 0).as("force should push away from x=width wall").isTrue();
+            assertThat(force.y()).isCloseTo(0.0, within(DELTA));
+            assertThat(force.z()).isCloseTo(0.0, within(DELTA));
         }
 
         // The Y axis goes from the seabed (negative) to 0 at the surface (ADR-0007).
@@ -309,18 +313,22 @@ class BoidsRulesTest {
         void nearSurface_forcePushesDown() {
             var position = new Vector3D(50, -5, 25);
             var force = rules.boundaryRepulsion(position, SEARCH_AREA, SEABED_DEPTH);
-            assertTrue(force.y() < 0, "force should push away from the surface (y = 0)");
-            assertEquals(0.0, force.x(), DELTA);
-            assertEquals(0.0, force.z(), DELTA);
+            assertThat(force.y() < 0)
+                    .as("force should push away from the surface (y = 0)")
+                    .isTrue();
+            assertThat(force.x()).isCloseTo(0.0, within(DELTA));
+            assertThat(force.z()).isCloseTo(0.0, within(DELTA));
         }
 
         @Test
         void nearSeabed_forcePushesUp() {
             var position = new Vector3D(50, -95, 25);
             var force = rules.boundaryRepulsion(position, SEARCH_AREA, SEABED_DEPTH);
-            assertTrue(force.y() > 0, "force should push away from the seabed (y = -height)");
-            assertEquals(0.0, force.x(), DELTA);
-            assertEquals(0.0, force.z(), DELTA);
+            assertThat(force.y() > 0)
+                    .as("force should push away from the seabed (y = -height)")
+                    .isTrue();
+            assertThat(force.x()).isCloseTo(0.0, within(DELTA));
+            assertThat(force.z()).isCloseTo(0.0, within(DELTA));
         }
     }
 
@@ -329,7 +337,7 @@ class BoidsRulesTest {
 
         @Test
         void emptyObstacles_returnsZero() {
-            assertEquals(Vector3D.ZERO, rules.obstacleAvoidance(dronePosition, List.of()));
+            assertThat(rules.obstacleAvoidance(dronePosition, List.of())).isEqualTo(Vector3D.ZERO);
         }
 
         @Test
@@ -337,7 +345,8 @@ class BoidsRulesTest {
             // avoidanceRadius=8, obstacle r=2 at (20,0,0), agent at (0,0,0) → gap=18 > 8 → no force
             var obstacle = new Obstacle(new Vector3D(20, 0, 0), 2.0);
 
-            assertEquals(Vector3D.ZERO, rules.obstacleAvoidance(dronePosition, List.of(obstacle)));
+            assertThat(rules.obstacleAvoidance(dronePosition, List.of(obstacle)))
+                    .isEqualTo(Vector3D.ZERO);
         }
 
         @Test
@@ -347,9 +356,11 @@ class BoidsRulesTest {
 
             var force = rules.obstacleAvoidance(dronePosition, List.of(obstacle));
 
-            assertTrue(force.x() < 0, "force should push agent away from obstacle along -x");
-            assertEquals(0.0, force.y(), DELTA);
-            assertEquals(0.0, force.z(), DELTA);
+            assertThat(force.x() < 0)
+                    .as("force should push agent away from obstacle along -x")
+                    .isTrue();
+            assertThat(force.y()).isCloseTo(0.0, within(DELTA));
+            assertThat(force.z()).isCloseTo(0.0, within(DELTA));
         }
 
         @Test
@@ -364,8 +375,10 @@ class BoidsRulesTest {
             double farMag  = rules.obstacleAvoidance(farPosition,  List.of(obstacle)).magnitude();
             double nearMag = rules.obstacleAvoidance(nearPosition, List.of(obstacle)).magnitude();
 
-            assertTrue(nearMag > farMag,
-                    "agent closer to obstacle must receive stronger force (near=" + nearMag + " far=" + farMag + ")");
+            assertThat(nearMag > farMag)
+                    .as("agent closer to obstacle must receive stronger force (near="
+                            + nearMag + " far=" + farMag + ")")
+                    .isTrue();
         }
 
         @Test
@@ -376,8 +389,8 @@ class BoidsRulesTest {
 
             var force = rules.obstacleAvoidance(surfacePosition, List.of(obstacle));
 
-            assertEquals(1.0, force.magnitude(), DELTA);
-            assertEquals(-1.0, force.x(), DELTA);
+            assertThat(force.magnitude()).isCloseTo(1.0, within(DELTA));
+            assertThat(force.x()).isCloseTo(-1.0, within(DELTA));
         }
 
         @Test
@@ -388,8 +401,10 @@ class BoidsRulesTest {
 
             var force = rules.obstacleAvoidance(insidePosition, List.of(obstacle));
 
-            assertEquals(1.0, force.magnitude(), DELTA);
-            assertTrue(force.x() > 0, "agent inside obstacle should be pushed outward along +x");
+            assertThat(force.magnitude()).isCloseTo(1.0, within(DELTA));
+            assertThat(force.x() > 0)
+                    .as("agent inside obstacle should be pushed outward along +x")
+                    .isTrue();
         }
 
         @Test
@@ -397,7 +412,8 @@ class BoidsRulesTest {
             // degenerate: no defined direction, skip rather than NaN
             var obstacle = new Obstacle(new Vector3D(0, 0, 0), 2.0);
 
-            assertEquals(Vector3D.ZERO, rules.obstacleAvoidance(dronePosition, List.of(obstacle)));
+            assertThat(rules.obstacleAvoidance(dronePosition, List.of(obstacle)))
+                    .isEqualTo(Vector3D.ZERO);
         }
 
         @Test
@@ -407,9 +423,9 @@ class BoidsRulesTest {
 
             var force = rules.obstacleAvoidance(dronePosition, List.of(left, right));
 
-            assertEquals(0.0, force.x(), DELTA);
-            assertEquals(0.0, force.y(), DELTA);
-            assertEquals(0.0, force.z(), DELTA);
+            assertThat(force.x()).isCloseTo(0.0, within(DELTA));
+            assertThat(force.y()).isCloseTo(0.0, within(DELTA));
+            assertThat(force.z()).isCloseTo(0.0, within(DELTA));
         }
     }
 
@@ -423,9 +439,11 @@ class BoidsRulesTest {
 
             var result = rules.threatFlee(position, threat);
 
-            assertTrue(result.x() > 0, "repulsion should point away from the threat (x+)");
-            assertEquals(0.0, result.y(), DELTA);
-            assertEquals(0.0, result.z(), DELTA);
+            assertThat(result.x() > 0)
+                    .as("repulsion should point away from the threat (x+)")
+                    .isTrue();
+            assertThat(result.y()).isCloseTo(0.0, within(DELTA));
+            assertThat(result.z()).isCloseTo(0.0, within(DELTA));
         }
 
         @Test
@@ -437,7 +455,7 @@ class BoidsRulesTest {
 
             var result = localRules.threatFlee(position, threat);
 
-            assertEquals(Vector3D.ZERO, result);
+            assertThat(result).isEqualTo(Vector3D.ZERO);
         }
 
         @Test
@@ -447,7 +465,7 @@ class BoidsRulesTest {
 
             var result = rules.threatFlee(position, threat);
 
-            assertEquals(Vector3D.ZERO, result);
+            assertThat(result).isEqualTo(Vector3D.ZERO);
         }
     }
 }

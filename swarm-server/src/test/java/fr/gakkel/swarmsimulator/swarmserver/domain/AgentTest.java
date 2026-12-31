@@ -4,7 +4,8 @@ import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class AgentTest {
 
@@ -21,10 +22,10 @@ class AgentTest {
         var agent = new Agent(id, TestDrones.DEMO_DETECTION_DRONE, SOME_POS, SOME_VEL);
 
         // Assert
-        assertEquals(id, agent.id());
-        assertEquals(TestDrones.DEMO_DETECTION_DRONE, agent.specification());
-        assertEquals(SOME_POS, agent.position());
-        assertEquals(SOME_VEL, agent.velocity());
+        assertThat(agent.id()).isEqualTo(id);
+        assertThat(agent.specification()).isEqualTo(TestDrones.DEMO_DETECTION_DRONE);
+        assertThat(agent.position()).isEqualTo(SOME_POS);
+        assertThat(agent.velocity()).isEqualTo(SOME_VEL);
     }
 
     @Test
@@ -36,8 +37,8 @@ class AgentTest {
         agent.update(SOME_POS, SOME_VEL);
 
         // Assert
-        assertEquals(SOME_POS, agent.position());
-        assertEquals(SOME_VEL, agent.velocity());
+        assertThat(agent.position()).isEqualTo(SOME_POS);
+        assertThat(agent.velocity()).isEqualTo(SOME_VEL);
     }
 
     @Test
@@ -46,7 +47,7 @@ class AgentTest {
         var a1 = new Agent(id, TestDrones.DEMO_DETECTION_DRONE, ORIGIN, Vector3D.ZERO);
         var a2 = new Agent(id, TestDrones.scoringDetectionDrone(), SOME_POS, SOME_VEL);
 
-        assertEquals(a1, a2);
+        assertThat(a2).isEqualTo(a1);
     }
 
     @Test
@@ -54,7 +55,7 @@ class AgentTest {
         var a1 = TestDrones.droneAt(ORIGIN);
         var a2 = TestDrones.droneAt(ORIGIN);
 
-        assertNotEquals(a1, a2);
+        assertThat(a2).isNotEqualTo(a1);
     }
 
     @Test
@@ -63,41 +64,44 @@ class AgentTest {
         var a1 = new Agent(id, TestDrones.DEMO_DETECTION_DRONE, ORIGIN, Vector3D.ZERO);
         var a2 = new Agent(id, TestDrones.DEMO_DETECTION_DRONE, ORIGIN, Vector3D.ZERO);
 
-        assertEquals(a1.hashCode(), a2.hashCode());
+        assertThat(a2.hashCode()).isEqualTo(a1.hashCode());
     }
 
     @Test
     void constructor_nullId_throwsNullPointerException() {
-        assertThrows(NullPointerException.class,
-                () -> new Agent(null, TestDrones.DEMO_DETECTION_DRONE, ORIGIN, Vector3D.ZERO));
+        assertThatThrownBy(
+                () -> new Agent(null, TestDrones.DEMO_DETECTION_DRONE, ORIGIN, Vector3D.ZERO))
+                .isInstanceOf(NullPointerException.class);
     }
 
     @Test
     void type_detectionDrone_comesFromTheSpecification() {
         var agent = TestDrones.droneAt(ORIGIN);
 
-        assertEquals(AgentType.EXPLORER, agent.type());
+        assertThat(agent.type()).isEqualTo(AgentType.EXPLORER);
     }
 
     @Test
     void constructor_nullSpecification_throwsNullPointerException() {
         var id = UUID.randomUUID();
-        assertThrows(NullPointerException.class,
-                () -> new Agent(id, null, ORIGIN, Vector3D.ZERO));
+        assertThatThrownBy(() -> new Agent(id, null, ORIGIN, Vector3D.ZERO))
+                .isInstanceOf(NullPointerException.class);
     }
 
     @Test
     void update_nullPosition_throwsNullPointerException() {
         var agent = TestDrones.droneAt(ORIGIN);
 
-        assertThrows(NullPointerException.class, () -> agent.update(null, Vector3D.ZERO));
+        assertThatThrownBy(() -> agent.update(null, Vector3D.ZERO))
+                .isInstanceOf(NullPointerException.class);
     }
 
     @Test
     void update_nullVelocity_throwsNullPointerException() {
         var agent = TestDrones.droneAt(ORIGIN);
 
-        assertThrows(NullPointerException.class, () -> agent.update(ORIGIN, null));
+        assertThatThrownBy(() -> agent.update(ORIGIN, null))
+                .isInstanceOf(NullPointerException.class);
     }
 
 
@@ -110,7 +114,7 @@ class AgentTest {
         agent.update(SOME_POS, SOME_VEL);
         Motion motion = agent.motion();
 
-        assertEquals(SOME_POS, motion.position());
-        assertEquals(SOME_VEL, motion.velocity());
+        assertThat(motion.position()).isEqualTo(SOME_POS);
+        assertThat(motion.velocity()).isEqualTo(SOME_VEL);
     }
 }

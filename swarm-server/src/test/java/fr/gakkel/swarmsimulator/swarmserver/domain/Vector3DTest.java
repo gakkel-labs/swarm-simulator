@@ -2,7 +2,8 @@ package fr.gakkel.swarmsimulator.swarmserver.domain;
 
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 class Vector3DTest {
 
@@ -16,7 +17,7 @@ class Vector3DTest {
         var result = a.add(b);
 
         // Assert
-        assertEquals(new Vector3D(5, 7, 9), result);
+        assertThat(result).isEqualTo(new Vector3D(5, 7, 9));
     }
 
     @Test
@@ -26,7 +27,7 @@ class Vector3DTest {
 
         var result = a.subtract(b);
 
-        assertEquals(new Vector3D(3, 3, 3), result);
+        assertThat(result).isEqualTo(new Vector3D(3, 3, 3));
     }
 
     @Test
@@ -35,21 +36,21 @@ class Vector3DTest {
 
         var result = v.scale(2.0);
 
-        assertEquals(new Vector3D(2, 4, 6), result);
+        assertThat(result).isEqualTo(new Vector3D(2, 4, 6));
     }
 
     @Test
     void magnitude_unitAlongX_returnsOne() {
         var v = new Vector3D(1, 0, 0);
 
-        assertEquals(1.0, v.magnitude(), 1e-9);
+        assertThat(v.magnitude()).isCloseTo(1.0, within(1e-9));
     }
 
     @Test
     void magnitude_pythagorean345_returnsFive() {
         var v = new Vector3D(3, 4, 0);
 
-        assertEquals(5.0, v.magnitude(), 1e-9);
+        assertThat(v.magnitude()).isCloseTo(5.0, within(1e-9));
     }
 
     @Test
@@ -58,21 +59,21 @@ class Vector3DTest {
 
         var result = v.normalize();
 
-        assertEquals(1.0, result.magnitude(), 1e-9);
+        assertThat(result.magnitude()).isCloseTo(1.0, within(1e-9));
     }
 
     @Test
     void normalize_zeroVector_returnsZero() {
         var result = Vector3D.ZERO.normalize();
 
-        assertEquals(Vector3D.ZERO, result);
+        assertThat(result).isEqualTo(Vector3D.ZERO);
     }
 
     @Test
     void distanceTo_samePoint_returnsZero() {
         var v = new Vector3D(1, 2, 3);
 
-        assertEquals(0.0, v.distanceTo(v), 1e-9);
+        assertThat(v.distanceTo(v)).isCloseTo(0.0, within(1e-9));
     }
 
     @Test
@@ -80,7 +81,7 @@ class Vector3DTest {
         var a = new Vector3D(0, 0, 0);
         var b = new Vector3D(3, 4, 0);
 
-        assertEquals(5.0, a.distanceTo(b), 1e-9);
+        assertThat(a.distanceTo(b)).isCloseTo(5.0, within(1e-9));
     }
 
     @Test
@@ -88,7 +89,7 @@ class Vector3DTest {
         var a = new Vector3D(1, 0, 0);
         var b = new Vector3D(0, 1, 0);
 
-        assertEquals(0.0, a.dot(b), 1e-9);
+        assertThat(a.dot(b)).isCloseTo(0.0, within(1e-9));
     }
 
     @Test
@@ -96,7 +97,7 @@ class Vector3DTest {
         var a = new Vector3D(2, 0, 0);
         var b = new Vector3D(3, 0, 0);
 
-        assertEquals(6.0, a.dot(b), 1e-9);
+        assertThat(a.dot(b)).isCloseTo(6.0, within(1e-9));
     }
 
 
@@ -105,6 +106,6 @@ class Vector3DTest {
         var first = new Vector3D(1, 2, 3);
         var second = new Vector3D(4, 6, 3);
 
-        assertEquals(25.0, first.distanceSquaredTo(second), 1e-9);
+        assertThat(first.distanceSquaredTo(second)).isCloseTo(25.0, within(1e-9));
     }
 }

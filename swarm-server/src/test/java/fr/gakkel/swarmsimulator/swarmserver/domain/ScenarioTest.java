@@ -4,9 +4,8 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ScenarioTest {
 
@@ -16,27 +15,27 @@ class ScenarioTest {
 
         Scenario scenario = Scenario.withWreckAt(wreckPosition, 42L);
 
-        assertEquals(Optional.of(wreckPosition), scenario.wreckPosition());
-        assertEquals(42L, scenario.seed());
+        assertThat(scenario.wreckPosition()).isEqualTo(Optional.of(wreckPosition));
+        assertThat(scenario.seed()).isEqualTo(42L);
     }
 
     @Test
     void withoutWreck_hasNoWreckPosition() {
         Scenario scenario = Scenario.withoutWreck(7L);
 
-        assertTrue(scenario.wreckPosition().isEmpty());
-        assertEquals(7L, scenario.seed());
+        assertThat(scenario.wreckPosition()).isEmpty();
+        assertThat(scenario.seed()).isEqualTo(7L);
     }
 
     @Test
     void sameWreckAndSameSeed_areTheSameScenario() {
         // A value object: no identity, two scenarios with the same values are equal.
-        assertEquals(Scenario.withWreckAt(new Vector3D(1, -2, 3), 5L),
-                Scenario.withWreckAt(new Vector3D(1, -2, 3), 5L));
+        assertThat(Scenario.withWreckAt(new Vector3D(1, -2, 3), 5L))
+                .isEqualTo(Scenario.withWreckAt(new Vector3D(1, -2, 3), 5L));
     }
 
     @Test
     void nullWreckPosition_throwsNullPointerException() {
-        assertThrows(NullPointerException.class, () -> new Scenario(null, 1L));
+        assertThatThrownBy(() -> new Scenario(null, 1L)).isInstanceOf(NullPointerException.class);
     }
 }

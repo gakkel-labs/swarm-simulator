@@ -2,7 +2,8 @@ package fr.gakkel.swarmsimulator.swarmserver.domain;
 
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class TargetTest {
 
@@ -12,19 +13,20 @@ class TargetTest {
 
         Target target = new Target(position, new SimulationClock());
 
-        assertEquals(position, target.position());
+        assertThat(target.position()).isEqualTo(position);
     }
 
     @Test
     void constructor_nullPosition_throwsNullPointerException() {
-        assertThrows(NullPointerException.class, () -> new Target(null, new SimulationClock()));
+        assertThatThrownBy(() -> new Target(null, new SimulationClock()))
+                .isInstanceOf(NullPointerException.class);
     }
 
     @Test
     void isFound_initiallyFalse() {
         Target target = new Target(new Vector3D(0, 0, 0), new SimulationClock());
 
-        assertFalse(target.isFound());
+        assertThat(target.isFound()).isFalse();
     }
 
     @Test
@@ -33,8 +35,8 @@ class TargetTest {
 
         target.markFound("agent-42");
 
-        assertTrue(target.isFound());
-        assertEquals("agent-42", target.foundByAgentId());
+        assertThat(target.isFound()).isTrue();
+        assertThat(target.foundByAgentId()).isEqualTo("agent-42");
     }
 
     @Test
@@ -43,12 +45,13 @@ class TargetTest {
         target.markFound("agent-first");
         target.markFound("agent-second");
 
-        assertEquals("agent-first", target.foundByAgentId());
+        assertThat(target.foundByAgentId()).isEqualTo("agent-first");
     }
 
     @Test
     void constructor_nullClock_throwsNullPointerException() {
-        assertThrows(NullPointerException.class, () -> new Target(new Vector3D(0, 0, 0), null));
+        assertThatThrownBy(() -> new Target(new Vector3D(0, 0, 0), null))
+                .isInstanceOf(NullPointerException.class);
     }
 
     @Test
@@ -59,7 +62,7 @@ class TargetTest {
 
         clock.advance(3.0);
 
-        assertEquals(3.0, target.elapsedSeconds());
+        assertThat(target.elapsedSeconds()).isEqualTo(3.0);
     }
 
     @Test
@@ -72,6 +75,6 @@ class TargetTest {
         target.markFound("agent-42");
         clock.advance(10.0);
 
-        assertEquals(4.5, target.foundAtElapsedS());
+        assertThat(target.foundAtElapsedS()).isEqualTo(4.5);
     }
 }

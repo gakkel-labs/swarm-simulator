@@ -17,7 +17,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -91,7 +91,7 @@ class SwarmObserverImplTest {
         }, mockExecutor);
         failingImpl.subscribeWorldState(SubscribeRequest.newBuilder().setClientId("unity").build(), mockObserver);
 
-        assertDoesNotThrow(failingImpl::broadcast);
+        assertThatCode(failingImpl::broadcast).doesNotThrowAnyException();
     }
 
     @Test

@@ -5,9 +5,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 
 class LossRiskLevelTest {
 
@@ -19,19 +19,21 @@ class LossRiskLevelTest {
 
         @Test
         void levels_giveTheAgreedChanceOfLosingADroneInOneDayOfDiving() {
-            assertEquals(0.0, LossRiskLevel.NONE.lossProbabilityPerDay());
-            assertEquals(0.002, LossRiskLevel.LOW.lossProbabilityPerDay());
-            assertEquals(0.02, LossRiskLevel.MEDIUM.lossProbabilityPerDay());
-            assertEquals(0.05, LossRiskLevel.HIGH.lossProbabilityPerDay());
-            assertEquals(0.15, LossRiskLevel.EXTREME.lossProbabilityPerDay());
+            assertThat(LossRiskLevel.NONE.lossProbabilityPerDay()).isEqualTo(0.0);
+            assertThat(LossRiskLevel.LOW.lossProbabilityPerDay()).isEqualTo(0.002);
+            assertThat(LossRiskLevel.MEDIUM.lossProbabilityPerDay()).isEqualTo(0.02);
+            assertThat(LossRiskLevel.HIGH.lossProbabilityPerDay()).isEqualTo(0.05);
+            assertThat(LossRiskLevel.EXTREME.lossProbabilityPerDay()).isEqualTo(0.15);
         }
 
         @Test
         void eachLevel_isRiskierThanThePreviousOne() {
             LossRiskLevel[] levels = LossRiskLevel.values();
             for (int index = 1; index < levels.length; index++) {
-                assertTrue(levels[index].lossProbabilityPerDay()
-                        > levels[index - 1].lossProbabilityPerDay(), levels[index].name());
+                assertThat(levels[index].lossProbabilityPerDay()
+                        > levels[index - 1].lossProbabilityPerDay())
+                        .as(levels[index].name())
+                        .isTrue();
             }
         }
     }
@@ -42,8 +44,8 @@ class LossRiskLevelTest {
         @ParameterizedTest
         @EnumSource(LossRiskLevel.class)
         void oneDay_givesTheProbabilityPerDay(LossRiskLevel level) {
-            assertEquals(level.lossProbabilityPerDay(),
-                    level.lossProbabilityDuring(SECONDS_PER_DAY), 1e-12);
+            assertThat(level.lossProbabilityDuring(SECONDS_PER_DAY))
+                    .isCloseTo(level.lossProbabilityPerDay(), within(1e-12));
         }
 
         @Test
@@ -51,33 +53,34 @@ class LossRiskLevelTest {
             // Surviving two days = surviving the first day and the second: 0.98 x 0.98.
             double survivalTwoDays = 0.98 * 0.98;
 
-            assertEquals(1 - survivalTwoDays,
-                    LossRiskLevel.MEDIUM.lossProbabilityDuring(2 * SECONDS_PER_DAY), 1e-12);
+            assertThat(LossRiskLevel.MEDIUM.lossProbabilityDuring(2 * SECONDS_PER_DAY))
+                    .isCloseTo(1 - survivalTwoDays, within(1e-12));
         }
 
         @Test
         void oneSimulationStep_isTinyButNotZero() {
             double probability = LossRiskLevel.LOW.lossProbabilityDuring(ONE_STEP_SECONDS);
 
-            assertTrue(probability > 0, "the risk must not vanish in a short step");
-            assertTrue(probability < 1e-7, "got " + probability);
+            assertThat(probability > 0).as("the risk must not vanish in a short step").isTrue();
+            assertThat(probability < 1e-7).as("got " + probability).isTrue();
         }
 
         @Test
         void none_neverLosesADrone() {
-            assertEquals(0.0, LossRiskLevel.NONE.lossProbabilityDuring(10 * SECONDS_PER_DAY));
+            assertThat(LossRiskLevel.NONE.lossProbabilityDuring(10 * SECONDS_PER_DAY))
+                    .isEqualTo(0.0);
         }
 
         @Test
         void negativeDuration_throwsIllegalArgumentException() {
-            assertThrows(IllegalArgumentException.class,
-                    () -> LossRiskLevel.LOW.lossProbabilityDuring(-1.0));
+            assertThatThrownBy(() -> LossRiskLevel.LOW.lossProbabilityDuring(-1.0))
+                    .isInstanceOf(IllegalArgumentException.class);
         }
 
         @Test
         void notANumberDuration_throwsIllegalArgumentException() {
-            assertThrows(IllegalArgumentException.class,
-                    () -> LossRiskLevel.LOW.lossProbabilityDuring(Double.NaN));
+            assertThatThrownBy(() -> LossRiskLevel.LOW.lossProbabilityDuring(Double.NaN))
+                    .isInstanceOf(IllegalArgumentException.class);
         }
     }
 
@@ -86,21 +89,20 @@ class LossRiskLevelTest {
 
         @Test
         void lowerCaseName_givesTheLevel() {
-            assertEquals(LossRiskLevel.EXTREME, LossRiskLevel.fromSetting("extreme"));
+            assertThat(LossRiskLevel.fromSetting("extreme")).isEqualTo(LossRiskLevel.EXTREME);
         }
 
         @Test
         void spacesAndUpperCase_areAccepted() {
-            assertEquals(LossRiskLevel.MEDIUM, LossRiskLevel.fromSetting(" Medium "));
+            assertThat(LossRiskLevel.fromSetting(" Medium ")).isEqualTo(LossRiskLevel.MEDIUM);
         }
 
         @Test
         void unknownName_throwsWithTheAllowedValues() {
-            IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
-                    () -> LossRiskLevel.fromSetting("huge"));
-
-            assertEquals("loss risk level 'huge' is unknown; expected one of: "
-                    + "none, low, medium, high, extreme", exception.getMessage());
+            assertThatThrownBy(() -> LossRiskLevel.fromSetting("huge"))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("loss risk level 'huge' is unknown; expected one of: "
+                            + "none, low, medium, high, extreme");
         }
     }
 }

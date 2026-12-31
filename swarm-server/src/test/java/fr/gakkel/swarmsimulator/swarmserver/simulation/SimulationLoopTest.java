@@ -20,7 +20,9 @@ import java.util.List;
 import java.util.Random;
 import java.util.concurrent.ScheduledExecutorService;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.Mockito.*;
 
 class SimulationLoopTest {
@@ -53,7 +55,7 @@ class SimulationLoopTest {
 
         for (int tick = 0; tick < SimulationLoop.TICK_RATE_HZ; tick++) liveLoop.tick();
 
-        assertEquals(1.0, simulation.clock().elapsedSeconds(), 1e-9);
+        assertThat(simulation.clock().elapsedSeconds()).isCloseTo(1.0, within(1e-9));
     }
 
     @Test
@@ -65,8 +67,8 @@ class SimulationLoopTest {
         var liveLoop = new SimulationLoop(simulation, REFERENCE_SPEED, DIAGNOSTICS,
                 mock(ScheduledExecutorService.class), null);
 
-        assertDoesNotThrow(liveLoop::tick);
-        assertEquals(1.0, simulation.clock().elapsedSeconds());
+        assertThatCode(liveLoop::tick).doesNotThrowAnyException();
+        assertThat(simulation.clock().elapsedSeconds()).isEqualTo(1.0);
     }
 
     @Nested
@@ -75,14 +77,16 @@ class SimulationLoopTest {
         @Test
         void singleAgent_centroidEqualsItsPosition() {
             var agent = TestDrones.droneAt(new Vector3D(10, 20, 30));
-            assertEquals(new Vector3D(10, 20, 30), SimulationLoop.computeCentroid(List.of(agent)));
+            assertThat(SimulationLoop.computeCentroid(List.of(agent)))
+                    .isEqualTo(new Vector3D(10, 20, 30));
         }
 
         @Test
         void twoSymmetricAgents_centroidIsOrigin() {
             var leftAgent  = TestDrones.droneAt(new Vector3D(-5, 0, 0));
             var rightAgent = TestDrones.droneAt(new Vector3D( 5, 0, 0));
-            assertEquals(new Vector3D(0, 0, 0), SimulationLoop.computeCentroid(List.of(leftAgent, rightAgent)));
+            assertThat(SimulationLoop.computeCentroid(List.of(leftAgent, rightAgent)))
+                    .isEqualTo(new Vector3D(0, 0, 0));
         }
     }
 
@@ -94,7 +98,9 @@ class SimulationLoopTest {
             var firstAgent  = TestDrones.droneAt(new Vector3D(5, 5, 5));
             var secondAgent = TestDrones.droneAt(new Vector3D(5, 5, 5));
             Vector3D centroid = SimulationLoop.computeCentroid(List.of(firstAgent, secondAgent));
-            assertEquals(0.0, SimulationLoop.computePositionStandardDeviation(List.of(firstAgent, secondAgent), centroid), 1e-9);
+            assertThat(SimulationLoop.computePositionStandardDeviation(
+                    List.of(firstAgent, secondAgent), centroid))
+                    .isCloseTo(0.0, within(1e-9));
         }
 
         @Test
@@ -103,7 +109,9 @@ class SimulationLoopTest {
             var firstAgent  = TestDrones.droneAt(new Vector3D(0, 0, 0));
             var secondAgent = TestDrones.droneAt(new Vector3D(10, 0, 0));
             Vector3D centroid = SimulationLoop.computeCentroid(List.of(firstAgent, secondAgent));
-            assertEquals(5.0, SimulationLoop.computePositionStandardDeviation(List.of(firstAgent, secondAgent), centroid), 1e-9);
+            assertThat(SimulationLoop.computePositionStandardDeviation(
+                    List.of(firstAgent, secondAgent), centroid))
+                    .isCloseTo(5.0, within(1e-9));
         }
 
         @Test
@@ -114,8 +122,9 @@ class SimulationLoopTest {
             double sigmaC = SimulationLoop.computePositionStandardDeviation(converged, SimulationLoop.computeCentroid(converged));
             double sigmaS = SimulationLoop.computePositionStandardDeviation(scattered, SimulationLoop.computeCentroid(scattered));
 
-            assertTrue(sigmaS > sigmaC,
-                    "scattered σ=" + sigmaS + " should exceed converged σ=" + sigmaC);
+            assertThat(sigmaS > sigmaC)
+                    .as("scattered σ=" + sigmaS + " should exceed converged σ=" + sigmaC)
+                    .isTrue();
         }
     }
 
@@ -128,7 +137,7 @@ class SimulationLoopTest {
 
             double gap = SimulationLoop.minObstacleGap(List.of(agent), List.of());
 
-            assertEquals(Double.POSITIVE_INFINITY, gap);
+            assertThat(gap).isEqualTo(Double.POSITIVE_INFINITY);
         }
 
         @Test
@@ -138,7 +147,7 @@ class SimulationLoopTest {
 
             double gap = SimulationLoop.minObstacleGap(List.of(agent), List.of(obstacle));
 
-            assertEquals(7.0, gap, 1e-9);  // 10 - 3 = 7
+            assertThat(gap).isCloseTo(7.0, within(1e-9));  // 10 - 3 = 7
         }
 
         @Test
@@ -150,7 +159,7 @@ class SimulationLoopTest {
 
             double gap = SimulationLoop.minObstacleGap(List.of(nearAgent, farAgent), List.of(farObstacle, nearObstacle));
 
-            assertEquals(3.0, gap, 1e-9);
+            assertThat(gap).isCloseTo(3.0, within(1e-9));
         }
 
         @Test
@@ -160,7 +169,7 @@ class SimulationLoopTest {
 
             double gap = SimulationLoop.minObstacleGap(List.of(agent), List.of(obstacle));
 
-            assertEquals(-5.0, gap, 1e-9);
+            assertThat(gap).isCloseTo(-5.0, within(1e-9));
         }
     }
 
@@ -172,7 +181,9 @@ class SimulationLoopTest {
             var outside = TestDrones.droneAt(new Vector3D(0, 0, 0));
             var obstacle = new Obstacle(new Vector3D(50, 50, 25), 5.0);
 
-            assertEquals(0, SimulationLoop.countAgentsInsideObstacles(List.of(outside), List.of(obstacle)));
+            assertThat(SimulationLoop.countAgentsInsideObstacles(
+                    List.of(outside), List.of(obstacle)))
+                    .isEqualTo(0);
         }
 
         @Test
@@ -183,7 +194,7 @@ class SimulationLoopTest {
 
             long count = SimulationLoop.countAgentsInsideObstacles(List.of(inside, outside), List.of(obstacle));
 
-            assertEquals(1, count);
+            assertThat(count).isEqualTo(1);
         }
 
         @Test
@@ -194,7 +205,7 @@ class SimulationLoopTest {
 
             long count = SimulationLoop.countAgentsInsideObstacles(List.of(agent), List.of(firstObstacle, secondObstacle));
 
-            assertEquals(1, count);
+            assertThat(count).isEqualTo(1);
         }
     }
 
@@ -212,8 +223,8 @@ class SimulationLoopTest {
 
             loop.tick();
 
-            assertTrue(spreadWithDrones > 0, "the swarm of 10 drones has a spread");
-            assertEquals(spreadWithDrones, loop.cohesionSpreadM(), 1e-12);
+            assertThat(spreadWithDrones > 0).as("the swarm of 10 drones has a spread").isTrue();
+            assertThat(loop.cohesionSpreadM()).isCloseTo(spreadWithDrones, within(1e-12));
         }
 
         @Test
@@ -230,9 +241,9 @@ class SimulationLoopTest {
             verify(mockExecutor).scheduleAtFixedRate(tickCaptor.capture(), anyLong(), anyLong(), any());
             Runnable scheduledTick = tickCaptor.getValue();
 
-            assertDoesNotThrow(() -> {
+            assertThatCode(() -> {
                 for (int tick = 0; tick < SimulationLoop.TICK_RATE_HZ; tick++) scheduledTick.run();
-            });
+            }).doesNotThrowAnyException();
         }
     }
 }

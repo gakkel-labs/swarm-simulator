@@ -5,7 +5,9 @@ import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 
 class PredatorTest {
 
@@ -24,9 +26,11 @@ class PredatorTest {
 
         predator.update(world, 1.0);
 
-        assertTrue(predator.position().x() > 10, "predator should have moved toward agent (x+)");
-        assertEquals(-50, predator.position().y(), 1e-9);
-        assertEquals(25,  predator.position().z(), 1e-9);
+        assertThat(predator.position().x() > 10)
+                .as("predator should have moved toward agent (x+)")
+                .isTrue();
+        assertThat(predator.position().y()).isCloseTo(-50, within(1e-9));
+        assertThat(predator.position().z()).isCloseTo(25, within(1e-9));
     }
 
     @Test
@@ -36,7 +40,7 @@ class PredatorTest {
 
         predator.update(world, 1.0);
 
-        assertEquals(initial, predator.position());
+        assertThat(predator.position()).isEqualTo(initial);
     }
 
     @Test
@@ -48,8 +52,8 @@ class PredatorTest {
 
         Agent eaten = predator.tryEat(world);
 
-        assertSame(agent, eaten);
-        assertTrue(world.agents().isEmpty());
+        assertThat(eaten).isSameAs(agent);
+        assertThat(world.agents()).isEmpty();
     }
 
     @Test
@@ -61,8 +65,8 @@ class PredatorTest {
 
         Agent eaten = predator.tryEat(world);
 
-        assertNull(eaten);
-        assertEquals(1, world.agentCount());
+        assertThat(eaten).isNull();
+        assertThat(world.agentCount()).isEqualTo(1);
     }
 
     @Test
@@ -73,8 +77,8 @@ class PredatorTest {
 
         predator.update(world, 1.0);
 
-        assertEquals(12, predator.position().x(), 1e-9);
-        assertEquals(2.0, predator.velocity().magnitude(), 1e-9);
+        assertThat(predator.position().x()).isCloseTo(12, within(1e-9));
+        assertThat(predator.velocity().magnitude()).isCloseTo(2.0, within(1e-9));
     }
 
     @Test
@@ -85,7 +89,7 @@ class PredatorTest {
 
         Agent eaten = predator.tryEat(world);
 
-        assertNotNull(eaten);
+        assertThat(eaten).isNotNull();
     }
 
     @Test
@@ -96,14 +100,16 @@ class PredatorTest {
         predator.update(world, 1.0);
         Motion motion = predator.motion();
 
-        assertEquals(predator.position(), motion.position());
-        assertEquals(predator.velocity(), motion.velocity());
+        assertThat(motion.position()).isEqualTo(predator.position());
+        assertThat(motion.velocity()).isEqualTo(predator.velocity());
     }
 
     @Test
     void predatorConfig_nonPositiveValues_throw() {
-        assertThrows(IllegalArgumentException.class, () -> new PredatorConfig(0, 1.5));
-        assertThrows(IllegalArgumentException.class, () -> new PredatorConfig(3.0, -1));
+        assertThatThrownBy(() -> new PredatorConfig(0, 1.5))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new PredatorConfig(3.0, -1))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -113,6 +119,6 @@ class PredatorTest {
         var predator = new Predator(id, new Vector3D(10, -50, 25), Vector3D.ZERO,
                 PredatorConfig.defaults());
 
-        assertEquals(id, predator.id());
+        assertThat(predator.id()).isEqualTo(id);
     }
 }

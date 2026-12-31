@@ -10,8 +10,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class FlockingDiagnosticianTest {
 
@@ -34,14 +33,14 @@ class FlockingDiagnosticianTest {
 
     @Test
     void flockingConfirmed_falseOnConstruction() {
-        assertFalse(diagnostician.flockingConfirmed());
+        assertThat(diagnostician.flockingConfirmed()).isFalse();
     }
 
     @Test
     void record_emptyWorld_doesNotCrash() {
         diagnostician.record(0, INTERVAL_SECONDS, world);
 
-        assertFalse(diagnostician.flockingConfirmed());
+        assertThat(diagnostician.flockingConfirmed()).isFalse();
     }
 
     @Test
@@ -52,8 +51,10 @@ class FlockingDiagnosticianTest {
             diagnostician.record(sample * (int) INTERVAL_SECONDS, INTERVAL_SECONDS, world);
         }
 
-        assertTrue(diagnostician.flockingConfirmed(),
-                "stable σ over " + DIAGNOSTICS_CONFIG.stabilitySamples() + " samples must confirm flocking");
+        assertThat(diagnostician.flockingConfirmed())
+                .as("stable σ over " + DIAGNOSTICS_CONFIG.stabilitySamples()
+                        + " samples must confirm flocking")
+                .isTrue();
     }
 
     @Test
@@ -62,13 +63,17 @@ class FlockingDiagnosticianTest {
         for (int sample = 1; sample <= DIAGNOSTICS_CONFIG.stabilitySamples() + 1; sample++) {
             diagnostician.record(sample * (int) INTERVAL_SECONDS, INTERVAL_SECONDS, world);
         }
-        assertTrue(diagnostician.flockingConfirmed(), "precondition: flocking must be confirmed");
+        assertThat(diagnostician.flockingConfirmed())
+                .as("precondition: flocking must be confirmed")
+                .isTrue();
 
         scatterAgentsBeyondLostThreshold();
         diagnostician.record(100, INTERVAL_SECONDS, world);
 
-        assertFalse(diagnostician.flockingConfirmed(),
-                "σ above " + DIAGNOSTICS_CONFIG.flockingLostFraction() + " of smallest world dimension must lose flocking");
+        assertThat(diagnostician.flockingConfirmed())
+                .as("σ above " + DIAGNOSTICS_CONFIG.flockingLostFraction()
+                        + " of smallest world dimension must lose flocking")
+                .isFalse();
     }
 
     private void addAgentsAtFixedPositions() {

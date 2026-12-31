@@ -13,13 +13,14 @@ import java.util.List;
 import java.util.Random;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 class WorldFactoryTest {
 
     @Test
     void createWorld_twentyDemoDrones_creates20Agents() {
-        assertEquals(20, demoWorld().agentCount());
+        assertThat(demoWorld().agentCount()).isEqualTo(20);
     }
 
     @Test
@@ -30,10 +31,12 @@ class WorldFactoryTest {
 
         World world = WorldFactory.createWorld(groups, new Random(0L));
 
-        assertEquals(2, world.agents().stream()
-                .filter(agent -> agent.specification().equals(sideScan)).count());
-        assertEquals(1, world.agents().stream()
-                .filter(agent -> agent.specification().equals(fast)).count());
+        assertThat(world.agents().stream()
+                .filter(agent -> agent.specification().equals(sideScan)).count())
+                .isEqualTo(2);
+        assertThat(world.agents().stream()
+                .filter(agent -> agent.specification().equals(fast)).count())
+                .isEqualTo(1);
     }
 
     @Test
@@ -41,15 +44,17 @@ class WorldFactoryTest {
         World first = demoWorld();
         World second = demoWorld();
 
-        assertEquals(first.agents().stream().map(Agent::position).toList(),
-                second.agents().stream().map(Agent::position).toList());
+        assertThat(second.agents().stream().map(Agent::position).toList())
+                .isEqualTo(first.agents().stream().map(Agent::position).toList());
     }
 
     @Test
     void createWorld_demoDrones_agentsStartInBounds() {
         World defaultWorld = demoWorld();
         for (Agent agent : defaultWorld.agents()) {
-            assertTrue(defaultWorld.isInBounds(agent.position()), "agent out of bounds: " + agent.position());
+            assertThat(defaultWorld.isInBounds(agent.position()))
+                    .as("agent out of bounds: " + agent.position())
+                    .isTrue();
         }
     }
 
@@ -57,11 +62,11 @@ class WorldFactoryTest {
     void createWorld_scalesObstacleRadiiWithSmallestDimensionRatio() {
         // default dimensions => scale 1.0 => original radii (8/5/6) unchanged
         World defaultWorld = WorldFactory.createWorld(TestDrones.demoDrones(5), new SearchArea(100, 50), 100, new Random(0L));
-        assertEquals(8.0, defaultWorld.obstacles().get(0).radius(), 1e-9);
+        assertThat(defaultWorld.obstacles().get(0).radius()).isCloseTo(8.0, within(1e-9));
 
         // half the depth (the smallest extent) => radii halved so spheres still fit the box
         World smallWorld = WorldFactory.createWorld(TestDrones.demoDrones(5), new SearchArea(100, 25), 100, new Random(0L));
-        assertEquals(4.0, smallWorld.obstacles().get(0).radius(), 1e-9);
+        assertThat(smallWorld.obstacles().get(0).radius()).isCloseTo(4.0, within(1e-9));
     }
 
     @Test
@@ -69,14 +74,14 @@ class WorldFactoryTest {
         UUID firstId = WorldFactory.seededId(new Random(5L));
         UUID secondId = WorldFactory.seededId(new Random(5L));
 
-        assertEquals(firstId, secondId);
-        assertEquals(4, firstId.version());
-        assertEquals(2, firstId.variant());
+        assertThat(secondId).isEqualTo(firstId);
+        assertThat(firstId.version()).isEqualTo(4);
+        assertThat(firstId.variant()).isEqualTo(2);
     }
 
     @Test
     void createWorld_demoDrones_hasPredator() {
-        assertNotNull(demoWorld().predator());
+        assertThat(demoWorld().predator()).isNotNull();
     }
 
     @Test
@@ -87,9 +92,9 @@ class WorldFactoryTest {
         World withoutPredator = WorldFactory.createWorld(TestDrones.demoDrones(20),
                 new SearchArea(100, 50), 100, DemoOptions.withoutPredator(), new Random(42L));
 
-        assertNull(withoutPredator.predator());
+        assertThat(withoutPredator.predator()).isNull();
         // The predator is drawn after the drones: switching it off does not move them.
-        assertEquals(dronePositions(withPredator), dronePositions(withoutPredator));
+        assertThat(dronePositions(withoutPredator)).isEqualTo(dronePositions(withPredator));
     }
 
     @Test
@@ -100,9 +105,9 @@ class WorldFactoryTest {
         World scoring = WorldFactory.createWorld(TestDrones.demoDrones(20),
                 new SearchArea(100, 50), 100, DemoOptions.none(), new Random(42L));
 
-        assertEquals(3, demo.obstacles().size());
-        assertTrue(scoring.obstacles().isEmpty());
-        assertEquals(dronePositions(demo), dronePositions(scoring));
+        assertThat(demo.obstacles()).hasSize(3);
+        assertThat(scoring.obstacles()).isEmpty();
+        assertThat(dronePositions(scoring)).isEqualTo(dronePositions(demo));
     }
 
     private static List<String> dronePositions(World world) {

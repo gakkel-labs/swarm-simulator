@@ -208,7 +208,7 @@ There is no explicit size cap on the queue. If the server spams at an unreasonab
 
 1. Add `MainThreadDispatcher` as a **persistent GameObject** in the first scene loaded (`DontDestroyOnLoad` is set automatically in `Awake`).
 2. Add `WorldStateReceiver` to any active GameObject and wire the `SwarmVisualizer` and `TargetRenderer` references in the Inspector.
-3. Start the Java server before entering Play mode: `mvn -pl swarm-server -am package`, then `mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.server.SwarmServer"`.
+3. Start the Java server before entering Play mode: `mvn install -DskipTests`, then `mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.server.SwarmServer"`.
 4. The `[gRPC]` debug log appears in the Console (Editor only — `#if UNITY_EDITOR` guard) confirming the stream is live.
 
 ---

@@ -19,7 +19,7 @@ viewer, hit Play. No database, no external services — only port `50051` must b
 - Java 21 — records, sealed classes, pattern matching are welcome.
 - [Google Java Style Guide](https://google.github.io/styleguide/javaguide.html): 4-space indent, 100-column limit.
 - No Spring Boot for now: `main()` + `ScheduledExecutorService` + `ServerBuilder` only
-  ([ADR-0002](docs/adr/0002-no-spring-boot-for-mvp.md)). Spring Boot is planned for Step 4.
+  ([ADR-0002](docs/adr/0002-no-spring-boot-for-mvp.md)). Spring Boot is planned for Step 3.
 - Tests first (TDD): write a failing test, then the smallest code that makes it pass, then refactor.
 - Tests: JUnit 5 + Mockito, AAA pattern, descriptive method names.
 - Variable names must be explicit — no single-letter or abbreviated identifiers.
@@ -59,6 +59,6 @@ Valid scopes: `boids`, `domain`, `agent`, `server`, `grpc`, `proto`, `contracts`
 
 Issues are written in simple English. Include: what you expected, what happened (stack trace /
 log / Unity console error), reproduction steps (JDK version, Unity version, OS), and a label
-(`bug`, `enhancement`, or `question`).
+(for example `bug`, `docs` or `unity`).
 
-For design or architecture questions, open a Discussion instead.
+For design or architecture questions, open an issue too.

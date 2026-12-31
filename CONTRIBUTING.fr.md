@@ -20,7 +20,7 @@ seul le port `50051` doit être libre.
 - Java 21 : records, sealed classes et pattern matching sont bienvenus.
 - [Google Java Style Guide](https://google.github.io/styleguide/javaguide.html) : indentation de 4 espaces, 100 colonnes maximum.
 - Pas de Spring Boot pour l'instant : seulement `main()` + `ScheduledExecutorService` + `ServerBuilder`
-  ([ADR-0002](docs/adr/0002-no-spring-boot-for-mvp.fr.md)). Spring Boot est prévu à l'étape 4.
+  ([ADR-0002](docs/adr/0002-no-spring-boot-for-mvp.fr.md)). Spring Boot est prévu à l'étape 3.
 - Les tests d'abord (TDD) : écrire un test qui échoue, puis le code minimal qui le fait passer, puis refactorer.
 - Tests : JUnit 5 + Mockito, schéma AAA, noms de méthodes qui décrivent le cas.
 - Les noms de variables doivent être explicites, sans identifiant d'une lettre ni abréviation.
@@ -60,6 +60,6 @@ Scopes valides : `boids`, `domain`, `agent`, `server`, `grpc`, `proto`, `contrac
 
 Les issues sont écrites en anglais simple. Indiquer : ce qui était attendu, ce qui s'est passé
 (stack trace / log / erreur de la Console Unity), les étapes pour reproduire (version du JDK,
-version d'Unity, OS), et un label (`bug`, `enhancement` ou `question`).
+version d'Unity, OS), et un label (par exemple `bug`, `docs` ou `unity`).
 
-Pour les questions de conception ou d'architecture, ouvrir plutôt une Discussion.
+Pour les questions de conception ou d'architecture, ouvrir aussi une issue.

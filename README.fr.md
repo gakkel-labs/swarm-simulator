@@ -9,6 +9,8 @@
 
 > English version: [`README.md`](README.md)
 
+![La vue Unity : l'essaim de drones au-dessus du fond marin](docs/images/unity-swarm.jpg)
+
 ---
 
 ## L'idée
@@ -39,27 +41,55 @@ Plus d'infos sur l'opérateur : [`docs/produit/persona-operateur.fr.md`](docs/pr
 
 ## Ce qui marche aujourd'hui
 
-L'étape 1 (une belle scène Unity) est terminée. Aujourd'hui le dépôt contient **seulement la partie essaim** :
+L'étape 1 (une belle scène Unity) est terminée, et l'étape 2 (trouver la meilleure configuration de
+flotte) presque : il reste sa démo. Le même moteur Java sert à deux choses.
 
-- Un **backend Java** simule un essaim de 20 drones en 3D. Les drones se déplacent en
-  groupe (règles Boids de Reynolds), évitent des obstacles, restent dans la zone de
-  recherche et fuient un prédateur qui les chasse.
-- Une **vue Unity** se connecte au backend et affiche l'essaim en direct, au-dessus d'un
-  vrai fond marin (bathymétrie de la dorsale de Gakkel). La **vue détaillée** montre des
-  modèles 3D (drones, un requin pour le prédateur, une épave, des cheminées hydrothermales) ;
-  la **vue simple** (touche V) montre des formes simples. Trois caméras : vue d'ensemble,
-  suivi d'un drone, caméra libre.
-- Dans la vue, un **clic gauche place une cible** (l'« épave »). Le premier drone qui
-  passe à moins de 10 m la détecte : le drone clignote et l'écran affiche quel drone l'a
-  trouvée et au bout de combien de secondes.
+**Trouver la meilleure flotte, avant la mission.** À partir d'un fichier de mission (zone de
+recherche, profondeur, point de dépôt, temps limite), le backend simule des centaines de missions
+pour chaque configuration de flotte :
+
+- Un **porte-drones** dépose les drones de détection un par un. Ils plongent, cherchent avec leur
+  sonar et remontent avant le temps limite.
+- **Cinq schémas de recherche** sont comparés : Boids, la tondeuse (des lignes parallèles), la
+  tondeuse auto-répartie (les drones se partagent les lignes par de courts messages), la colonie de
+  fourmis, et la colonie de fourmis + Boids.
+- Le **score** est la probabilité de succès de la mission, sur 300 scénarios communs à toutes les
+  flottes. La même graine donne le même résultat.
+- L'**optimiseur** essaie toutes les flottes d'un plan et en propose trois : la plus sûre, la plus
+  rapide et la plus économe.
+- Un **test de résilience** perd des drones exprès, pour voir comment une flotte tient le coup.
+
+Sur une zone de recherche de 4 × 4 km, à 1 000 m de fond, avec un temps limite de 12 h :
+
+| Flotte | Probabilité de succès | Temps estimé |
+|---|---|---|
+| Méthode habituelle : 10 drones à sonar latéral, tondeuse | 93,7 % | 12,0 h |
+| **La plus sûre** : 10 drones à sonar latéral, tondeuse auto-répartie | 96,7 % | 12,0 h |
+| **La plus rapide** : 20 drones manœuvrants, tondeuse | 90,7 % | 5,2 h |
+| **La plus économe** : 10 drones manœuvrants, tondeuse | 86,7 % | 6,0 h |
+
+Ce sont des conditions idéales : un fond plat et aucun obstacle. Ce que ces chiffres montrent, et
+leurs limites : [le bilan de l'étape 2](docs/produit/project-write-up.fr.md).
+
+**Regarder l'essaim en direct, dans Unity.** Le backend simule 20 drones qui se déplacent en groupe
+(Boids), évitent des obstacles et fuient un prédateur. La vue 3D les montre au-dessus d'un vrai
+fond marin (bathymétrie de la dorsale de Gakkel) :
+
+- La **vue détaillée** montre des modèles 3D (drones, un requin pour le prédateur, une épave, des
+  cheminées hydrothermales) ; la **vue simple** (touche V) montre des formes simples. Trois
+  caméras : vue d'ensemble, suivi d'un drone, caméra libre.
+- Un **clic gauche place une cible** (l'« épave »). Le premier drone qui passe à moins de 10 m la
+  détecte : le drone clignote et l'écran affiche quel drone l'a trouvée et au bout de combien de
+  secondes.
 
 Ce qui **n'existe pas** encore :
 
-- Pas de porte-drones ni de drones spécialisés (les types sont réservés dans le code et
-  le protocole, mais n'ont aucun comportement).
-- Les drones ne cherchent pas exprès : ils volent en groupe, et la détection arrive
-  quand l'un d'eux passe près de la cible.
-- Pas de préparation de mission ni de poste de contrôle : l'optimiseur n'est qu'une ligne de commande.
+- Pas de drones spécialisés : les étapes Confirmer et Intervenir ne sont pas simulées.
+- Unity ne rejoue pas une mission notée : la vue montre seulement la démo Boids en direct (étape 4).
+- Pas de poste de contrôle : la mission est un fichier JSON et l'optimiseur une ligne de commande
+  (étape 3).
+- Pas de conditions réelles dans le score : vrai fond marin, courant, erreurs de navigation, faux
+  contacts (étape 3.5).
 
 ## Le cœur de l'essaim : Boids
 
@@ -72,10 +102,15 @@ voisins proches et suit trois règles simples.
 - **Cohésion :** rester près du groupe.
 
 De ces règles locales naît un comportement de groupe. C'est bien adapté à un essaim de
-drones : pas de cerveau central, donc perdre un drone n'arrête pas les autres, et
-l'essaim reste groupé sans communication lourde. Gakkel ajoute quelques règles :
+drones : pas de cerveau central, donc perdre un drone n'arrête pas les autres. Gakkel ajoute quelques règles :
 éviter les obstacles, rester dans la zone de recherche, fuir un prédateur, et un peu
 d'errance aléatoire (désactivée par défaut).
+
+Les simulations montrent aussi sa limite. Un essaim qui reste groupé cherche mal : avec les mêmes
+10 drones à sonar latéral, Boids trouve l'épave bien moins souvent que la tondeuse, car les drones
+fouillent les mêmes endroits. La tondeuse auto-répartie garde l'idée de départ de Boids, pas de chef
+et des décisions locales, et s'en sert pour se partager la zone de recherche au lieu de rester
+groupés.
 
 Détails, schémas et formules : [`docs/01-boids-rules.fr.md`](docs/01-boids-rules.fr.md).
 
@@ -118,7 +153,7 @@ une suite de plusieurs missions, préparées ensemble (voir le
 ### 1. Lancer le backend
 
 ```bash
-mvn -pl swarm-server -am package
+mvn install -DskipTests
 mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.server.SwarmServer"
 ```
 
@@ -236,10 +271,21 @@ threads, catalogue des messages).
 - [ADR-0019](docs/adr/0019-spread-lawnmower-and-drone-messages.fr.md) : **Répartir les bandes de la
   tondeuse grâce à de courts messages entre drones** : chaque drone annonce le milieu de sa bande
   et s'écarte de ses voisins encore là ; un drone silencieux est oublié après 30 min (proposée).
+- [ADR-0020](docs/adr/0020-ant-colony-one-map-per-drone.fr.md) : **Colonie de fourmis avec une
+  carte par drone** : chaque drone marque ce qu'il croit fouillé, d'après sa propre trace et les
+  branches que les autres annoncent (proposée).
+- [ADR-0021](docs/adr/0021-ant-colony-boids-marks-as-a-force.fr.md) : **Colonie de fourmis +
+  Boids** : les marques sont une force de plus, à côté des règles Boids (proposée).
 - [ADR-0022](docs/adr/0022-mission-file-and-evaluation-plan.fr.md) : **Séparer la mission, le plan
   d'évaluation et les réglages du serveur** : la mission dans un fichier JSON vérifié en entier
   avant toute simulation, les flottes à essayer dans un plan d'évaluation (#239), une seule source
   pour chaque valeur (proposée).
+- [ADR-0023](docs/adr/0023-boids-radii-from-the-modem-and-the-sonar.fr.md) : **Des rayons Boids
+  tirés du matériel** : le modem acoustique pour l'alignement et la cohésion, le capteur de
+  recherche pour la séparation (proposée).
+- [ADR-0024](docs/adr/0024-graded-separation-and-three-boids-settings.fr.md) : **Une séparation qui
+  grandit quand le voisin se rapproche**, et trois réglages Boids : complet, dispersion, démo en
+  direct (proposée).
 - [ADR-0025](docs/adr/0025-lawnmower-line-direction.fr.md) : **Choisir la direction des lignes de
   la tondeuse d'après le drone le plus chargé** : sud-nord ou ouest-est, celle où le drone qui a le
   plus de lignes a le moins de chemin ; sud-nord à égalité (proposée).
@@ -289,293 +335,25 @@ encore là, le serveur refuse de démarrer et donne le nouveau nom. Une clé `sw
 variable `SWARM_*` inconnue donne un avertissement au démarrage de la démo, du scoring et de
 l'optimiseur, avec la clé connue la plus proche quand cela ressemble à une faute de frappe.
 
-### Noter une configuration de flotte (scoring)
+### Scoring et optimiseur
 
-Une **simulation**, c'est un passage du moteur, avec une graine. Un **scoring** lance plusieurs
-simulations d'une même configuration de flotte sur une même mission, côte à côte et sans
-affichage. Chaque simulation joue un **scénario** : l'épave à un autre endroit à chaque fois, ou
-pas d'épave. Les scénarios viennent de la mission et de la graine : toutes les flottes sont notées
-sur les mêmes. Chaque simulation a un **profil** : `demo` pour la démo en direct
-(pas de 1/30 s, temps réel, Unity) et `scoring` (pas de 1 s, aussi vite que possible). Le moteur
-et ses règles sont les mêmes dans les deux cas
-([ADR-0011](docs/adr/0011-model-assumptions-and-scale.fr.md)).
-
-```bash
-SWARM_MISSION_FILE=examples/mission.json SWARM_EVALUATION_PLAN_FILE=examples/scoring-plan.json mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.ScoringCommand"
-```
-
-**Le fichier de mission.** La mission (le problème à résoudre) est dans un fichier JSON, à part de
-ce qu'on essaie (le plan d'évaluation, plus bas) et des réglages du serveur
-([ADR-0022](docs/adr/0022-mission-file-and-evaluation-plan.fr.md)). Le même fichier sert au
-scoring et à l'optimiseur. Copie [`examples/mission.json`](examples/mission.json) et change ses
-valeurs :
-
-```json
-{
-  "searchArea": { "widthMeters": 7000, "lengthMeters": 7000 },
-  "seabedDepthMeters": 1000,
-  "dropPoint": { "eastMeters": 3500, "northMeters": 3500 },
-  "limitTimeHours": 12,
-  "lossRisk": "none",
-  "coverageThresholdPercent": 95,
-  "stopCoveragePercent": 99,
-  "noWreckSharePercent": 20
-}
-```
-
-| Champ | Défaut | Sens |
-|-------|--------|------|
-| `searchArea.widthMeters` | **obligatoire** | Taille de la zone de recherche vers l'Est (m), au-dessus de 0 |
-| `searchArea.lengthMeters` | **obligatoire** | Taille de la zone de recherche vers le Nord (m), au-dessus de 0 ; 10 000 km² au plus en tout |
-| `seabedDepthMeters` | **obligatoire** | Profondeur du fond plat (m), au-dessus de 0 |
-| `dropPoint.eastMeters`, `dropPoint.northMeters` | **obligatoire** | Où le porte-drones dépose l'essaim, en mètres depuis le coin sud-ouest, dans la zone de recherche |
-| `limitTimeHours` | **obligatoire** | Durée maximale de toute la mission, du premier lancement à la dernière récupération (h), de 1 s à un an |
-| `lossRisk` | `none` | Le risque de perdre un drone : `none`, `low`, `medium`, `high` ou `extreme` ([ADR-0012](docs/adr/0012-loss-risk-replaces-the-predator.fr.md)) |
-| `coverageThresholdPercent` | `95` | Part de la zone de recherche à couvrir avant de dire que l'épave n'y est pas (au-dessus de 0, jusqu'à 100 ; au-dessus de 99, régler aussi la couverture d'arrêt) |
-| `stopCoveragePercent` | `99` | Couverture où la recherche s'arrête, du seuil de couverture jusqu'à 100 |
-| `noWreckSharePercent` | `20` | Part des scénarios sans épave dans la zone de recherche, de 0 à moins de 100 : à quel point tu doutes qu'elle y soit |
-
-Les champs obligatoires n'ont **pas de valeur par défaut** : un score calculé sur des valeurs que
-personne n'a choisies serait trompeur. Un champ facultatif absent prend sa valeur par défaut,
-écrite dans les logs. Tout le fichier est vérifié **avant la moindre simulation** : s'il est faux,
-rien ne tourne, la commande s'arrête avec le code de sortie 2 et liste **toutes** les erreurs
-d'un coup, chacune avec le champ, la valeur fausse et ce qui est attendu :
-
-```
-Nothing was simulated: examples/mission.json has 2 errors:
-  - coverageThresholdPercent: 950 is not valid, expected a percentage above 0 and up to 100
-  - limitTimeHour: is not a field of the mission file, did you mean limitTimeHours?
-```
-
-Un champ inconnu (une faute de frappe) est refusé aussi. Les anciennes clés de mission
-(`SWARM_SCORING_SEARCH_AREA_WIDTH`, `swarm.scoring.limit-time-hours`…) sont refusées, avec le champ
-qui les remplace.
-
-**Le plan d'évaluation.** Ce qu'on essaie et comment on le note sont dans un deuxième fichier JSON,
-donné avec `SWARM_EVALUATION_PLAN_FILE`
-([ADR-0022](docs/adr/0022-mission-file-and-evaluation-plan.fr.md)). Le scoring et l'optimiseur
-lisent le même genre de fichier. Un scoring demande un plan d'**une seule** configuration de
-flotte : un porte-drones, une flotte, une version d'un mode de recherche. L'optimiseur essaie toutes
-les configurations du plan. Exemple pour un scoring,
-[`examples/scoring-plan.json`](examples/scoring-plan.json) :
-
-```json
-{
-  "fleets": [
-    { "groups": [ { "droneCarrier": "swarm-carrier", "drones": { "side-scan-drone": 10 } } ] }
-  ],
-  "searchPatterns": {
-    "boids": [ { "name": "default" } ]
-  },
-  "simulationCount": 300,
-  "seed": 42
-}
-```
-
-| Champ | Défaut | Sens |
-|-------|--------|------|
-| `fleets` | **obligatoire** | Les flottes à essayer. Chaque flotte est écrite en entier, avec ses `groups` |
-| `fleets[].groups` | **obligatoire** | Les groupes de la flotte : aujourd'hui **un seul** groupe, un porte-drones et ses drones. Une flotte de plusieurs porte-drones, ou de drones mis à l'eau depuis le navire, gardera ce format (#243) |
-| `fleets[].groups[].droneCarrier` | **obligatoire** | Le porte-drones, par son nom dans le catalogue de drones, par exemple `swarm-carrier` |
-| `fleets[].groups[].drones` | **obligatoire** | Pour chaque modèle de drone, le nombre de drones, par exemple `{ "side-scan-drone": 8, "hovering-drone": 2 }`. Le porte-drones doit tous les emporter |
-| `searchPatterns` | **obligatoire** | Les modes de recherche à essayer, chacun avec la liste de ses versions (tableau suivant). Seuls les modes écrits sont essayés |
-| `simulationCount` | `300` | Nombre de simulations de chaque configuration, une par scénario ; plus il y en a, plus la marge d'erreur est étroite |
-| `seed` | `42` | La graine des scénarios : la même graine redonne les mêmes scénarios |
-| `successThresholdPercent` | `80` | Pour l'optimiseur : la plus petite probabilité de réussite acceptée, les flottes en dessous ne sont pas proposées |
-| `safeDistanceMeters` | `10` | Pour le comportement de l'essaim : deux drones de détection plus proches que cette distance font une quasi-collision. La même pour toutes les flottes du plan, pour comparer leurs essaims à égalité. 10 m est notre propre choix : quelques longueurs de drone, bien moins que la fauchée qui écarte deux drones Boids (100 m pour le drone à sonar latéral). Nous n'avons trouvé aucun chiffre public pour les drones sous-marins |
-| `forcedLosses` | voir plus bas | Pour le test de résilience seulement : `minDrones`, `maxDrones`, `profiles`, `scenarioCount` ([Test de résilience](#test-de-résilience-drones-perdus-exprès), [ADR-0027](docs/adr/0027-fleet-resilience-with-forced-losses.fr.md)) |
-
-Chaque mode de recherche est une liste de **versions**, et chaque version est essayée telle quelle,
-sans croisement : trois versions de Boids donnent trois configurations par flotte. Une version peut
-avoir un `name`, affiché dans les résultats. Un réglage absent garde sa valeur par défaut.
-
-| Mode | Champs d'une version | Sens |
-|------|----------------------|------|
-| `boids` | `separationWeight`, `alignmentWeight`, `cohesionWeight`, `wanderWeight`, `boundaryRepulsionWeight`, `obstacleAvoidanceWeight` (poids, au moins 0) ; `boundaryRepulsionRadiusMeters`, `obstacleAvoidanceRadiusMeters` (m, au-dessus de 0) | Boids ; un champ absent garde le Boids complet du code (séparation 3, alignement 1,5, cohésion 1,5), et non les poids de la démo dans `application.properties` ([ADR-0024](docs/adr/0024-graded-separation-and-three-boids-settings.fr.md)). Les rayons de séparation, d'alignement et de cohésion n'y sont pas : ils viennent du catalogue de drones ([règles de Boids](docs/01-boids-rules.fr.md)) |
-| `lawnmower` | `lineSpacingMeters`, `lineDirection` | La tondeuse, en lignes parallèles ([ADR-0017](docs/adr/0017-lawnmower-lines-in-pairs.fr.md)) : `[35, 85]` donne des paires (35 m dans une paire, 85 m entre deux paires), `[46]` des lignes régulières ; sans ce champ, les écarts qui vont aux sonars de chaque flotte. `lineDirection` : `"southNorth"` ou `"westEast"` ; sans ce champ, la direction où le drone le plus chargé a le moins de chemin ([ADR-0025](docs/adr/0025-lawnmower-line-direction.fr.md)) |
-| `lawnmowerSpread` | `lineSpacingMeters`, `lineDirection` | Les mêmes lignes, en bandes qui s'écartent quand un drone manque ([ADR-0019](docs/adr/0019-spread-lawnmower-and-drone-messages.fr.md)). `lineDirection` comme pour `lawnmower`, avec le même choix par défaut ([ADR-0026](docs/adr/0026-spread-lawnmower-line-direction.fr.md)) |
-| `antColony` | `markHalfLifeHours` | Colonie de fourmis : chaque drone évite les endroits qu'il croit déjà fouillés ([ADR-0020](docs/adr/0020-ant-colony-one-map-per-drone.fr.md)). Les marques « fouillé » baissent de moitié en ce nombre d'heures ; sans ce champ, elles ne s'effacent pas (une épave ne bouge pas) |
-| `antColonyBoids` | les champs de `boids`, `markWeight` (défaut `2`, au moins 0), `markHalfLifeHours` | Colonie de fourmis + Boids : les drones volent en Boids et les marques les poussent vers les endroits pas encore fouillés ([ADR-0021](docs/adr/0021-ant-colony-boids-marks-as-a-force.fr.md)) ; `markWeight` à `0` donne Boids seul |
-
-Le plan est vérifié en entier avec le fichier de mission, **avant la moindre simulation** : les
-erreurs des deux fichiers sont listées ensemble, avec le code de sortie 2. Les porte-drones et les
-modèles de drones sont cherchés dans le catalogue dans la même liste. Un modèle de la démo
-(`demo-…`), une flotte trop grande pour son porte-drones, une flotte ou une version écrite deux
-fois sont refusés :
-
-```
-Nothing was simulated: examples/evaluation-plan.json has 2 errors:
-  - fleets[1].groups[0]: has 25 drones, but swarm-carrier carries 20
-  - searchPatterns.boids[0].cohesionWeigth: is not a field of the evaluation plan file, did you mean cohesionWeight?
-```
-
-Un plan de plusieurs configurations donné au scoring est refusé, avec chaque liste à raccourcir.
-Les anciennes clés du scoring et de l'optimiseur (`SWARM_SCORING_FLEET`,
-`swarm.optimizer.drone-counts`…) sont refusées, avec le champ du plan qui les remplace. La graine
-(`SWARM_SEED`), les poids Boids (`SWARM_BOIDS_*`) et le risque de perte (`SWARM_LOSS_RISK_LEVEL`)
-restent des réglages de la démo en direct : une évaluation ne les lit pas, et le dit dans un
-avertissement.
-
-Dans chaque simulation, le porte-drones met les drones à l'eau un par un au point de dépôt ; ils
-plongent, cherchent, puis remontent à temps pour garder leur réserve d'énergie et être récupérés
-avant le temps limite ([ADR-0014](docs/adr/0014-drop-dive-ascent-and-recovery.fr.md)). Une
-simulation s'arrête quand l'épave est détectée, quand la couverture d'arrêt est atteinte
-([ADR-0015](docs/adr/0015-coverage-and-end-of-the-search.fr.md)) ou quand tous les drones sont
-revenus. Elle donne l'heure de détection, la couverture, les drones mis à l'eau et leurs heures
-dans l'eau, et la fin de mission estimée, après la dernière récupération. Une flotte qui
-ne tient pas dans le temps limite est signalée « impossible ».
-
-La commande finit par le **score**, la probabilité de réussite de la mission. Pour la mission
-ci-dessus :
-
-```
-mission success probability 34.3 % (103/300 scenarios, margin of error: 29.2 to 39.9 %)
-| wreck found 103/240 | no wreck: coverage threshold reached 0/60, mean coverage 52.1 %
-| estimated time 12.0 h (mean 7.9 h) | drones lost 0.00 | drones launched 10.0 | 80.8 h in the water
-```
-
-- Un scénario est réussi quand l'épave est détectée, ou quand il n'y en a pas et que la couverture
-  atteint son seuil. Le dernier drone doit être récupéré avant le temps limite.
-- Les deux valeurs après le score sont sa marge d'erreur : 300 scénarios ne donnent pas une
-  probabilité exacte. La vraie se trouve entre les deux, 95 fois sur 100.
-- Le temps estimé est celui sous lequel 9 réussites sur 10 se terminent. C'est le vrai retour de la
-  flotte. Quand les drones cherchent au-delà du seuil de couverture, la ligne dit aussi combien
-  d'heures de plus ils y ont passé, et jusqu'à quelle couverture.
-
-Sur sa propre ligne, après le score, vient le **comportement de l'essaim** (#195). Il dit
-*pourquoi* une flotte obtient son score, et ne change jamais ce score :
-
-```
-Swarm behaviour - 300 simulations | closest neighbour 90.7 m
-| near-collisions 0.1 per simulation, 0.00 per drone-hour | spread 106.3 m | overlap 57.2 %
-```
-
-- **Plus proche voisin** (*closest neighbour*) : la distance moyenne entre chaque drone de
-  détection et son plus proche voisin.
-- **Quasi-collisions** (*near-collisions*) : combien de fois deux drones de détection sont passés
-  sous la distance de sécurité (`safeDistanceMeters`). Une paire compte une fois quand elle entre
-  sous cette distance, pas à chaque instant où elle reste proche. Ramené à l'heure-drone, on peut
-  comparer des essaims de tailles différentes.
-- **Dispersion** (*spread*) : l'éloignement des drones autour du centre de l'essaim (un
-  écart-type, la même valeur que la dispersion de cohésion de la démo en direct).
-- **Recouvrement** (*overlap*) : la part du fond fouillé qui l'a été plus d'une fois, sur la
-  grille de la couverture. Une cellule compte à nouveau quand un autre drone la balaie, ou quand
-  le même drone y revient après plus d'une minute d'absence. Une cellule qui sort un instant du
-  faisceau, quand le cap oscille, reste un seul passage.
-
-Seuls comptent les drones qui cherchent : ni les drones perdus, ni ceux qui descendent, remontent
-ou attendent en surface. Les drones sont mesurés toutes les 2 s de temps simulé, pour que le
-scoring reste rapide, et plus souvent quand la distance de sécurité est courte ou les drones
-rapides : deux drones qui se croisent de face ne peuvent pas passer sous la distance de sécurité
-entre deux mesures. Les valeurs sont calculées pour tous les modes de recherche : la tondeuse et
-les fourmis seules servent de référence pour juger les versions de Boids. Dans l'exemple, les
-drones Boids forment un banc serré : environ 90 m entre deux drones, la fauchée qui les écarte
-(#245), si bien que plus de la moitié du fond fouillé l'est deux fois. Avant #245 ils ne se
-retrouvaient jamais (1,25 km entre deux drones, 26 % de recouvrement) et la flotte obtenait
-34,3 % au lieu de 18,3 % : les poids qui fouillent mieux sont laissés à l'optimiseur.
-
-### Trouver la meilleure flotte (optimiseur)
-
-L'**optimiseur** essaie beaucoup de configurations de flotte sur la même mission et en propose
-trois ([ADR-0018](docs/adr/0018-fleet-optimizer-first-version.fr.md)). Il lit le même fichier de
-mission et un plan d'évaluation (voir plus haut) : il essaie chaque flotte, sur son porte-drones,
-avec chaque version de chaque mode de recherche. L'exemple
-[`examples/evaluation-plan.json`](examples/evaluation-plan.json) compare deux porte-drones
-(`swarm-carrier`, 20 drones, et `large-swarm-carrier`, 40 drones), deux flottes chacun, deux
-versions de Boids et deux tondeuses : 4 flottes × 4 versions = 16 configurations.
-Seuls les écarts écrits sont essayés : une tondeuse sans `lineSpacingMeters` prend les écarts qui
-vont aux sonars de chaque flotte, rien d'autre. Pour essayer aussi les lignes régulières qui voient
-le fond deux fois (35 m pour le sonar latéral, #227), écris-les dans une autre version, comme
-« seen twice » dans l'exemple.
+Le scoring note une configuration de flotte ; l'optimiseur note toutes les configurations d'un plan
+et en propose trois. Les deux lisent un fichier de mission et un plan d'évaluation, en JSON :
 
 ```bash
 SWARM_MISSION_FILE=examples/mission.json SWARM_EVALUATION_PLAN_FILE=examples/evaluation-plan.json mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.OptimizerCommand"
 ```
 
-Avant la première simulation, la commande écrit le nombre de configurations et de simulations
-(`16 fleet configurations x 300 simulations = 4800 simulations`). Au-delà de 30 000 simulations,
-elle ajoute un avertissement : le calcul sera long. Elle démarre quand même ; l'opérateur peut
-l'arrêter et raccourcir son plan.
-
-Toutes les flottes sont notées sur les mêmes scénarios, et la commande écrit une ligne par
-flotte, suivie de la ligne du comportement de son essaim (voir plus haut) : c'est là que deux
-versions de Boids montrent en quoi leurs essaims diffèrent. Dans un terminal, une barre
-de progression en dessous compte les simulations de toutes les flottes et montre la flotte en cours.
-Parmi les flottes qui atteignent le seuil, elle propose **la plus sûre** (meilleure probabilité de
-réussite), **la plus rapide** (temps estimé le plus court) et **la plus économe** (le moins
-d'heures de drones dans l'eau). À égalité, celle qui perd le moins de drones. La plus rapide et la
-plus économe sont comparées à la plus sûre, scénario par scénario, pour dire si l'écart est réel
-ou peut venir de la chance. Si aucune flotte n'atteint le seuil, la commande le dit et montre la
-plus sûre des flottes essayées. Pour la mission ci-dessus (20 flottes, 300 scénarios chacune,
-environ 2 minutes sur 12 cœurs) :
-
-```
-Safest fleet - 20 x side-scan-drone on swarm-carrier, Boids "default" - mission success probability 94.7 % ... estimated time 12.0 h ... 81.9 h in the water
-Fastest fleet - 20 x hovering-drone on swarm-carrier, lawnmower, lines every 109 m - mission success probability 90.0 % ... estimated time 5.2 h ...
-  | against the safest fleet: better on 14 scenarios, worse on 28: a real difference
-Most economical fleet - 10 x hovering-drone on swarm-carrier, lawnmower, lines every 109 m - mission success probability 86.7 % ... 35.8 h in the water
-```
-
-À propos de la graine : la même graine donne les mêmes positions de départ et les mêmes
-tirages aléatoires. Mais la simulation tourne encore sur l'horloge réelle (par exemple
-le délai de réapparition après le prédateur), donc deux exécutions peuvent diverger avec
-le temps. Une horloge de simulation avec un moteur `step(dt)` est prévue avant
-l'optimiseur (étape 2).
-
-### Vérification rapide (plan smoke)
-
-Le plan d'évaluation complet prend plusieurs minutes. Pour vérifier en quelques secondes qu'un
-changement n'a rien cassé, lancez le **plan smoke** : une petite flotte (5 drones à sonar latéral
-sur `swarm-carrier`), chaque mode de recherche une fois avec ses réglages par défaut, 5 simulations
-chacun, sur une mission de 2 × 2 km
-([`examples/smoke-mission.json`](examples/smoke-mission.json),
-[`examples/smoke-plan.json`](examples/smoke-plan.json)) : 25 simulations.
-
-```bash
-SWARM_MISSION_FILE=examples/smoke-mission.json SWARM_EVALUATION_PLAN_FILE=examples/smoke-plan.json mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.OptimizerCommand"
-```
-
-Rien n'est cassé quand la commande écrit `5 fleet configurations x 5 simulations = 25
-simulations`, puis une ligne par mode de recherche, et se termine sans erreur. Ses chiffres ne
-sont pas un résultat : 5 simulations sont trop peu pour noter une flotte, et
-l'alerte « aucune flotte n'atteint le seuil de réussite » est normale ici. La même vérification
-tourne dans `mvn verify` (`SmokePlanTest`) : chaque mode de recherche doit faire ses 5 simulations
-et couvrir une partie du fond.
-
-### Test de résilience (drones perdus exprès)
-
-Comment une configuration de flotte tient-elle quand elle perd des drones (#234,
-[ADR-0027](docs/adr/0027-fleet-resilience-with-forced-losses.fr.md)) ? La commande
-`ResilienceCommand` lit les mêmes fichiers de mission et de plan que l'optimiseur et teste chaque
-configuration du plan. Chaque scénario tourne une fois **sans perte**, puis une fois par **cas de
-perte**, avec la même seed : son **jumeau**. Les pertes tombent dans le temps de mission du run
-sans perte, et le risque de perte de la mission est mis à « aucun » pendant le test.
-
-La partie `forcedLosses` du plan règle le test (tous les champs sont facultatifs) :
-
-| Champ           | Par défaut   | Sens                                                                     |
-|-----------------|--------------|--------------------------------------------------------------------------|
-| `minDrones`     | 1            | le moins de drones perdus                                                |
-| `maxDrones`     | 3            | le plus de drones perdus ; une flotte qui ne garderait aucun drone saute le cas |
-| `profiles`      | `["spread"]` | quand : `start`, `middle`, `end` (un tiers de la mission) ou `spread` (une perte par tranche) |
-| `scenarioCount` | 100          | les scénarios du test                                                    |
-
-```bash
-SWARM_MISSION_FILE=examples/resilience-mission.json SWARM_EVALUATION_PLAN_FILE=examples/resilience-plan.json mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.scoring.ResilienceCommand"
-```
-
-Pour chaque cas, le rapport donne la probabilité de réussite avec sa marge d'erreur, les **succès
-cassés** (scénarios qui réussissent sans perte et échouent avec), la couverture moyenne, la
-**baisse par drone perdu** (en points de réussite) et une carte de la zone de recherche qui montre
-où la couverture a été perdue (le nord en haut).
+Les champs des deux fichiers, la lecture d'un score, la vérification rapide et le test de
+résilience : [`docs/scoring.fr.md`](docs/scoring.fr.md).
 
 ### Organisation du dépôt
 
 | Chemin           | Rôle                                                          |
 |------------------|---------------------------------------------------------------|
 | `contracts/`     | Fichiers `.proto` + stubs Java générés (package `gakkel.swarm.v1`) |
-| `swarm-server/`  | Serveur gRPC, modèle métier, boucle de simulation Boids, tests unitaires |
-| `tests/`         | Module des tests d'intégration de bout en bout (vide pour l'instant) |
+| `swarm-server/`  | Serveur gRPC, modèle métier, moteur de simulation, scoring et optimiseur, tests unitaires |
+| `tests/`         | Tests de bout en bout : le vrai serveur et un vrai client gRPC |
 | `unity-client/`  | Projet Unity 6 (6000.4.6f1) / URP : vue 3D                   |
 | `docs/`          | Produit, architecture, ADR, notes détaillées, dette technique |
 
@@ -583,7 +361,7 @@ où la couverture a été perdue (le nord en haut).
 
 - **Backend** : Java 21, Maven 3.9+, grpc-java, protobuf, SLF4J + Logback.
 - **Vue** : Unity 6 (6000.4.6f1, URP), client gRPC C#.
-- **Tests** : JUnit 5, Mockito, AssertJ (environ 200 tests unitaires et 3 tests de bout en bout dans `tests/`, lancés par la CI
+- **Tests** : JUnit 5, Mockito, AssertJ (environ 1 300 tests unitaires et 3 tests de bout en bout dans `tests/`, lancés par la CI
   à chaque push).
 
 ### Tests
@@ -598,7 +376,8 @@ mvn verify
 
 ### Pour aller plus loin
 
-- [`docs/produit/project-write-up.fr.md`](docs/produit/project-write-up.fr.md) : une page sur l'étape 2 : le problème, les choix, les premiers chiffres.
+- [`docs/produit/project-write-up.fr.md`](docs/produit/project-write-up.fr.md) : une page sur l'étape 2 : le problème, les choix, les chiffres.
+- [`docs/scoring.fr.md`](docs/scoring.fr.md) : noter une flotte, trouver la meilleure, tester sa résilience.
 - [`docs/produit/persona-operateur.fr.md`](docs/produit/persona-operateur.fr.md) : le persona de l'opérateur.
 - [`docs/produit/glossaire.fr.md`](docs/produit/glossaire.fr.md) : le glossaire (les mots du projet).
 - [`docs/architecture.fr.md`](docs/architecture.fr.md) : flux backend ↔ Unity, threads,

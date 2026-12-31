@@ -35,13 +35,13 @@ Voir `docs/produit/glossaire.fr.md` (FR) et `docs/produit/glossaire.md` (EN).
 ## Modules
 - `contracts/` : définitions protobuf (`src/main/proto/`) + `generate-csharp.ps1` pour le code C#
 - `swarm-server/` : serveur gRPC + simulation Boids (package `fr.gakkel.swarmsimulator.swarmserver`)
-- `tests/` : tests d'intégration (module encore vide)
+- `tests/` : tests de bout en bout (vrai serveur, vrai client gRPC)
 - `unity-client/` : projet Unity
 - `docs/` : architecture, ADR (`docs/adr/`), produit (`docs/produit/`)
 
 ## Commandes
 ```
-mvn -pl swarm-server -am package                 # build
+mvn install -DskipTests                          # build (installe aussi le jar contracts)
 mvn -pl swarm-server exec:java -Dexec.mainClass="fr.gakkel.swarmsimulator.swarmserver.server.SwarmServer"   # lancer le serveur (port 50051)
 mvn -pl swarm-server test                        # tests du serveur
 mvn verify                                       # tout le build + tests

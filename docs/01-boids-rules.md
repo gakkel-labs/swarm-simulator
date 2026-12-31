@@ -319,10 +319,10 @@ not configurable yet): respawn after 5 s at least 30 m from the predator (`Simul
 | **Oscillation**           | At rest, opposite forces make a drone shake around a point.                 | Open. A small dead zone on the velocity is possible.          |
 | **Split swarm**           | The swarm can split into stable groups that never meet again.               | Partly: wander (rule 7) exists but is off by default.         |
 | **O(N²) cost**            | Each tick, each drone looks at all the others to find its neighbours.       | Open. Spatial grid or octree when the swarm gets bigger.      |
-| **No goal**               | The swarm moves but goes nowhere on purpose: detection happens by chance.  | Open. Search patterns are planned (see the [glossary](produit/glossaire.md)). |
+| **No goal**               | The swarm moves but goes nowhere on purpose: detection happens by chance.  | This is Boids alone. The scoring has patterns that search on purpose ([scoring](scoring.md)). |
 | **Sphere obstacles**      | Obstacles are spheres for the server, drawn as chimneys in Unity (ADR-0006).| Open: issue #142 (real shapes such as a column).              |
 | **Time step**             | `p += v·dt` becomes unstable with a large `dt`.                             | Fine: `dt` is fixed at 33 ms.                                 |
-| **Wall clock**            | The loop follows the computer clock, so two runs with the same seed drift apart. | Open: simulation clock `step(dt)` planned for Step 2.     |
+| **Wall clock**            | The live loop follows the computer clock, so the demo can slow down on a busy computer. | Fine: the engine uses a simulation clock with a fixed step (§ determinism rules above). |
 
 ---
 

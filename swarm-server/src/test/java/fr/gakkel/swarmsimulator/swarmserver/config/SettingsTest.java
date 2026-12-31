@@ -89,21 +89,31 @@ class SettingsTest {
     private static final DroneSpecification SIDE_SCAN =
             TestDrones.detectionDrone("side-scan-a", 1.5, 50.0);
     private static final DroneSpecification FAST = TestDrones.detectionDrone("fast-b", 2.5, 30.0);
+    private static final DroneSpecification DEMO_SIDE_SCAN =
+            TestDrones.detectionDrone(Settings.DEMO_DRONE_MODEL, 5.0, 10.0);
     private static final DroneCatalog CATALOG = new DroneCatalog(List.of(SIDE_SCAN, FAST));
 
     @Test
     void fleetConfiguration_noFleetSet_usesTheDemoModelTimesTheDroneCount() {
         // Without swarm.fleet the live demo keeps working as before: SWARM_DRONE_COUNT drones.
         // The demo model is named, not taken from its place in the catalog (#204).
-        DroneSpecification demoSideScan =
-                TestDrones.detectionDrone(Settings.DEMO_DRONE_MODEL, 5.0, 10.0);
-        DroneCatalog catalog = new DroneCatalog(List.of(SIDE_SCAN, FAST, demoSideScan));
+        DroneCatalog catalog = new DroneCatalog(List.of(SIDE_SCAN, FAST, DEMO_SIDE_SCAN));
         Settings settings = load(Map.of(), props("swarm.drone-count", "8"));
 
         FleetConfiguration fleet = settings.fleetConfiguration(catalog);
 
-        assertThat(fleet).isEqualTo(FleetConfiguration.ofOneModel(demoSideScan, 8,
+        assertThat(fleet).isEqualTo(FleetConfiguration.ofOneModel(DEMO_SIDE_SCAN, 8,
                 new SearchPatternSettings.Boids(settings.boids())));
+    }
+
+    @Test
+    void fleetConfiguration_droneCountBelowOne_isRefusedByTheFleet() {
+        DroneCatalog catalog = new DroneCatalog(List.of(DEMO_SIDE_SCAN));
+        Settings settings = load(Map.of("SWARM_DRONE_COUNT", "0"), new Properties());
+
+        assertThatThrownBy(() -> settings.fleetConfiguration(catalog))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("drone count of model 'demo-side-scan-drone' must be >= 1, got 0");
     }
 
     @Test
@@ -254,13 +264,6 @@ class SettingsTest {
                 () -> load(Map.of("SWARM_DEMO_SEARCH_AREA_WIDTH", "wide"), new Properties()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("SWARM_DEMO_SEARCH_AREA_WIDTH='wide' is not a valid number");
-    }
-
-    @Test
-    void droneCountBelowOne_throws() {
-        assertThatThrownBy(() -> load(Map.of("SWARM_DRONE_COUNT", "0"), new Properties()))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("drone count must be >= 1 (got 0)");
     }
 
     @Test

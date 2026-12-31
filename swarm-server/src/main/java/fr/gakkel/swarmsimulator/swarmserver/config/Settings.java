@@ -80,11 +80,6 @@ public record Settings(
             + "demo-side-scan-drone:6,demo-hovering-drone:4)";
 
     public Settings {
-        // The search area checks its own sizes, but drone count has no other
-        // guard: 0 (or negative) would silently produce NaN cohesion metrics on an empty swarm.
-        if (droneCount < 1) {
-            throw new IllegalArgumentException("drone count must be >= 1 (got " + droneCount + ")");
-        }
         Objects.requireNonNull(predator, "predator");
         Objects.requireNonNull(lossRisk, "lossRisk");
         // A Mission checks the search area and the seabed depth: a bad value stops the start

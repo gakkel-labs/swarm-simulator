@@ -2,7 +2,7 @@
 
 [English](architecture.md)
 
-> Comment le backend Java et la vue 3D Unity travaillent ensemble aujourd'hui (fin de l'étape 1).
+> Comment le backend Java et la vue 3D Unity travaillent ensemble aujourd'hui (fin de l'étape 2).
 
 ---
 
@@ -45,8 +45,8 @@ Pourquoi ce découpage : [ADR-0001 : gRPC streaming](adr/0001-grpc-streaming.fr.
 [ADR-0003 : assets 3D minimaux](adr/0003-minimal-3d-assets.fr.md) et
 [ADR-0006 : vue détaillée et vue simple](adr/0006-detailed-and-simple-view.fr.md).
 
-Le poste de contrôle de l'opérateur (web) vivra dans son propre dépôt,
-[mission-console](https://github.com/gakkel-labs/mission-console), à partir de l'étape 4
+Le poste de contrôle de l'opérateur (web) a son propre dépôt,
+[mission-console](https://github.com/gakkel-labs/mission-console), et démarre à l'étape 3
 ([ADR-0005](adr/0005-mission-console-replaces-fleet-dashboard.fr.md)).
 
 ---
@@ -387,8 +387,10 @@ Si le serveur s'arrête (`StatusCode.Unavailable`), le récepteur réessaie apr�
 | `SwarmObserverImpl.broadcast`         | 20 Hz     | 50 ms    | `swarm-broadcaster` (1 daemon) |
 | Unity `MainThreadDispatcher`          | ~60 fps   | ~16 ms   | thread principal Unity         |
 
-Pour l'instant, la simulation suit l'horloge de l'ordinateur. Une horloge de simulation
-(`step(dt)`), nécessaire pour des exécutions rejouables, est prévue à l'étape 2.
+Ces boucles ne font que cadencer la démo en direct. Le moteur suit une horloge de simulation :
+chaque `step(dt)` avance le temps d'un pas fixe, 1/30 s pour la démo et 1 s pour le scoring, qui
+tourne aussi vite que possible. La même graine donne donc le même résultat
+([ADR-0010](adr/0010-sorted-drone-list.fr.md)).
 
 ---
 
@@ -406,6 +408,8 @@ Pour l'instant, la simulation suit l'horloge de l'ordinateur. Une horloge de sim
 - [ADR-0010 : drones triés par id, pas d'optimisation pour l'instant](adr/0010-sorted-drone-list.fr.md)
 - [ADR-0011 : échelle réaliste, fiche technique et capteurs](adr/0011-model-assumptions-and-scale.fr.md)
 - [ADR-0012 : risque de perte, prédateur pour la démo seulement](adr/0012-loss-risk-replaces-the-predator.fr.md)
+- Les ADR suivantes (à partir de 0013) : [README](../README.fr.md#pourquoi-ces-choix--adr)
+- [Scoring et optimiseur](scoring.fr.md)
 - [Règles Boids](01-boids-rules.fr.md) · [Contrat gRPC](02-grpc-contract.fr.md) ·
   [Intégration Unity](03-unity-integration.fr.md) · [Bathymétrie du fond marin](04-seabed-bathymetry.fr.md) ·
   [Détection au sonar](05-sensor-detection.fr.md)

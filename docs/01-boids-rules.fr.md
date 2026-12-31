@@ -324,10 +324,10 @@ fiche technique dans le [catalogue de drones](drone-catalog.fr.md) (#176). Autre
 | **Oscillation**           | Au repos, des forces opposées font trembler un drone autour d'un point.     | Ouvert. Une petite zone morte sur la vitesse est possible.    |
 | **Essaim coupé**          | L'essaim peut se couper en groupes stables qui ne se rejoignent plus.      | En partie : l'errance (règle 7) existe mais est éteinte par défaut. |
 | **Coût O(N²)**            | À chaque tick, chaque drone regarde tous les autres pour trouver ses voisins. | Ouvert. Grille spatiale ou octree quand l'essaim grandira.  |
-| **Pas de but**            | L'essaim bouge mais ne va nulle part exprès : la détection arrive par hasard. | Ouvert. Des schémas de recherche sont prévus (voir le [glossaire](produit/glossaire.fr.md)). |
+| **Pas de but**            | L'essaim bouge mais ne va nulle part exprès : la détection arrive par hasard. | C'est Boids seul. Le scoring a des schémas qui cherchent exprès ([scoring](scoring.fr.md)). |
 | **Obstacles sphériques**  | Les obstacles sont des sphères pour le serveur, dessinées en cheminées dans Unity (ADR-0006). | Ouvert : issue #142 (vraies formes, par exemple une colonne). |
 | **Pas de temps**          | `p += v·dt` devient instable avec un grand `dt`.                            | OK : `dt` est fixé à 33 ms.                                   |
-| **Horloge réelle**        | La boucle suit l'horloge de l'ordinateur : deux exécutions avec la même graine divergent. | Ouvert : horloge de simulation `step(dt)` prévue à l'étape 2. |
+| **Horloge réelle**        | La boucle en direct suit l'horloge de l'ordinateur : la démo peut ralentir sur un ordinateur chargé. | OK : le moteur suit une horloge de simulation à pas fixe (règles de déterminisme plus haut). |
 
 ---
 

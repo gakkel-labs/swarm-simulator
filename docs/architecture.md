@@ -2,7 +2,7 @@
 
 [Français](architecture.fr.md)
 
-> How the Java backend and the Unity viewer work together today (end of Step 1).
+> How the Java backend and the Unity viewer work together today (end of Step 2).
 
 ---
 
@@ -45,8 +45,8 @@ Why this split: [ADR-0001 — gRPC streaming](adr/0001-grpc-streaming.md),
 [ADR-0003 — minimal 3D assets](adr/0003-minimal-3d-assets.md) and
 [ADR-0006 — detailed and simple view](adr/0006-detailed-and-simple-view.md).
 
-The operator's control station (web) will live in its own repository,
-[mission-console](https://github.com/gakkel-labs/mission-console), from Step 4
+The operator's control station (web) lives in its own repository,
+[mission-console](https://github.com/gakkel-labs/mission-console), and starts in Step 3
 ([ADR-0005](adr/0005-mission-console-replaces-fleet-dashboard.md)).
 
 ---
@@ -385,8 +385,10 @@ If the server goes down (`StatusCode.Unavailable`), the receiver tries again aft
 | `SwarmObserverImpl.broadcast`              | 20 Hz     | 50 ms    | `swarm-broadcaster` (1 daemon)  |
 | Unity `MainThreadDispatcher`               | ~60 fps   | ~16 ms   | Unity main thread               |
 
-The simulation runs on the computer clock for now. A simulation clock (`step(dt)`), needed for
-repeatable runs, is planned for Step 2.
+These loops only pace the live demo. The engine itself runs on a simulation clock: each
+`step(dt)` moves the time by a fixed step, 1/30 s for the demo and 1 s for the scoring, which runs
+as fast as possible. So the same seed gives the same result
+([ADR-0010](adr/0010-sorted-drone-list.md)).
 
 ---
 
@@ -404,6 +406,8 @@ repeatable runs, is planned for Step 2.
 - [ADR-0010 — drones sorted by id, no optimisation yet](adr/0010-sorted-drone-list.md)
 - [ADR-0011 — realistic scale, drone specification and sensors](adr/0011-model-assumptions-and-scale.md)
 - [ADR-0012 — loss risk, predator for the demo only](adr/0012-loss-risk-replaces-the-predator.md)
+- The later ADRs (0013 and up): [README](../README.md#why-these-choices--adrs)
+- [Scoring and optimizer](scoring.md)
 - [Boids rules](01-boids-rules.md) · [gRPC contract](02-grpc-contract.md) ·
   [Unity integration](03-unity-integration.md) · [Seabed bathymetry](04-seabed-bathymetry.md) ·
   [Sonar detection](05-sensor-detection.md)

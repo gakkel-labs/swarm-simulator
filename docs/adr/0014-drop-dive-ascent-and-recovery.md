@@ -5,6 +5,7 @@
 ## Status
 Proposed
 Date: 2026-11-28
+Partly superseded by [ADR-0029](0029-recover-drones-on-their-planned-station.md): each drone is recovered on the station that the plan keeps for it, not on the first free one.
 
 Partly supersedes [ADR-0011](0011-model-assumptions-and-scale.md) and
 [ADR-0013](0013-simulation-events-and-end-of-a-run.md) (see "What changes in ADR-0011 and

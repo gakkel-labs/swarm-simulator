@@ -94,6 +94,19 @@ class DropAndRecoveryPlanTest {
         }
 
         @Test
+        void twoRecoveryStations_eachDroneKnowsItsStation() {
+            // Going back from the limit time: drone 2 takes station 0, drone 1 the other one,
+            // and drone 0 is recovered on station 0, before drone 2.
+            DroneCarrierSpecification twoRamps = new DroneCarrierSpecification("ramps", 30, 1, 2);
+
+            DropAndRecoveryPlan plan = DropAndRecoveryPlan.of(drones(3), twoRamps,
+                    mission(1000, Duration.ofHours(12)));
+
+            assertThat(plan.drones()).extracting(drone -> drone.recoverySlot().station())
+                    .containsExactly(0, 1, 0);
+        }
+
+        @Test
         void longLimitTime_theEnergyReserveDecides() {
             // 16 h of endurance less 15 % of reserve: back at the surface 13.6 h after the drone
             // is in the water, long before the 24 h of the mission.

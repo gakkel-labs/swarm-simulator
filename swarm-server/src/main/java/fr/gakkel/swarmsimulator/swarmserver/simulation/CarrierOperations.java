@@ -92,18 +92,16 @@ final class CarrierOperations implements DroneOperations {
     private final List<DroneState> inLaunchOrder;
     private final Map<UUID, DroneState> byId = new HashMap<>();
     private final DropPoint dropPoint;
-    private final int recoveryStations;
     private final List<Surfacing> surfacings = new ArrayList<>();
     private int nextToLaunch;
 
     /**
-     * @param plan             the plan of the drone carrier, in launch order
-     * @param onBoard          the drones on board, in the same launch order, each with the
-     *                         heading it takes when it starts to search
-     * @param recoveryStations how many drones the drone carrier recovers at the same time
+     * @param plan    the plan of the drone carrier, in launch order
+     * @param onBoard the drones on board, in the same launch order, each with the heading it
+     *                takes when it starts to search
      */
     CarrierOperations(DropAndRecoveryPlan plan, List<WorldFactory.OnBoardDrone> onBoard,
-                      DropPoint dropPoint, int recoveryStations) {
+                      DropPoint dropPoint) {
         Objects.requireNonNull(plan, "plan");
         Objects.requireNonNull(onBoard, "onBoard");
         if (plan.drones().size() != onBoard.size()) {
@@ -111,7 +109,6 @@ final class CarrierOperations implements DroneOperations {
                     + " drones, the drone carrier " + onBoard.size());
         }
         this.dropPoint = Objects.requireNonNull(dropPoint, "dropPoint");
-        this.recoveryStations = recoveryStations;
         // Each drone knows the swath of every place of the fleet from the mission (#245).
         List<Double> swathWidthsMeters = plan.drones().stream()
                 .map(planned -> planned.specification().searchSensor().swathWidthMeters())
@@ -178,7 +175,8 @@ final class CarrierOperations implements DroneOperations {
                 state.phase = DronePhase.AT_SURFACE;
                 state.leftWaterAtSeconds = nowSeconds;
                 world.removeAgent(state.agent);
-                surfacings.add(new Surfacing(state.plan.launchIndex(), nowSeconds,
+                surfacings.add(new Surfacing(state.plan.launchIndex(),
+                        state.plan.recoverySlot().station(), nowSeconds,
                         state.plan.specification().launchAndRecovery().recoveryTime()));
                 events.add(new DroneSurfaced(state.agent.id(), nowSeconds));
             }
@@ -236,12 +234,12 @@ final class CarrierOperations implements DroneOperations {
         for (DroneState state : inLaunchOrder) {
             if (state.inWater()) {
                 all.add(new Surfacing(state.plan.launchIndex(),
-                        nowSeconds + state.ascentSeconds(),
+                        state.plan.recoverySlot().station(), nowSeconds + state.ascentSeconds(),
                         state.plan.specification().launchAndRecovery().recoveryTime()));
             }
         }
         // No drone to recover (every drone lost): no mission end to average with the others.
-        return RecoveryQueue.endOfLastRecovery(all, recoveryStations);
+        return RecoveryQueue.endOfLastRecovery(all);
     }
 
     // Drones are launched in order: the first nextToLaunch ones were in the water.

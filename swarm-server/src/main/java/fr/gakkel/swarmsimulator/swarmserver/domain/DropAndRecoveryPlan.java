@@ -10,9 +10,10 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * The plan of the drone carrier for a mission (ADR-0014): when each drone is launched, and when
- * it must be back at the surface at the latest. Only what the drone carrier decides is planned;
- * the dive, the search and the ascent are simulated.
+ * The plan of the drone carrier for a mission (ADR-0014): when each drone is launched, when it
+ * must be back at the surface at the latest, and which recovery station takes it
+ * back on board. Only what the drone carrier decides is planned; the dive, the search and the
+ * ascent are simulated.
  *
  * <p>The rules:
  * <ul>
@@ -64,17 +65,15 @@ public final class DropAndRecoveryPlan {
                     + carrier.capacity() + " drones, the fleet has " + launchOrder.size());
         }
         double[] inWaterAt = launchTimes(launchOrder, carrier.launchStations());
-        double[] latestRecoveryStart = latestRecoveryStarts(launchOrder,
+        RecoverySlot[] recoverySlots = recoverySlots(launchOrder,
                 carrier.recoveryStations(), limitTimeSeconds);
         List<PlannedDrone> drones = new ArrayList<>(launchOrder.size());
         for (int index = 0; index < launchOrder.size(); index++) {
             DroneSpecification specification = launchOrder.get(index);
-            double launchSeconds = seconds(specification.launchAndRecovery().launchTime());
-            double energyLimit = inWaterAt[index] + seconds(specification.usableEndurance());
-            drones.add(new PlannedDrone(index, specification, inWaterAt[index] - launchSeconds,
-                    inWaterAt[index], Math.min(latestRecoveryStart[index], energyLimit),
-                    mission.seabedDepthMeters()
-                            - specification.movement().workingAltitudeMeters()));
+            double workingDepthMeters = mission.seabedDepthMeters()
+                    - specification.movement().workingAltitudeMeters();
+            drones.add(new PlannedDrone(index, specification, inWaterAt[index],
+                    recoverySlots[index], workingDepthMeters));
         }
         return new DropAndRecoveryPlan(drones, whyNotPossible(drones, mission));
     }
@@ -110,19 +109,19 @@ public final class DropAndRecoveryPlan {
 
     // Going back from the limit time, in the reverse of the recovery order (the launch order):
     // each drone takes the recovery station that stays free the latest.
-    private static double[] latestRecoveryStarts(List<DroneSpecification> launchOrder,
-                                                 int stations, double limitTimeSeconds) {
+    private static RecoverySlot[] recoverySlots(List<DroneSpecification> launchOrder,
+                                                int stations, double limitTimeSeconds) {
         double[] stationFreeUntil = new double[stations];
         Arrays.fill(stationFreeUntil, limitTimeSeconds);
-        double[] latestStart = new double[launchOrder.size()];
+        RecoverySlot[] slots = new RecoverySlot[launchOrder.size()];
         for (int index = launchOrder.size() - 1; index >= 0; index--) {
             int station = latest(stationFreeUntil);
             double recoverySeconds =
                     seconds(launchOrder.get(index).launchAndRecovery().recoveryTime());
-            latestStart[index] = stationFreeUntil[station] - recoverySeconds;
-            stationFreeUntil[station] = latestStart[index];
+            stationFreeUntil[station] -= recoverySeconds;
+            slots[index] = new RecoverySlot(station, stationFreeUntil[station]);
         }
-        return latestStart;
+        return slots;
     }
 
     private static Optional<String> whyNotPossible(List<PlannedDrone> drones, Mission mission) {

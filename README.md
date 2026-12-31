@@ -287,6 +287,9 @@ message catalogue).
   (proposed).
 - [ADR-0028](docs/adr/0028-one-random-generator-per-drone.md) — **Give each drone its own random
   generators**: losing a drone does not change the draws of the others (proposed).
+- [ADR-0029](docs/adr/0029-recover-drones-on-their-planned-station.md) — **Recover each drone on the
+  station that the plan keeps for it**: a fleet that fits is always recovered within the limit time
+  (proposed).
 
 ### Configuration
 

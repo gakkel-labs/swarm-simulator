@@ -5,6 +5,7 @@
 ## Status
 Proposed
 Date : 2026-11-28
+Remplacée en partie par l'[ADR-0029](0029-recover-drones-on-their-planned-station.fr.md) : chaque drone est récupéré au poste que le plan lui réserve, pas au premier poste libre.
 
 Remplace en partie l'[ADR-0011](0011-model-assumptions-and-scale.fr.md) et
 l'[ADR-0013](0013-simulation-events-and-end-of-a-run.fr.md) (voir « Ce qui change dans

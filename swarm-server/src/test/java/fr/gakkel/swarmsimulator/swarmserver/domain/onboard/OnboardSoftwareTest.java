@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Motion;
 import fr.gakkel.swarmsimulator.swarmserver.domain.MovementLimits;
 import fr.gakkel.swarmsimulator.swarmserver.domain.PlannedDrone;
+import fr.gakkel.swarmsimulator.swarmserver.domain.RecoverySlot;
 import fr.gakkel.swarmsimulator.swarmserver.domain.SearchArea;
 import fr.gakkel.swarmsimulator.swarmserver.domain.TestDrones;
 import fr.gakkel.swarmsimulator.swarmserver.domain.Vector3D;
@@ -35,8 +36,8 @@ class OnboardSoftwareTest {
 
     @Test
     void mustAscendNow_followsTheAscentDecision() {
-        PlannedDrone plan = new PlannedDrone(0, TestDrones.scoringDetectionDrone(), 0, 120,
-                10_000, 985);
+        PlannedDrone plan = new PlannedDrone(0, TestDrones.scoringDetectionDrone(), 120,
+                new RecoverySlot(0, 10_000), 985);
 
         assertThat(software.mustAscendNow(plan, 985, 100, 1.0)).isFalse();
         assertThat(software.mustAscendNow(plan, 985, 101, 1.0)).isTrue();

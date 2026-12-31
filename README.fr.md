@@ -298,6 +298,9 @@ threads, catalogue des messages).
 - [ADR-0028](docs/adr/0028-one-random-generator-per-drone.fr.md) : **Donner à chaque drone ses
   propres générateurs aléatoires** : perdre un drone ne change pas les tirages des autres
   (proposée).
+- [ADR-0029](docs/adr/0029-recover-drones-on-their-planned-station.fr.md) : **Récupérer chaque drone
+  au poste que le plan lui réserve** : une flotte qui tient est toujours récupérée avant le temps
+  limite (proposée).
 
 ### Configuration
 

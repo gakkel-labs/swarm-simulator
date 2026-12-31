@@ -96,7 +96,7 @@ public record Settings(
     /**
      * The fleet configuration of the live simulation, flocking with Boids (the only search
      * pattern for now). With {@code swarm.fleet} set, its models and counts; without it,
-     * {@code swarm.agent-count} drones of {@link #DEMO_DRONE_MODEL} (#204).
+     * {@code swarm.drone-count} drones of {@link #DEMO_DRONE_MODEL} (#204).
      *
      * @throws fr.gakkel.swarmsimulator.swarmserver.domain.UnknownDroneModelException when
      *         {@code swarm.fleet} names a model missing from {@code catalog}
@@ -144,8 +144,8 @@ public record Settings(
         // Only a warning for the live demo: it shows the swarm, it computes no score (#161).
         KnownSettingKeys.unknownKeys(env, props).forEach(LOG::warn);
         int port = intValue(env, props, "SWARM_PORT", "swarm.port", DEFAULT_PORT);
-        int droneCount = intValue(env, props, "SWARM_AGENT_COUNT", "swarm.agent-count", SimulationConstants.DEFAULT_DRONE_COUNT);
-        refuseRenamedWorldKeys(env, props);
+        int droneCount = intValue(env, props, "SWARM_DRONE_COUNT", "swarm.drone-count", SimulationConstants.DEFAULT_DRONE_COUNT);
+        refuseRenamedKeys(env, props);
         refuseRemovedPerceptionRadius(env, props);
         SearchArea demoSearchArea = new SearchArea(
                 doubleValue(env, props, "SWARM_DEMO_SEARCH_AREA_WIDTH",
@@ -185,22 +185,24 @@ public record Settings(
     }
 
     /**
-     * The world keys were renamed in #177. A renamed key left in a file must not be ignored
-     * without a word: the demo would not be the one asked for.
+     * A renamed key left in a file must not be ignored without a word: the demo would not be the
+     * one asked for. Each row: the old variable and property, the new ones, the issue.
      */
-    private static void refuseRenamedWorldKeys(Map<String, String> env, Properties props) {
+    private static void refuseRenamedKeys(Map<String, String> env, Properties props) {
         String[][] renamedKeys = {
             {"SWARM_WORLD_WIDTH", "swarm.world.width", "SWARM_DEMO_SEARCH_AREA_WIDTH",
-                "swarm.demo.search-area.width"},
+                "swarm.demo.search-area.width", "#177"},
             {"SWARM_WORLD_DEPTH", "swarm.world.depth", "SWARM_DEMO_SEARCH_AREA_LENGTH",
-                "swarm.demo.search-area.length"},
+                "swarm.demo.search-area.length", "#177"},
             {"SWARM_WORLD_HEIGHT", "swarm.world.height", "SWARM_DEMO_SEABED_DEPTH",
-                "swarm.demo.seabed.depth"},
+                "swarm.demo.seabed.depth", "#177"},
+            {"SWARM_AGENT_COUNT", "swarm.agent-count", "SWARM_DRONE_COUNT", "swarm.drone-count",
+                "#170"},
         };
         for (String[] keys : renamedKeys) {
             if (raw(env, props, keys[0], keys[1]).isPresent()) {
                 throw new IllegalArgumentException(keys[0] + " / " + keys[1] + " was renamed: use "
-                        + keys[2] + " / " + keys[3] + " (#177)");
+                        + keys[2] + " / " + keys[3] + " (" + keys[4] + ")");
             }
         }
     }

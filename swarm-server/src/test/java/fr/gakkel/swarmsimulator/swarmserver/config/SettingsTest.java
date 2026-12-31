@@ -93,12 +93,12 @@ class SettingsTest {
 
     @Test
     void fleetConfiguration_noFleetSet_usesTheDemoModelTimesTheDroneCount() {
-        // Without swarm.fleet the live demo keeps working as before: SWARM_AGENT_COUNT drones.
+        // Without swarm.fleet the live demo keeps working as before: SWARM_DRONE_COUNT drones.
         // The demo model is named, not taken from its place in the catalog (#204).
         DroneSpecification demoSideScan =
                 TestDrones.detectionDrone(Settings.DEMO_DRONE_MODEL, 5.0, 10.0);
         DroneCatalog catalog = new DroneCatalog(List.of(SIDE_SCAN, FAST, demoSideScan));
-        Settings settings = load(Map.of(), props("swarm.agent-count", "8"));
+        Settings settings = load(Map.of(), props("swarm.drone-count", "8"));
 
         FleetConfiguration fleet = settings.fleetConfiguration(catalog);
 
@@ -193,7 +193,7 @@ class SettingsTest {
     void propertyFile_overridesDefaults() {
         Settings s = load(Map.of(), props(
                 "swarm.port", "50060",
-                "swarm.agent-count", "8",
+                "swarm.drone-count", "8",
                 "swarm.demo.search-area.width", "200",
                 "swarm.boids.cohesion-weight", "9.0"));
 
@@ -258,7 +258,7 @@ class SettingsTest {
 
     @Test
     void droneCountBelowOne_throws() {
-        assertThatThrownBy(() -> load(Map.of("SWARM_AGENT_COUNT", "0"), new Properties()))
+        assertThatThrownBy(() -> load(Map.of("SWARM_DRONE_COUNT", "0"), new Properties()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("drone count must be >= 1 (got 0)");
     }
@@ -412,6 +412,19 @@ class SettingsTest {
                             + " was removed: Boids hears the drones in the range of the acoustic"
                             + " modem of each model, and keeps them apart by the swath of their"
                             + " search sensors, both from the drone catalog (#245)");
+        }
+
+        @Test
+        void oldDroneCountKeys_stopTheStartWithTheNewNames() {
+            String expectedMessage = "SWARM_AGENT_COUNT / swarm.agent-count was renamed: use"
+                    + " SWARM_DRONE_COUNT / swarm.drone-count (#170)";
+
+            assertThatThrownBy(() -> load(Map.of("SWARM_AGENT_COUNT", "40"), new Properties()))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage(expectedMessage);
+            assertThatThrownBy(() -> load(Map.of(), props("swarm.agent-count", "40")))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage(expectedMessage);
         }
 
         @Test

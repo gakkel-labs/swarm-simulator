@@ -51,7 +51,7 @@ class SettingsTest {
         Settings s = load(Map.of(), new Properties());
 
         assertThat(s.port()).isEqualTo(50051);
-        assertThat(s.agentCount()).isEqualTo(20);
+        assertThat(s.droneCount()).isEqualTo(20);
         assertThat(s.demoSearchArea()).isEqualTo(new SearchArea(100, 50));
         assertThat(s.demoSeabedDepthMeters()).isEqualTo(100);
         assertThat(s.seed()).isEqualTo(42L);
@@ -92,7 +92,7 @@ class SettingsTest {
     private static final DroneCatalog CATALOG = new DroneCatalog(List.of(SIDE_SCAN, FAST));
 
     @Test
-    void fleetConfiguration_noFleetSet_usesTheDemoModelTimesTheAgentCount() {
+    void fleetConfiguration_noFleetSet_usesTheDemoModelTimesTheDroneCount() {
         // Without swarm.fleet the live demo keeps working as before: SWARM_AGENT_COUNT drones.
         // The demo model is named, not taken from its place in the catalog (#204).
         DroneSpecification demoSideScan =
@@ -198,7 +198,7 @@ class SettingsTest {
                 "swarm.boids.cohesion-weight", "9.0"));
 
         assertThat(s.port()).isEqualTo(50060);
-        assertThat(s.agentCount()).isEqualTo(8);
+        assertThat(s.droneCount()).isEqualTo(8);
         assertThat(s.demoSearchArea()).isEqualTo(new SearchArea(200, 50));
         assertThat(s.boids().cohesionWeight()).isEqualTo(9.0);
         // untouched keys keep their builder default
@@ -257,10 +257,10 @@ class SettingsTest {
     }
 
     @Test
-    void agentCountBelowOne_throws() {
+    void droneCountBelowOne_throws() {
         assertThatThrownBy(() -> load(Map.of("SWARM_AGENT_COUNT", "0"), new Properties()))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("agent count must be >= 1 (got 0)");
+                .hasMessage("drone count must be >= 1 (got 0)");
     }
 
     @Test
@@ -318,7 +318,7 @@ class SettingsTest {
     void constructor_nullLossRisk_throwsWithTheFieldName() {
         Settings defaults = load(Map.of(), new Properties());
 
-        assertThatThrownBy(() -> new Settings(defaults.port(), defaults.agentCount(),
+        assertThatThrownBy(() -> new Settings(defaults.port(), defaults.droneCount(),
                 defaults.demoSearchArea(), defaults.demoSeabedDepthMeters(), defaults.seed(),
                 defaults.boids(), defaults.diagnostics(), defaults.predator(),
                 defaults.predatorEnabled(), null, defaults.droneCatalogLocation(),

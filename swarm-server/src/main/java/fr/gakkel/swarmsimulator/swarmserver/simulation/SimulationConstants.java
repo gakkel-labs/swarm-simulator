@@ -16,7 +16,7 @@ public final class SimulationConstants {
     public static final SearchArea DEMO_SEARCH_AREA = new SearchArea(100, 50);
     /** The flat seabed of the live demo, in metres below the surface. */
     public static final double DEMO_SEABED_DEPTH = 100;
-    public static final int    DEFAULT_AGENT_COUNT  = 20;
+    public static final int    DEFAULT_DRONE_COUNT  = 20;
     public static final long   DEFAULT_SEED         = 42L;
 
     private SimulationConstants() {}

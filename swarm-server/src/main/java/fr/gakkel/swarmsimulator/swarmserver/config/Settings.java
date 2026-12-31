@@ -42,7 +42,7 @@ import java.util.function.IntConsumer;
  */
 public record Settings(
         int port,
-        int agentCount,
+        int droneCount,
         SearchArea demoSearchArea,
         double demoSeabedDepthMeters,
         long seed,
@@ -62,7 +62,7 @@ public record Settings(
 
     private static final Logger LOG = LoggerFactory.getLogger(Settings.class);
 
-    // Port is server-only; world/agent/seed defaults live in SimulationConstants (single source of
+    // Port is server-only; world/drone/seed defaults live in SimulationConstants (single source of
     // truth, also used by WorldFactory.createDefaultWorld) and are referenced below.
     public static final int DEFAULT_PORT = 50051;
 
@@ -80,10 +80,10 @@ public record Settings(
             + "demo-side-scan-drone:6,demo-hovering-drone:4)";
 
     public Settings {
-        // The search area checks its own sizes, but agent count has no other
+        // The search area checks its own sizes, but drone count has no other
         // guard: 0 (or negative) would silently produce NaN cohesion metrics on an empty swarm.
-        if (agentCount < 1) {
-            throw new IllegalArgumentException("agent count must be >= 1 (got " + agentCount + ")");
+        if (droneCount < 1) {
+            throw new IllegalArgumentException("drone count must be >= 1 (got " + droneCount + ")");
         }
         Objects.requireNonNull(predator, "predator");
         Objects.requireNonNull(lossRisk, "lossRisk");
@@ -105,7 +105,7 @@ public record Settings(
         SearchPatternSettings searchPattern = new SearchPatternSettings.Boids(boids);
         if (requestedFleet.isEmpty()) {
             return FleetConfiguration.ofOneModel(catalog.specification(DEMO_DRONE_MODEL),
-                    agentCount, searchPattern);
+                    droneCount, searchPattern);
         }
         List<DroneGroup> groups = new ArrayList<>();
         for (RequestedDrones requested : requestedFleet) {
@@ -144,7 +144,7 @@ public record Settings(
         // Only a warning for the live demo: it shows the swarm, it computes no score (#161).
         KnownSettingKeys.unknownKeys(env, props).forEach(LOG::warn);
         int port = intValue(env, props, "SWARM_PORT", "swarm.port", DEFAULT_PORT);
-        int agentCount = intValue(env, props, "SWARM_AGENT_COUNT", "swarm.agent-count", SimulationConstants.DEFAULT_AGENT_COUNT);
+        int droneCount = intValue(env, props, "SWARM_AGENT_COUNT", "swarm.agent-count", SimulationConstants.DEFAULT_DRONE_COUNT);
         refuseRenamedWorldKeys(env, props);
         refuseRemovedPerceptionRadius(env, props);
         SearchArea demoSearchArea = new SearchArea(
@@ -173,13 +173,13 @@ public record Settings(
                 .map(value -> parseFleet(value, "SWARM_FLEET"))
                 .orElse(List.of());
 
-        LOG.info("Settings - port={} | agents={} | fleet={} | drone catalog={} | demo search area={} | demo seabed={} m "
-                        + "| seed={} | loss risk={} | demo predator={}", port, agentCount,
+        LOG.info("Settings - port={} | drones={} | fleet={} | drone catalog={} | demo search area={} | demo seabed={} m "
+                        + "| seed={} | loss risk={} | demo predator={}", port, droneCount,
                 requestedFleet.isEmpty() ? DEMO_DRONE_MODEL : requestedFleet, droneCatalogLocation,
                 demoSearchArea, demoSeabedDepth, seed, lossRisk,
                 predatorEnabled ? "on" : "off");
 
-        return new Settings(port, agentCount, demoSearchArea, demoSeabedDepth, seed,
+        return new Settings(port, droneCount, demoSearchArea, demoSeabedDepth, seed,
                 boids, diagnostics, predator, predatorEnabled, lossRisk, droneCatalogLocation,
                 requestedFleet);
     }

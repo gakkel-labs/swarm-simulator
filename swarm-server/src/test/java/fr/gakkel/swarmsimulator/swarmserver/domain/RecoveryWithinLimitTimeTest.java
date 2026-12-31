@@ -92,7 +92,7 @@ class RecoveryWithinLimitTimeTest {
     }
 
     private static Surfacing surfacing(PlannedDrone drone, double atSeconds) {
-        return new Surfacing(drone.launchIndex(), drone.recoveryStation(), atSeconds,
+        return new Surfacing(drone.launchIndex(), drone.recoverySlot().station(), atSeconds,
                 drone.specification().launchAndRecovery().recoveryTime());
     }
 }

@@ -33,10 +33,6 @@ import java.util.Optional;
  */
 public final class DropAndRecoveryPlan {
 
-    // The recovery station kept for a drone, and when it must start to recover it at the latest.
-    private record RecoverySlot(int station, double latestStartSeconds) {
-    }
-
     private final List<PlannedDrone> drones;
     private final Optional<String> whyNotPossible;
 
@@ -73,8 +69,11 @@ public final class DropAndRecoveryPlan {
                 carrier.recoveryStations(), limitTimeSeconds);
         List<PlannedDrone> drones = new ArrayList<>(launchOrder.size());
         for (int index = 0; index < launchOrder.size(); index++) {
-            drones.add(plannedDrone(index, launchOrder.get(index), inWaterAt[index],
-                    recoverySlots[index], mission));
+            DroneSpecification specification = launchOrder.get(index);
+            double workingDepthMeters = mission.seabedDepthMeters()
+                    - specification.movement().workingAltitudeMeters();
+            drones.add(new PlannedDrone(index, specification, inWaterAt[index],
+                    recoverySlots[index], workingDepthMeters));
         }
         return new DropAndRecoveryPlan(drones, whyNotPossible(drones, mission));
     }
@@ -92,21 +91,6 @@ public final class DropAndRecoveryPlan {
     /** Why the plan is not possible, for the operator, or empty when it is possible. */
     public Optional<String> whyNotPossible() {
         return whyNotPossible;
-    }
-
-    // A drone must be back at the surface for its recovery slot, and before its energy reserve.
-    private static PlannedDrone plannedDrone(int launchIndex, DroneSpecification specification,
-                                             double inWaterAtSeconds, RecoverySlot recoverySlot,
-                                             Mission mission) {
-        double launchStartSeconds =
-                inWaterAtSeconds - seconds(specification.launchAndRecovery().launchTime());
-        double energyLimitSeconds = inWaterAtSeconds + seconds(specification.usableEndurance());
-        double mustBeAtSurfaceBySeconds =
-                Math.min(recoverySlot.latestStartSeconds(), energyLimitSeconds);
-        double workingDepthMeters =
-                mission.seabedDepthMeters() - specification.movement().workingAltitudeMeters();
-        return new PlannedDrone(launchIndex, specification, launchStartSeconds, inWaterAtSeconds,
-                recoverySlot.station(), mustBeAtSurfaceBySeconds, workingDepthMeters);
     }
 
     // Each drone takes the launch station that is free first. Returns when each drone is in the

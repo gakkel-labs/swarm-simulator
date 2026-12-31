@@ -176,7 +176,7 @@ final class CarrierOperations implements DroneOperations {
                 state.leftWaterAtSeconds = nowSeconds;
                 world.removeAgent(state.agent);
                 surfacings.add(new Surfacing(state.plan.launchIndex(),
-                        state.plan.recoveryStation(), nowSeconds,
+                        state.plan.recoverySlot().station(), nowSeconds,
                         state.plan.specification().launchAndRecovery().recoveryTime()));
                 events.add(new DroneSurfaced(state.agent.id(), nowSeconds));
             }
@@ -234,7 +234,7 @@ final class CarrierOperations implements DroneOperations {
         for (DroneState state : inLaunchOrder) {
             if (state.inWater()) {
                 all.add(new Surfacing(state.plan.launchIndex(),
-                        state.plan.recoveryStation(), nowSeconds + state.ascentSeconds(),
+                        state.plan.recoverySlot().station(), nowSeconds + state.ascentSeconds(),
                         state.plan.specification().launchAndRecovery().recoveryTime()));
             }
         }

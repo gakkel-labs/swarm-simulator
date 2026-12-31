@@ -28,7 +28,8 @@ The score already counts a mission that ends after its limit time as a failure. 
 plan accepts could fail only because of the recovery order.
 
 ## Decision
-1. **The plan keeps the station.** `PlannedDrone` has a `recoveryStation`.
+1. **The plan keeps the station.** `PlannedDrone` has a `RecoverySlot`: the station and the
+   latest start of the recovery.
 2. **Each drone is recovered on its planned station**, as soon as it is at the surface and this
    station is free. On each station, the first drone at the surface is the first recovered.
 3. **The promise**: when every drone is at the surface in time for the plan, the last recovery ends

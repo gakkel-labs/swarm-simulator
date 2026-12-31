@@ -102,7 +102,7 @@ class DropAndRecoveryPlanTest {
             DropAndRecoveryPlan plan = DropAndRecoveryPlan.of(drones(3), twoRamps,
                     mission(1000, Duration.ofHours(12)));
 
-            assertThat(plan.drones()).extracting(PlannedDrone::recoveryStation)
+            assertThat(plan.drones()).extracting(drone -> drone.recoverySlot().station())
                     .containsExactly(0, 1, 0);
         }
 

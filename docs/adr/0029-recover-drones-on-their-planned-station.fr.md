@@ -28,7 +28,8 @@ Le score compte déjà comme un échec une mission qui finit après son temps li
 par le plan pouvait donc échouer seulement à cause de l'ordre de récupération.
 
 ## Décision
-1. **Le plan garde le poste.** `PlannedDrone` a un `recoveryStation`.
+1. **Le plan garde le poste.** `PlannedDrone` a un `RecoverySlot` : le poste et l'heure limite de
+   début de la récupération.
 2. **Chaque drone est récupéré à son poste prévu**, dès qu'il est en surface et que ce poste est
    libre. À chaque poste, le premier drone en surface est le premier récupéré.
 3. **La garantie** : quand tous les drones sont en surface à l'heure prévue par le plan, la dernière

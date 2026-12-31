@@ -38,7 +38,10 @@ import java.util.Random;
 import java.util.UUID;
 import java.util.function.Function;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 
 class SimulationTest {
 
@@ -97,7 +100,7 @@ class SimulationTest {
         void newSimulation_startsAtZeroSeconds() {
             Simulation simulation = createSimulation(new World(100, 100, 50));
 
-            assertEquals(0.0, simulation.clock().elapsedSeconds());
+            assertThat(simulation.clock().elapsedSeconds()).isEqualTo(0.0);
         }
 
         @Test
@@ -107,14 +110,15 @@ class SimulationTest {
             simulation.step(0.1);
             simulation.step(0.2);
 
-            assertEquals(0.3, simulation.clock().elapsedSeconds(), 1e-12);
+            assertThat(simulation.clock().elapsedSeconds()).isCloseTo(0.3, within(1e-12));
         }
 
         @Test
         void step_zeroDuration_throwsIllegalArgumentException() {
             Simulation simulation = createSimulation(new World(100, 100, 50));
 
-            assertThrows(IllegalArgumentException.class, () -> simulation.step(0.0));
+            assertThatThrownBy(() -> simulation.step(0.0))
+                    .isInstanceOf(IllegalArgumentException.class);
         }
 
         @Test
@@ -125,8 +129,10 @@ class SimulationTest {
             runSteps(simulation, 60 * 30);
 
             double realSeconds = (System.nanoTime() - startNanos) / 1e9;
-            assertEquals(60.0, simulation.clock().elapsedSeconds(), 1e-9);
-            assertTrue(realSeconds < 10.0, "60 s of simulation took " + realSeconds + " s");
+            assertThat(simulation.clock().elapsedSeconds()).isCloseTo(60.0, within(1e-9));
+            assertThat(realSeconds < 10.0)
+                    .as("60 s of simulation took " + realSeconds + " s")
+                    .isTrue();
         }
     }
 
@@ -173,7 +179,7 @@ class SimulationTest {
             runSteps(secondRun, THIRTY_SECONDS_OF_STEPS);
 
             // No tolerance: the same seed must give the very same numbers, bit for bit.
-            assertEquals(finalDrones(firstRun), finalDrones(secondRun));
+            assertThat(finalDrones(secondRun)).isEqualTo(finalDrones(firstRun));
         }
 
         @Test
@@ -193,7 +199,7 @@ class SimulationTest {
             runSteps(firstRun, THIRTY_SECONDS_OF_STEPS);
             runSteps(secondRun, THIRTY_SECONDS_OF_STEPS);
 
-            assertEquals(finalDrones(firstRun), finalDrones(secondRun));
+            assertThat(finalDrones(secondRun)).isEqualTo(finalDrones(firstRun));
         }
 
         @Test
@@ -203,7 +209,7 @@ class SimulationTest {
             runSteps(simulation, THIRTY_SECONDS_OF_STEPS);
 
             // A list, not a hash: a failure shows which drone moved differently.
-            assertEquals(readLines(SEED_42_GOLDEN_MASTER), finalDrones(simulation));
+            assertThat(finalDrones(simulation)).isEqualTo(readLines(SEED_42_GOLDEN_MASTER));
         }
 
         private static List<String> readLines(String resource) {
@@ -223,7 +229,7 @@ class SimulationTest {
             runSteps(firstRun, THIRTY_SECONDS_OF_STEPS);
             runSteps(secondRun, THIRTY_SECONDS_OF_STEPS);
 
-            assertNotEquals(finalDrones(firstRun), finalDrones(secondRun));
+            assertThat(finalDrones(secondRun)).isNotEqualTo(finalDrones(firstRun));
         }
 
         @Test
@@ -240,7 +246,7 @@ class SimulationTest {
             runSteps(inOrder, 300);
             runSteps(reversed, 300);
 
-            assertEquals(finalDrones(inOrder), finalDrones(reversed));
+            assertThat(finalDrones(reversed)).isEqualTo(finalDrones(inOrder));
         }
 
         private static Agent copyOf(Agent drone) {
@@ -261,7 +267,7 @@ class SimulationTest {
 
             simulation.step(1.0);
 
-            assertEquals(new Vector3D(51, -50, 25), drone.position());
+            assertThat(drone.position()).isEqualTo(new Vector3D(51, -50, 25));
         }
 
         @Test
@@ -275,7 +281,7 @@ class SimulationTest {
 
             simulation.step(1.0);
 
-            assertEquals(2.0, drone.velocity().magnitude(), 1e-9);
+            assertThat(drone.velocity().magnitude()).isCloseTo(2.0, within(1e-9));
         }
 
         @Test
@@ -286,8 +292,9 @@ class SimulationTest {
             SearchPattern broken = anyKnowledge -> new Vector3D(Double.NaN, 0, 0);
             Simulation simulation = new Simulation(world, broken, new Random(1L));
 
-            assertThrows(IllegalStateException.class, () -> simulation.step(1.0));
-            assertEquals(new Vector3D(50, -50, 25), drone.position());
+            assertThatThrownBy(() -> simulation.step(1.0))
+                    .isInstanceOf(IllegalStateException.class);
+            assertThat(drone.position()).isEqualTo(new Vector3D(50, -50, 25));
         }
 
         @Test
@@ -305,8 +312,8 @@ class SimulationTest {
 
             simulation.step(1.0);
 
-            assertEquals(1.5, slowDrone.velocity().magnitude(), 1e-9);
-            assertEquals(2.5, fastDrone.velocity().magnitude(), 1e-9);
+            assertThat(slowDrone.velocity().magnitude()).isCloseTo(1.5, within(1e-9));
+            assertThat(fastDrone.velocity().magnitude()).isCloseTo(2.5, within(1e-9));
         }
 
         @Test
@@ -317,7 +324,9 @@ class SimulationTest {
             runSteps(simulation, 300);
 
             for (Agent agent : world.agents()) {
-                assertTrue(world.isInBounds(agent.position()), "drone out of bounds: " + agent.position());
+                assertThat(world.isInBounds(agent.position()))
+                        .as("drone out of bounds: " + agent.position())
+                        .isTrue();
             }
         }
 
@@ -329,9 +338,10 @@ class SimulationTest {
             runSteps(simulation, 300);
 
             for (Agent agent : world.agents()) {
-                assertTrue(agent.velocity().magnitude()
-                                <= DEMO_DRONE.cruiseSpeedMetersPerSecond() + 1e-9,
-                        "speed exceeds the cruise speed: " + agent.velocity().magnitude());
+                assertThat(agent.velocity().magnitude()
+                                <= DEMO_DRONE.cruiseSpeedMetersPerSecond() + 1e-9)
+                        .as("speed exceeds the cruise speed: " + agent.velocity().magnitude())
+                        .isTrue();
             }
         }
 
@@ -342,7 +352,8 @@ class SimulationTest {
 
             runSteps(simulation, 600);
 
-            assertEquals(0, SimulationLoop.countAgentsInsideObstacles(world.agents(), world.obstacles()));
+            assertThat(SimulationLoop.countAgentsInsideObstacles(world.agents(), world.obstacles()))
+                    .isEqualTo(0);
         }
     }
 
@@ -363,11 +374,11 @@ class SimulationTest {
         @Test
         void eatenDrone_isStillAbsentJustBeforeTheDelay() {
             simulation.step(STEP_SECONDS);
-            assertEquals(0, world.agentCount(), "the drone is eaten in the first step");
+            assertThat(world.agentCount()).as("the drone is eaten in the first step").isEqualTo(0);
 
             runSteps(simulation, 148); // 149 steps in all: just under 5 s after the meal
 
-            assertEquals(0, world.agentCount());
+            assertThat(world.agentCount()).isEqualTo(0);
         }
 
         @Test
@@ -376,7 +387,7 @@ class SimulationTest {
 
             runSteps(simulation, 155); // a few steps past the 5 s delay
 
-            assertEquals(1, world.agentCount());
+            assertThat(world.agentCount()).isEqualTo(1);
         }
     }
 
@@ -408,8 +419,8 @@ class SimulationTest {
 
             runHours(simulation, TEN_DAYS_OF_HOURS);
 
-            assertEquals(20, simulation.world().agentCount());
-            assertTrue(simulation.lostDroneIds().isEmpty());
+            assertThat(simulation.world().agentCount()).isEqualTo(20);
+            assertThat(simulation.lostDroneIds()).isEmpty();
         }
 
         @Test
@@ -420,8 +431,8 @@ class SimulationTest {
 
             int lostCount = simulation.lostDroneIds().size();
             // About 80 expected (survival 0.85^10 = 0.2); the seed makes it exact, not the range.
-            assertTrue(lostCount > 50 && lostCount < 100, "lost " + lostCount);
-            assertEquals(100 - lostCount, simulation.world().agentCount());
+            assertThat(lostCount).isStrictlyBetween(50, 100);
+            assertThat(simulation.world().agentCount()).isEqualTo(100 - lostCount);
         }
 
         @Test
@@ -432,7 +443,8 @@ class SimulationTest {
             runHours(lowRisk, TEN_DAYS_OF_HOURS);
             runHours(extremeRisk, TEN_DAYS_OF_HOURS);
 
-            assertTrue(extremeRisk.lostDroneIds().size() > lowRisk.lostDroneIds().size());
+            assertThat(extremeRisk.lostDroneIds())
+                    .hasSizeGreaterThan(lowRisk.lostDroneIds().size());
         }
 
         @Test
@@ -443,8 +455,8 @@ class SimulationTest {
             runHours(firstRun, TEN_DAYS_OF_HOURS);
             runHours(secondRun, TEN_DAYS_OF_HOURS);
 
-            assertFalse(firstRun.lostDroneIds().isEmpty());
-            assertEquals(firstRun.lostDroneIds(), secondRun.lostDroneIds());
+            assertThat(firstRun.lostDroneIds()).isNotEmpty();
+            assertThat(secondRun.lostDroneIds()).isEqualTo(firstRun.lostDroneIds());
         }
 
         @Test
@@ -460,8 +472,8 @@ class SimulationTest {
             List<UUID> othersLost = whole.lostDroneIds().stream()
                     .filter(droneId -> !droneId.equals(missing.id()))
                     .toList();
-            assertFalse(othersLost.isEmpty());
-            assertEquals(othersLost, oneLess.lostDroneIds());
+            assertThat(othersLost).isNotEmpty();
+            assertThat(oneLess.lostDroneIds()).isEqualTo(othersLost);
         }
 
         @Test
@@ -471,12 +483,12 @@ class SimulationTest {
             Simulation simulation = Simulation.create(fleet, demoMission(LossRiskLevel.EXTREME), Scenario.withoutWreck(42L), EndConditions.never(),
                     DEMO_WITH_PREDATOR);
             simulation.step(FOREVER_SECONDS);
-            assertEquals(0, simulation.world().agentCount(), "every drone is lost");
+            assertThat(simulation.world().agentCount()).as("every drone is lost").isEqualTo(0);
 
             runSteps(simulation, TEN_SECONDS_OF_STEPS); // longer than the predator respawn delay
 
-            assertEquals(0, simulation.world().agentCount());
-            assertEquals(10, simulation.lostDroneIds().size());
+            assertThat(simulation.world().agentCount()).isEqualTo(0);
+            assertThat(simulation.lostDroneIds()).hasSize(10);
         }
 
         @Test
@@ -492,8 +504,8 @@ class SimulationTest {
 
             simulation.step(FOREVER_SECONDS);
 
-            assertEquals(0, world.agentCount(), "the drone is lost in this step");
-            assertFalse(target.isFound(), "a lost drone cannot report the target");
+            assertThat(world.agentCount()).as("the drone is lost in this step").isEqualTo(0);
+            assertThat(target.isFound()).as("a lost drone cannot report the target").isFalse();
         }
     }
 
@@ -508,7 +520,7 @@ class SimulationTest {
             Simulation simulation = Simulation.create(FLEET, demoMission(LossRiskLevel.NONE),
                     Scenario.withoutWreck(42L), EndConditions.never(), DemoOptions.none());
 
-            assertNull(simulation.world().predator());
+            assertThat(simulation.world().predator()).isNull();
         }
 
         @Test
@@ -516,7 +528,7 @@ class SimulationTest {
             Simulation simulation = Simulation.create(FLEET, demoMission(LossRiskLevel.NONE),
                     Scenario.withoutWreck(42L), EndConditions.never(), DEMO_WITH_PREDATOR);
 
-            assertNotNull(simulation.world().predator());
+            assertThat(simulation.world().predator()).isNotNull();
         }
 
         @Test
@@ -526,7 +538,7 @@ class SimulationTest {
 
             runSteps(simulation, ONE_MINUTE_OF_STEPS);
 
-            assertEquals(10, simulation.world().agentCount());
+            assertThat(simulation.world().agentCount()).isEqualTo(10);
         }
     }
 
@@ -565,8 +577,8 @@ class SimulationTest {
 
             simulation.step(STEP_SECONDS);
 
-            assertTrue(target.isFound());
-            assertEquals(passingDrone.id().toString(), target.foundByAgentId());
+            assertThat(target.isFound()).isTrue();
+            assertThat(target.foundByAgentId()).isEqualTo(passingDrone.id().toString());
         }
 
         @Test
@@ -576,7 +588,7 @@ class SimulationTest {
 
             simulation.step(STEP_SECONDS);
 
-            assertFalse(target.isFound());
+            assertThat(target.isFound()).isFalse();
         }
 
         @Test
@@ -586,7 +598,7 @@ class SimulationTest {
 
             simulation.step(STEP_SECONDS);
 
-            assertTrue(target.isFound());
+            assertThat(target.isFound()).isTrue();
         }
 
         @Test
@@ -596,7 +608,7 @@ class SimulationTest {
 
             simulation.step(STEP_SECONDS);
 
-            assertFalse(target.isFound(), "the beam has not reached it");
+            assertThat(target.isFound()).as("the beam has not reached it").isFalse();
         }
 
         @Test
@@ -607,7 +619,7 @@ class SimulationTest {
 
             simulation.step(STEP_SECONDS);
 
-            assertFalse(target.isFound());
+            assertThat(target.isFound()).isFalse();
         }
 
         @Test
@@ -618,7 +630,7 @@ class SimulationTest {
 
             simulation.step(STEP_SECONDS);
 
-            assertEquals("first-drone", target.foundByAgentId());
+            assertThat(target.foundByAgentId()).isEqualTo("first-drone");
         }
 
         @Test
@@ -629,7 +641,7 @@ class SimulationTest {
 
             simulation.step(0.25);
 
-            assertEquals(0.25, target.foundAtElapsedS(), 1e-12);
+            assertThat(target.foundAtElapsedS()).isCloseTo(0.25, within(1e-12));
         }
 
         @Test
@@ -641,15 +653,15 @@ class SimulationTest {
 
             simulation.step(STEP_SECONDS);
 
-            assertEquals(0, world.agentCount(), "the drone is eaten in this step");
-            assertFalse(target.isFound(), "a lost drone cannot report the target");
+            assertThat(world.agentCount()).as("the drone is eaten in this step").isEqualTo(0);
+            assertThat(target.isFound()).as("a lost drone cannot report the target").isFalse();
         }
 
         @Test
         void noTarget_stepRunsWithoutError() {
             world.addAgent(droneAboutToPassAt(SIDE_OFFSET_METERS));
 
-            assertDoesNotThrow(() -> simulation.step(STEP_SECONDS));
+            assertThatCode(() -> simulation.step(STEP_SECONDS)).doesNotThrowAnyException();
         }
 
         @Nested
@@ -687,12 +699,14 @@ class SimulationTest {
 
             @Test
             void drawUnderTheChance_findsTheTarget() {
-                assertTrue(runOnePassWithDraw(0.89).isFound());
+                assertThat(runOnePassWithDraw(0.89).isFound()).isTrue();
             }
 
             @Test
             void drawOverTheChance_missesTheTarget() {
-                assertFalse(runOnePassWithDraw(0.91).isFound(), "a missed wreck, as at sea");
+                assertThat(runOnePassWithDraw(0.91).isFound())
+                        .as("a missed wreck, as at sea")
+                        .isFalse();
             }
 
             @Test
@@ -722,7 +736,7 @@ class SimulationTest {
 
                 withCount.step(1.0);
 
-                assertEquals(2, drawCount[0]);
+                assertThat(drawCount[0]).isEqualTo(2);
             }
 
             @Test
@@ -751,8 +765,8 @@ class SimulationTest {
                     withCount.step(1.0);
                 }
 
-                assertFalse(target.isFound());
-                assertEquals(1, drawCount[0]);
+                assertThat(target.isFound()).isFalse();
+                assertThat(drawCount[0]).isEqualTo(1);
             }
 
             @Test
@@ -770,7 +784,7 @@ class SimulationTest {
 
                 withHit.step(1.0);
 
-                assertTrue(target.isFound());
+                assertThat(target.isFound()).isTrue();
             }
 
             @Test
@@ -797,7 +811,7 @@ class SimulationTest {
                         withCount.clock()));
                 withCount.step(1.0);
 
-                assertEquals(2, drawCount[0]);
+                assertThat(drawCount[0]).isEqualTo(2);
             }
         }
     }
@@ -816,7 +830,7 @@ class SimulationTest {
 
             List<SimulationEvent> events = simulation.step(STEP_SECONDS);
 
-            assertEquals(List.of(), events);
+            assertThat(events).isEqualTo(List.of());
         }
 
         @Test
@@ -829,7 +843,8 @@ class SimulationTest {
 
             List<SimulationEvent> events = simulation.step(0.5);
 
-            assertEquals(List.of(new SimulationEvent.TargetDetected(drone.id(), 0.5)), events);
+            assertThat(events)
+                    .isEqualTo(List.of(new SimulationEvent.TargetDetected(drone.id(), 0.5)));
         }
 
         @Test
@@ -844,10 +859,12 @@ class SimulationTest {
             List<SimulationEvent> mealEvents = simulation.step(STEP_SECONDS);
             List<SimulationEvent> respawnEvents = simulation.step(Simulation.RESPAWN_DELAY_SECONDS);
 
-            assertEquals(List.of(new SimulationEvent.DroneLost(drone.id(),
-                    SimulationEvent.LossCause.DEMO_PREDATOR, STEP_SECONDS)), mealEvents);
-            assertEquals(List.of(new SimulationEvent.DroneRespawned(drone.id(),
-                    STEP_SECONDS + Simulation.RESPAWN_DELAY_SECONDS)), respawnEvents);
+            assertThat(mealEvents)
+                    .isEqualTo(List.of(new SimulationEvent.DroneLost(drone.id(),
+                            SimulationEvent.LossCause.DEMO_PREDATOR, STEP_SECONDS)));
+            assertThat(respawnEvents)
+                    .isEqualTo(List.of(new SimulationEvent.DroneRespawned(drone.id(),
+                            STEP_SECONDS + Simulation.RESPAWN_DELAY_SECONDS)));
         }
 
         @Test
@@ -863,8 +880,8 @@ class SimulationTest {
                     .map(droneId -> (SimulationEvent) new SimulationEvent.DroneLost(droneId,
                             SimulationEvent.LossCause.LOSS_RISK, 1e9))
                     .toList();
-            assertEquals(5, expected.size());
-            assertEquals(expected, events);
+            assertThat(expected).hasSize(5);
+            assertThat(events).isEqualTo(expected);
         }
     }
 
@@ -903,8 +920,8 @@ class SimulationTest {
 
             simulation.step(1.0);
 
-            assertFalse(simulation.isOver());
-            assertDoesNotThrow(() -> simulation.step(1.0));
+            assertThat(simulation.isOver()).isFalse();
+            assertThatCode(() -> simulation.step(1.0)).doesNotThrowAnyException();
         }
 
         @Test
@@ -919,10 +936,11 @@ class SimulationTest {
 
             SimulationEvent.RunEnded runEnded = new SimulationEvent.RunEnded(
                     SimulationEvent.EndReason.TARGET_DETECTED, 1.0);
-            assertEquals(List.of(new SimulationEvent.TargetDetected(drone.id(), 1.0), runEnded),
-                    events);
-            assertTrue(simulation.isOver());
-            assertEquals(Optional.of(runEnded), simulation.runEnd());
+            assertThat(events)
+                    .isEqualTo(List.of(
+                            new SimulationEvent.TargetDetected(drone.id(), 1.0), runEnded));
+            assertThat(simulation.isOver()).isTrue();
+            assertThat(simulation.runEnd()).isEqualTo(Optional.of(runEnded));
         }
 
         @Test
@@ -932,11 +950,12 @@ class SimulationTest {
             world.addAgent(TestDrones.droneAt(TARGET_POSITION)); // no wreck in this scenario
 
             runSteps(simulation, 9, 1.0);
-            assertFalse(simulation.isOver(), "9 s is still under the limit time");
+            assertThat(simulation.isOver()).as("9 s is still under the limit time").isFalse();
             List<SimulationEvent> events = simulation.step(1.0);
 
-            assertEquals(List.of(new SimulationEvent.RunEnded(
-                    SimulationEvent.EndReason.LIMIT_TIME_REACHED, 10.0)), events);
+            assertThat(events)
+                    .isEqualTo(List.of(new SimulationEvent.RunEnded(
+                            SimulationEvent.EndReason.LIMIT_TIME_REACHED, 10.0)));
         }
 
         @Test
@@ -947,10 +966,10 @@ class SimulationTest {
             world.addAgent(TestDrones.droneAt(TARGET_POSITION));
 
             runSteps(simulation, STEPS_PER_SECOND - 1, STEP_SECONDS);
-            assertFalse(simulation.isOver());
+            assertThat(simulation.isOver()).isFalse();
             simulation.step(STEP_SECONDS);
 
-            assertTrue(simulation.isOver());
+            assertThat(simulation.isOver()).isTrue();
         }
 
         @Test
@@ -961,8 +980,9 @@ class SimulationTest {
 
             simulation.step(1e9); // every drone is lost
 
-            assertEquals(Optional.of(new SimulationEvent.RunEnded(
-                    SimulationEvent.EndReason.NO_DRONE_LEFT, 1e9)), simulation.runEnd());
+            assertThat(simulation.runEnd())
+                    .isEqualTo(Optional.of(new SimulationEvent.RunEnded(
+                            SimulationEvent.EndReason.NO_DRONE_LEFT, 1e9)));
         }
 
         @Test
@@ -976,8 +996,8 @@ class SimulationTest {
 
             simulation.step(1.0);
 
-            assertEquals(SimulationEvent.EndReason.TARGET_DETECTED,
-                    simulation.runEnd().orElseThrow().reason());
+            assertThat(simulation.runEnd().orElseThrow().reason())
+                    .isEqualTo(SimulationEvent.EndReason.TARGET_DETECTED);
         }
 
         @Test
@@ -992,8 +1012,9 @@ class SimulationTest {
 
             simulation.step(3.0); // 12 s
 
-            assertEquals(Optional.of(new SimulationEvent.RunEnded(
-                    SimulationEvent.EndReason.LIMIT_TIME_REACHED, 12.0)), simulation.runEnd());
+            assertThat(simulation.runEnd())
+                    .isEqualTo(Optional.of(new SimulationEvent.RunEnded(
+                            SimulationEvent.EndReason.LIMIT_TIME_REACHED, 12.0)));
         }
 
         @Test
@@ -1006,10 +1027,10 @@ class SimulationTest {
             world.addAgent(TestDrones.droneAt(TARGET_POSITION));
 
             runSteps(simulation, fourHoursOfSteps - 1, STEP_SECONDS);
-            assertFalse(simulation.isOver(), "one step is still missing");
+            assertThat(simulation.isOver()).as("one step is still missing").isFalse();
             simulation.step(STEP_SECONDS);
 
-            assertTrue(simulation.isOver());
+            assertThat(simulation.isOver()).isTrue();
         }
 
         @Test
@@ -1019,8 +1040,9 @@ class SimulationTest {
             world.addAgent(TestDrones.droneAt(TARGET_POSITION));
             simulation.step(1.0);
 
-            assertThrows(IllegalStateException.class, () -> simulation.step(1.0));
-            assertEquals(1.0, simulation.clock().elapsedSeconds());
+            assertThatThrownBy(() -> simulation.step(1.0))
+                    .isInstanceOf(IllegalStateException.class);
+            assertThat(simulation.clock().elapsedSeconds()).isEqualTo(1.0);
         }
     }
 
@@ -1041,16 +1063,16 @@ class SimulationTest {
 
             Simulation simulation = create(Scenario.withWreckAt(wreckPosition, 42L));
 
-            assertNotNull(simulation.world().target());
-            assertEquals(wreckPosition, simulation.world().target().position());
-            assertFalse(simulation.world().target().isFound());
+            assertThat(simulation.world().target()).isNotNull();
+            assertThat(simulation.world().target().position()).isEqualTo(wreckPosition);
+            assertThat(simulation.world().target().isFound()).isFalse();
         }
 
         @Test
         void withoutWreck_thereIsNoTarget() {
             Simulation simulation = create(Scenario.withoutWreck(42L));
 
-            assertNull(simulation.world().target());
+            assertThat(simulation.world().target()).isNull();
         }
 
         @Test
@@ -1058,15 +1080,17 @@ class SimulationTest {
             // A mission run has no demo side effect: no predator, no respawn (ADR-0012).
             DemoOptions demo = DemoOptions.withPredator(PredatorConfig.defaults());
 
-            assertThrows(IllegalArgumentException.class, () -> Simulation.create(FLEET, demoMission(LossRiskLevel.NONE), Scenario.withoutWreck(42L),
-                    EndConditions.missionEnd(3600), demo));
+            assertThatThrownBy(() -> Simulation.create(FLEET,
+                    demoMission(LossRiskLevel.NONE), Scenario.withoutWreck(42L),
+                    EndConditions.missionEnd(3600), demo))
+                    .isInstanceOf(IllegalArgumentException.class);
         }
 
         @Test
         void wreckOutsideTheSearchArea_throwsIllegalArgumentException() {
             Scenario scenario = Scenario.withWreckAt(new Vector3D(150, -40, 10), 42L);
 
-            assertThrows(IllegalArgumentException.class, () -> create(scenario));
+            assertThatThrownBy(() -> create(scenario)).isInstanceOf(IllegalArgumentException.class);
         }
 
         @Test
@@ -1075,8 +1099,9 @@ class SimulationTest {
             Simulation withWreck = create(Scenario.withWreckAt(new Vector3D(30, -40, 10), 42L));
             Simulation withoutWreck = create(Scenario.withoutWreck(42L));
 
-            assertEquals(withoutWreck.world().agents().stream().map(Agent::position).toList(),
-                    withWreck.world().agents().stream().map(Agent::position).toList());
+            assertThat(withWreck.world().agents().stream().map(Agent::position).toList())
+                    .isEqualTo(withoutWreck.world().agents().stream()
+                            .map(Agent::position).toList());
         }
     }
 
@@ -1096,35 +1121,35 @@ class SimulationTest {
             simulation.step(STEP_SECONDS);
             simulation.step(10 * Simulation.RESPAWN_DELAY_SECONDS);
 
-            assertEquals(0, world.agentCount());
-            assertEquals(List.of(drone.id()), simulation.lostDroneIds());
+            assertThat(world.agentCount()).isEqualTo(0);
+            assertThat(simulation.lostDroneIds()).isEqualTo(List.of(drone.id()));
         }
 
         @Test
         void none_hasNoPredatorAndNoRespawn() {
-            assertTrue(DemoOptions.none().predator().isEmpty());
-            assertFalse(DemoOptions.none().respawnEatenDrones());
+            assertThat(DemoOptions.none().predator()).isEmpty();
+            assertThat(DemoOptions.none().respawnEatenDrones()).isFalse();
         }
 
         @Test
         void withPredator_hasThePredatorAndRespawn() {
             DemoOptions demo = DemoOptions.withPredator(PredatorConfig.defaults());
 
-            assertEquals(Optional.of(PredatorConfig.defaults()), demo.predator());
-            assertTrue(demo.respawnEatenDrones());
+            assertThat(demo.predator()).isEqualTo(Optional.of(PredatorConfig.defaults()));
+            assertThat(demo.respawnEatenDrones()).isTrue();
         }
     }
 
     @Test
     void clampSpeed_noChangeWhenBelowMax() {
         Vector3D velocity = new Vector3D(1, 0, 0);
-        assertEquals(velocity, Simulation.clampSpeed(velocity, 5.0));
+        assertThat(Simulation.clampSpeed(velocity, 5.0)).isEqualTo(velocity);
     }
 
     @Test
     void clampSpeed_scalesDownWhenAboveMax() {
         Vector3D clamped = Simulation.clampSpeed(new Vector3D(10, 0, 0), 5.0);
-        assertEquals(5.0, clamped.magnitude(), 1e-9);
+        assertThat(clamped.magnitude()).isCloseTo(5.0, within(1e-9));
     }
 
     @Nested
@@ -1138,8 +1163,8 @@ class SimulationTest {
 
             var result = Simulation.resolveObstacleCollision(position, velocity, obstacle);
 
-            assertEquals(position, result.position());
-            assertEquals(velocity, result.velocity());
+            assertThat(result.position()).isEqualTo(position);
+            assertThat(result.velocity()).isEqualTo(velocity);
         }
 
         @Test
@@ -1149,7 +1174,8 @@ class SimulationTest {
 
             var result = Simulation.resolveObstacleCollision(position, Vector3D.ZERO, obstacle);
 
-            assertEquals(5.0, result.position().distanceTo(obstacle.position()), 1e-9);
+            assertThat(result.position().distanceTo(obstacle.position()))
+                    .isCloseTo(5.0, within(1e-9));
         }
 
         @Test
@@ -1161,8 +1187,8 @@ class SimulationTest {
             var result = Simulation.resolveObstacleCollision(position, velocity, obstacle);
 
             // outward direction is +X; tangential (+Y) must be preserved, inward (-X) zeroed
-            assertEquals(0.0, result.velocity().x(), 1e-9);
-            assertEquals(2.0, result.velocity().y(), 1e-9);
+            assertThat(result.velocity().x()).isCloseTo(0.0, within(1e-9));
+            assertThat(result.velocity().y()).isCloseTo(2.0, within(1e-9));
         }
 
         @Test
@@ -1173,7 +1199,7 @@ class SimulationTest {
 
             var result = Simulation.resolveObstacleCollision(position, velocity, obstacle);
 
-            assertEquals(velocity, result.velocity());
+            assertThat(result.velocity()).isEqualTo(velocity);
         }
 
         @Test
@@ -1183,7 +1209,8 @@ class SimulationTest {
 
             var result = Simulation.resolveObstacleCollision(position, Vector3D.ZERO, obstacle);
 
-            assertEquals(5.0, result.position().distanceTo(obstacle.position()), 1e-9);
+            assertThat(result.position().distanceTo(obstacle.position()))
+                    .isCloseTo(5.0, within(1e-9));
         }
     }
 
@@ -1196,8 +1223,9 @@ class SimulationTest {
         void insideBounds_velocityUnchanged() {
             // Y=-50: valid underwater position (surface=0, floor=-100)
             var velocity = new Vector3D(1, -1, 1);
-            assertEquals(velocity,
-                    Simulation.constrainVelocityToWalls(new Vector3D(50, -50, 25), velocity, SEARCH_AREA));
+            assertThat(Simulation.constrainVelocityToWalls(
+                    new Vector3D(50, -50, 25), velocity, SEARCH_AREA))
+                    .isEqualTo(velocity);
         }
 
         @Test
@@ -1205,17 +1233,18 @@ class SimulationTest {
             // Y=-101: 1m below sea floor (floor at -100)
             var result = Simulation.constrainVelocityToWalls(
                     new Vector3D(50, -101, 25), new Vector3D(2, -3, 1), SEARCH_AREA);
-            assertEquals(0.0, result.y(), 1e-9);
-            assertEquals(2.0, result.x(), 1e-9);
-            assertEquals(1.0, result.z(), 1e-9);
+            assertThat(result.y()).isCloseTo(0.0, within(1e-9));
+            assertThat(result.x()).isCloseTo(2.0, within(1e-9));
+            assertThat(result.z()).isCloseTo(1.0, within(1e-9));
         }
 
         @Test
         void belowFloor_upwardVelocityPreserved() {
             // Y=-101: below floor but moving up → allowed
             var velocity = new Vector3D(0, 3, 0);
-            assertEquals(velocity,
-                    Simulation.constrainVelocityToWalls(new Vector3D(50, -101, 25), velocity, SEARCH_AREA));
+            assertThat(Simulation.constrainVelocityToWalls(
+                    new Vector3D(50, -101, 25), velocity, SEARCH_AREA))
+                    .isEqualTo(velocity);
         }
 
         @Test
@@ -1223,14 +1252,14 @@ class SimulationTest {
             // Y=1: 1m above water surface (surface at Y=0)
             var result = Simulation.constrainVelocityToWalls(
                     new Vector3D(50, 1, 25), new Vector3D(1, 5, 0), SEARCH_AREA);
-            assertEquals(0.0, result.y(), 1e-9);
+            assertThat(result.y()).isCloseTo(0.0, within(1e-9));
         }
 
         @Test
         void beyondXWall_outwardVelocityZeroed() {
             var result = Simulation.constrainVelocityToWalls(
                     new Vector3D(101, 50, 25), new Vector3D(4, 1, 0), SEARCH_AREA);
-            assertEquals(0.0, result.x(), 1e-9);
+            assertThat(result.x()).isCloseTo(0.0, within(1e-9));
         }
     }
 
@@ -1251,11 +1280,12 @@ class SimulationTest {
 
             SimulationResult result = simulation.runToEnd(1.0);
 
-            assertEquals(SimulationEvent.EndReason.LIMIT_TIME_REACHED, result.end().reason());
-            assertEquals(60.0, result.end().atSeconds(), 1e-9);
-            assertEquals(result.end(), result.events().getLast());
-            assertTrue(result.wreckDetectedAtSeconds().isEmpty());
-            assertTrue(simulation.isOver());
+            assertThat(result.end().reason())
+                    .isEqualTo(SimulationEvent.EndReason.LIMIT_TIME_REACHED);
+            assertThat(result.end().atSeconds()).isCloseTo(60.0, within(1e-9));
+            assertThat(result.events().getLast()).isEqualTo(result.end());
+            assertThat(result.wreckDetectedAtSeconds()).isEmpty();
+            assertThat(simulation.isOver()).isTrue();
         }
 
         /**
@@ -1288,8 +1318,8 @@ class SimulationTest {
 
             SimulationResult result = withWreck.runToEnd(1.0);
 
-            assertEquals(SimulationEvent.EndReason.TARGET_DETECTED, result.end().reason());
-            assertEquals(1.0, result.wreckDetectedAtSeconds().orElseThrow(), 1e-9);
+            assertThat(result.end().reason()).isEqualTo(SimulationEvent.EndReason.TARGET_DETECTED);
+            assertThat(result.wreckDetectedAtSeconds().orElseThrow()).isCloseTo(1.0, within(1e-9));
         }
 
         @Test
@@ -1301,8 +1331,9 @@ class SimulationTest {
 
             SimulationResult result = withWreck.runToEnd(1.0);
 
-            assertEquals(SimulationEvent.EndReason.LIMIT_TIME_REACHED, result.end().reason());
-            assertTrue(result.wreckDetectedAtSeconds().isEmpty());
+            assertThat(result.end().reason())
+                    .isEqualTo(SimulationEvent.EndReason.LIMIT_TIME_REACHED);
+            assertThat(result.wreckDetectedAtSeconds()).isEmpty();
         }
 
         @Test
@@ -1310,7 +1341,7 @@ class SimulationTest {
             SimulationResult first = createMissionRun(Scenario.withoutWreck(7L), 30).runToEnd(1.0);
             SimulationResult second = createMissionRun(Scenario.withoutWreck(7L), 30).runToEnd(1.0);
 
-            assertEquals(first, second);
+            assertThat(second).isEqualTo(first);
         }
 
         @Test
@@ -1318,7 +1349,8 @@ class SimulationTest {
             Simulation liveDemo = Simulation.create(FLEET, demoMission(LossRiskLevel.NONE),
                     Scenario.withoutWreck(42L), EndConditions.never(), DemoOptions.none());
 
-            assertThrows(IllegalStateException.class, () -> liveDemo.runToEnd(1.0));
+            assertThatThrownBy(() -> liveDemo.runToEnd(1.0))
+                    .isInstanceOf(IllegalStateException.class);
         }
 
         @Test
@@ -1326,7 +1358,8 @@ class SimulationTest {
             Simulation simulation = createMissionRun(Scenario.withoutWreck(42L), 5);
             simulation.runToEnd(1.0);
 
-            assertThrows(IllegalStateException.class, () -> simulation.runToEnd(1.0));
+            assertThatThrownBy(() -> simulation.runToEnd(1.0))
+                    .isInstanceOf(IllegalStateException.class);
         }
 
         @Test
@@ -1338,9 +1371,10 @@ class SimulationTest {
 
             simulation.runToEnd(SimulationProfile.SCORING.stepSeconds());
 
-            assertEquals(new SearchArea(3000, 5000), simulation.world().searchArea());
-            assertTrue(simulation.world().agents().stream()
-                    .allMatch(agent -> simulation.world().isInBounds(agent.position())));
+            assertThat(simulation.world().searchArea()).isEqualTo(new SearchArea(3000, 5000));
+            assertThat(simulation.world().agents().stream()
+                    .allMatch(agent -> simulation.world().isInBounds(agent.position())))
+                    .isTrue();
         }
     }
 
